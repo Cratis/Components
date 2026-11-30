@@ -8,7 +8,7 @@ import type { BuildAvatarUrlParams } from './Avatar';
 import { activeMentionQuery } from './Mentions/activeMentionQuery';
 import { applyMention } from './Mentions/applyMention';
 import { mentionOptionId } from './Mentions/mentionOptionId';
-import { extractMentions } from './Mentions/extractMentions';
+import { rebasePickedMentions, resolveMentions, type PickedMention } from './Mentions/pickedMentions';
 import { matchCandidates } from './Mentions/matchCandidates';
 import { MentionSuggestions, type MentionCandidate } from './Mentions';
 import { ReactionPicker, type ReactionPickerLabels } from './ReactionPicker';
@@ -96,7 +96,11 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(
         },
         handleRef,
     ) => {
-        const [draft, setDraft] = useState({ text: '', caret: 0 });
+        const [draft, setDraft] = useState<{
+            text: string;
+            caret: number;
+            picks: PickedMention<MentionCandidate>[];
+        }>({ text: '', caret: 0, picks: [] });
         const [highlightedIndex, setHighlightedIndex] = useState(0);
         // The query the user dismissed with Escape; it stays closed until the query itself changes.
         const [dismissed, setDismissed] = useState<{ start: number; text: string } | null>(null);
@@ -200,7 +204,7 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(
             handleRef,
             () => ({
                 prefill: (text: string) => {
-                    setDraft({ text, caret: text.length });
+                    setDraft({ text, caret: text.length, picks: [] });
                     requestAnimationFrame(() => {
                         inputRef.current?.focus();
                         inputRef.current?.setSelectionRange(text.length, text.length);
@@ -217,7 +221,11 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(
             if (text !== draft.text) {
                 setHighlightedIndex(0);
             }
-            setDraft({ text, caret: element.selectionStart ?? text.length });
+            setDraft({
+                text,
+                caret: element.selectionStart ?? text.length,
+                picks: rebasePickedMentions(draft.picks, draft.text, text),
+            });
         };
 
         const send = () => {
@@ -227,16 +235,30 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(
                 ...(mentionCandidates ?? []),
                 ...seenCandidatesRef.current.values(),
             ]);
-            onSend(trimmed, extractMentions(trimmed, known));
+            onSend(
+                trimmed,
+                resolveMentions(draft.text, draft.picks, known, (candidate) => candidate.id),
+            );
             seenCandidatesRef.current.clear();
-            setDraft({ text: '', caret: 0 });
+            setDraft({ text: '', caret: 0, picks: [] });
         };
 
         const choose = (candidate: MentionCandidate) => {
             if (!query) return;
             seenCandidatesRef.current.set(candidate.id, candidate);
             const applied = applyMention(draft.text, draft.caret, query, candidate.name);
-            setDraft(applied);
+            const picks = rebasePickedMentions(draft.picks, draft.text, applied.text);
+            setDraft({
+                ...applied,
+                picks: [
+                    ...picks,
+                    {
+                        start: query.start,
+                        end: query.start + 1 + candidate.name.length,
+                        candidate,
+                    },
+                ],
+            });
             setHighlightedIndex(0);
             // The caret has to be restored after React has written the new value back into the element.
             requestAnimationFrame(() =>
@@ -248,7 +270,11 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(
         const insertEmoji = (emoji: string) => {
             const text = `${draft.text.slice(0, draft.caret)}${emoji}${draft.text.slice(draft.caret)}`;
             const caret = draft.caret + emoji.length;
-            setDraft({ text, caret });
+            setDraft({
+                text,
+                caret,
+                picks: rebasePickedMentions(draft.picks, draft.text, text),
+            });
             setShowEmojiPicker(false);
             // Same restore-after-write pattern as choose() above — React has to write the new value in
             // before the caret can be placed past the emoji it inserted.
