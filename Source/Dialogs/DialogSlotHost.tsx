@@ -2,7 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 import { DialogButtons, DialogResult } from '@cratis/arc.react/dialogs';
-import { createContext, createElement, use, useEffect, useId, useMemo, useState, type ComponentType } from 'react';
+import { createContext, createElement, use, useEffect, useId, useLayoutEffect, useMemo, useState, type ComponentType } from 'react';
 import { useCratisComponentsConfig } from '../Common/CratisComponentsProvider';
 import { useCratisIcon } from '../configuration/useCratisIcon';
 import { DIALOG_ZINDEX_TOKEN } from '../renderer/dialogStack';
@@ -62,6 +62,28 @@ interface DismissGuard {
 const mayDismiss = ({ visible, isBusy, dismissal }: DismissGuard, source: CratisDialogDismissSource) =>
     visible && !isBusy && dismissal[source];
 
+// The container the dialog inherits from its surroundings (read outside this dialog's own overlay
+// scope). It is resolved after commit, never during render or SSR, and again whenever the
+// surrounding environment changes, so a container that registers late reaches the adapter.
+// `null` until the first resolution, which keeps a portaling adapter deferred rather than on the body.
+const useInheritedOverlayContainer = () => {
+    const environment = unstable_useOverlayEnvironment();
+    const [resolved, setResolved] = useState<{ environment: unknown; container: HTMLElement | null }>({
+        environment: undefined,
+        container: null,
+    });
+    // After every commit, because a container can attach (through a ref) in the commit that rendered this dialog;
+    // the update bails out while nothing changed.
+    useLayoutEffect(() => {
+        const container = environment.getContainer();
+        setResolved((current) =>
+            current.environment === environment && current.container === container ? current : { environment, container },
+        );
+    });
+    // A container resolved for an earlier environment is stale, so it never reaches the adapter.
+    return resolved.environment === environment ? resolved.container : null;
+};
+
 /**
  * Builds the Components-owned host of one adapter-rendered dialog: its stack tier, the dialog
  * result flow, the footer and header actions, initial focus and the refused-confirmation
@@ -83,8 +105,7 @@ export const useDialogHost = (props: DialogProps) => {
     const dismissal = { outside: allowsOutsideDismissal, escape: allowsEscapeDismissal, closeButton: showsCloseButton };
     const zIndex = useDialogZIndex(visible) ?? DIALOG_ZINDEX_TOKEN;
     const overlayContainer = useOverlayContainer(visible);
-    // Read outside this dialog's own overlay scope, so it is the container the dialog inherits.
-    const portalContainer = unstable_useOverlayEnvironment().getContainer();
+    const portalContainer = useInheritedOverlayContainer();
     const { titleRef, confirmRef, cancelRef, announcement, onRefused } = useDialogFocus({
         visible,
         isBusy,
