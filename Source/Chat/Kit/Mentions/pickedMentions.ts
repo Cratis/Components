@@ -1,7 +1,8 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-import { closesMention, findMentionRanges } from './findMentionRanges';
+import { findMentionRanges } from './findMentionRanges';
+import { closesMention } from './mentionBoundary';
 
 /**
  * A mention the user picked from the suggestions, remembered with where it sits in the draft so
