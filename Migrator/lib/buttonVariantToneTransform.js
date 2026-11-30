@@ -2,10 +2,19 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 import ts from 'typescript';
+import { createFileChecker } from './fileBindings.js';
 import { packageName as defaultPackageName } from './namespaceMap.js';
 
 const TODO = 'TODO(cratis-codemod)';
 const LEGACY_VARIANT_PROPS = ['link', 'text', 'outlined'];
+const INERT_LITERAL_KINDS = new Set([
+    ts.SyntaxKind.StringLiteral,
+    ts.SyntaxKind.NumericLiteral,
+    ts.SyntaxKind.NoSubstitutionTemplateLiteral,
+    ts.SyntaxKind.TrueKeyword,
+    ts.SyntaxKind.FalseKeyword,
+    ts.SyntaxKind.NullKeyword,
+]);
 const RELEVANT_PROPS = new Set([
     ...LEGACY_VARIANT_PROPS,
     'rounded',
@@ -43,6 +52,12 @@ export function transformButtonVariantTone(fileName, text, options = {}) {
     );
     const namedButtons = new Set();
     const commonNamespaces = new Set();
+    let checker;
+    const symbolAt = (node) => (checker ??= createFileChecker(sourceFile)).getSymbolAtLocation(node);
+    const isBuiltinUndefined = (node) => {
+        const symbol = symbolAt(node);
+        return checker.isUndefinedSymbol(symbol);
+    };
     const diagnostics = [];
     const edits = [];
 
@@ -58,14 +73,16 @@ export function transformButtonVariantTone(fileName, text, options = {}) {
 
         const bindings = statement.importClause.namedBindings;
         if (bindings && ts.isNamespaceImport(bindings)) {
-            commonNamespaces.add(bindings.name.text);
+            const symbol = symbolAt(bindings.name);
+            if (symbol) commonNamespaces.add(symbol);
         } else if (bindings && ts.isNamedImports(bindings)) {
             for (const element of bindings.elements) {
                 if (
                     !ts.isTypeOnlyImportOrExportDeclaration(element) &&
                     (element.propertyName ?? element.name).text === 'Button'
                 ) {
-                    namedButtons.add(element.name.text);
+                    const symbol = symbolAt(element.name);
+                    if (symbol) namedButtons.add(symbol);
                 }
             }
         }
@@ -83,9 +100,19 @@ export function transformButtonVariantTone(fileName, text, options = {}) {
         });
     };
 
+    const canDrop = (attributes) => {
+        const unsafe = attributes.find((attribute) => !isSafeToDrop(attribute, isBuiltinUndefined));
+        if (!unsafe) return true;
+        report(
+            unsafe,
+            `Button appearance migration requires manual review: removing '${unsafe.name.getText(sourceFile)}' could change runtime evaluation. The prop group was left unchanged.`,
+        );
+        return false;
+    };
+
     const visit = (node) => {
-        if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
-            if (isImportedButtonTag(node.tagName, namedButtons, commonNamespaces)) {
+        if ((namedButtons.size || commonNamespaces.size) && (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node))) {
+            if (isImportedButtonTag(node.tagName, namedButtons, commonNamespaces, symbolAt)) {
                 migrateOpeningElement(node);
             }
         }
@@ -142,7 +169,7 @@ export function transformButtonVariantTone(fileName, text, options = {}) {
                 unsupportedMessages.push(
                     'unknown explicit Button variant conflicts with legacy variant props',
                 );
-            } else {
+            } else if (canDrop(legacyVariantAttrs.map(([, attribute]) => attribute))) {
                 for (const [, attribute] of legacyVariantAttrs) removals.add(attribute);
             }
         } else if (legacyVariantAttrs.length > 0) {
@@ -160,7 +187,10 @@ export function transformButtonVariantTone(fileName, text, options = {}) {
             else if (values.outlined === undefined) variantResolved = false;
             else selectedVariant = 'solid';
 
-            if (variantResolved) {
+            if (!variantResolved) {
+                unsupportedNode ??= firstUnknown?.[1];
+                unsupportedMessages.push('dynamic Button text/link/outlined value');
+            } else if (canDrop(legacyVariantAttrs.map(([, attribute]) => attribute))) {
                 replacements.set(
                     legacyVariantAttrs[0][1],
                     `variant='${selectedVariant}'`,
@@ -168,8 +198,7 @@ export function transformButtonVariantTone(fileName, text, options = {}) {
                 for (const [, attribute] of legacyVariantAttrs.slice(1))
                     removals.add(attribute);
             } else {
-                unsupportedNode ??= firstUnknown?.[1];
-                unsupportedMessages.push('dynamic Button text/link/outlined value');
+                variantResolved = false;
             }
         }
 
@@ -181,7 +210,7 @@ export function transformButtonVariantTone(fileName, text, options = {}) {
                 unsupportedMessages.push(
                     'unknown explicit Button shape conflicts with rounded',
                 );
-            } else {
+            } else if (canDrop([roundedAttr])) {
                 removals.add(roundedAttr);
             }
         } else if (roundedAttr) {
@@ -205,7 +234,7 @@ export function transformButtonVariantTone(fileName, text, options = {}) {
                 unsupportedMessages.push(
                     'unknown explicit Button tone conflicts with severity',
                 );
-            } else {
+            } else if (canDrop([severityAttr])) {
                 removals.add(severityAttr);
             }
         } else if (severityAttr) {
@@ -291,14 +320,23 @@ export function transformButtonVariantTone(fileName, text, options = {}) {
     return applyEdits(text, edits, diagnostics);
 }
 
-function isImportedButtonTag(tag, namedButtons, commonNamespaces) {
-    if (ts.isIdentifier(tag)) return namedButtons.has(tag.text);
+function isImportedButtonTag(tag, namedButtons, commonNamespaces, symbolAt) {
+    if (ts.isIdentifier(tag)) return namedButtons.has(symbolAt(tag));
     return (
         ts.isPropertyAccessExpression(tag) &&
         ts.isIdentifier(tag.expression) &&
-        commonNamespaces.has(tag.expression.text) &&
+        commonNamespaces.has(symbolAt(tag.expression)) &&
         tag.name.text === 'Button'
     );
+}
+
+function isSafeToDrop(attribute, isBuiltinUndefined) {
+    const { initializer } = attribute;
+    if (!initializer || ts.isStringLiteral(initializer)) return true;
+    if (!ts.isJsxExpression(initializer) || !initializer.expression) return false;
+    const expression = unwrap(initializer.expression);
+    return INERT_LITERAL_KINDS.has(expression.kind) ||
+        (ts.isIdentifier(expression) && expression.text === 'undefined' && isBuiltinUndefined(expression));
 }
 
 function staticBoolean(attribute) {

@@ -1,4 +1,5 @@
-import { Dropdown as Select } from '@cratis/components/Dropdown';
+import { Dropdown as Select, type DropdownChangeEvent as LegacyChange } from '@cratis/components/Dropdown';
+import type * as DropdownTypes from '@cratis/components/Dropdown';
 import * as Fields from '@cratis/components/CommandForm';
 import { CheckboxField as Check } from '@cratis/components/CommandForm/fields';
 
