@@ -1,13 +1,14 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-import { useSyncExternalStore, type CSSProperties, type HTMLAttributes, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type HTMLAttributes, type PointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useEscapeFromAnywhere } from './dialogEscape.js';
 import { Button as PrimeButton } from '@primereact/ui/button';
 import {
     DialogBackdrop,
     DialogPopup,
+    DialogPortal,
     DialogPositioner,
     DialogRoot,
 } from '@primereact/ui/dialog';
@@ -23,6 +24,27 @@ const subscribeNever = () => noUnsubscribe;
 
 // Server rendering and hydration cannot portal, so the dialog renders in place until the client
 // takes over; a client-only render portals from the first pass and never switches.
+const useMountedAfterEffect = () => {
+    const [mounted, setMounted] = useState(false);
+    useEffect(() => setMounted(true), []);
+    return mounted;
+};
+
+// The vendor records the opener only when its own portal mounts, which the container portal bypasses, so
+// the opener is captured when the dialog opens and focus is returned to it explicitly when it closes.
+const useReturnFocusToOpener = (visible: boolean) => {
+    const opener = useRef<Element | null>(null);
+    const opened = useRef(false);
+    if (visible && !opened.current && typeof document !== 'undefined') opener.current = document.activeElement;
+    useEffect(() => {
+        const wasOpen = opened.current;
+        opened.current = visible;
+        if (wasOpen && !visible && opener.current instanceof HTMLElement && opener.current.isConnected) {
+            opener.current.focus();
+        }
+    }, [visible]);
+};
+
 const useCanPortal = () =>
     useSyncExternalStore(
         subscribeNever,
@@ -143,6 +165,8 @@ export const PrimeDialogSlot = ({
     const titleId = `${host.id}-title`;
     const canPortal = useCanPortal();
     const container = host.portalContainer;
+    const mounted = useMountedAfterEffect();
+    useReturnFocusToOpener(visible);
     useEscapeFromAnywhere(visible, () => host.dismiss('escape'));
     const backdropPress = outsidePress(host);
     const positionerPress = outsidePress(host);
@@ -150,7 +174,14 @@ export const PrimeDialogSlot = ({
     // deferred rather than retargeted to the body. Server rendering still renders in place.
     if (canPortal && container === null) return null;
     // `DialogPortal` ignores `appendTo`, so the shell portals itself; the dialog context still flows through it.
-    const inShell = (shell: ReactNode) => (canPortal && container ? createPortal(shell, container) : shell);
+    // Like the vendor portal it replaces, it mounts its children after an effect, so the dialog records
+    // the element that opened it before initial focus moves into the dialog.
+    // A host that predates `portalContainer` (`undefined`) keeps the vendor portal and its default target.
+    const inShell = (shell: ReactNode) => {
+        if (!canPortal) return shell;
+        if (!container) return <DialogPortal>{shell}</DialogPortal>;
+        return mounted && createPortal(shell, container);
+    };
     return (
         <DialogRoot
             open={visible}

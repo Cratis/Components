@@ -14,6 +14,7 @@ import { DialogResult } from '@cratis/arc.react/dialogs';
 import { CratisComponentsProvider } from '@cratis/components';
 import { Dialog, type DialogProps } from '@cratis/components/Dialogs';
 import { primeReactUiLibrary } from '../src/index.js';
+import { PrimeDialogSlot } from '../src/dialog.js';
 
 // SAFETY: The fixture needs only the documented PrimeReact configuration values, so the real license manager is not invoked.
 const primeReactFixtureConfig = Object.freeze({ ...defaultConfigProps });
@@ -206,5 +207,53 @@ describe('when the PrimeReact dialog has a configured overlay container', () => 
         await render({}, () => null);
 
         expect(dialog()).to.equal(null);
+    });
+});
+
+describe('when the PrimeReact dialog closes in the configured container', () => {
+    it('should return focus to the element that opened it', async () => {
+        const host = document.body.appendChild(document.createElement('div'));
+        const opener = document.body.appendChild(document.createElement('button'));
+        opener.focus();
+        const app = (visible: boolean) =>
+            application(createElement(Dialog, { title: 'Edit account', children: 'Dialog body', visible }), () => host);
+        container = document.body.appendChild(document.createElement('div'));
+        root = createRoot(container);
+        await act(async () => root?.render(app(true)));
+        expect(document.activeElement).not.to.equal(opener);
+
+        await act(async () => root?.render(app(false)));
+
+        expect(document.activeElement).to.equal(opener);
+        host.remove();
+        opener.remove();
+    });
+});
+
+describe('when a host predates the portal container field', () => {
+    it('should still mount the dialog', async () => {
+        const legacyHost = {
+            id: 'legacy',
+            zIndex: '1',
+            dismissal: { outside: true, escape: true, closeButton: true },
+            closeAriaLabel: 'Close',
+            closeIcon: '×',
+            subtitleId: 'legacy-subtitle',
+            hasSubtitle: false,
+            titleRef: { current: null },
+            content: 'Legacy body',
+            headerActions: null,
+            footer: null,
+            liveRegion: null,
+            dismiss: () => undefined,
+            registerOverlayContainer: () => undefined,
+        };
+        container = document.body.appendChild(document.createElement('div'));
+        root = createRoot(container);
+        await act(async () => {
+            root?.render(application(createElement(PrimeDialogSlot, { title: 'Legacy', host: legacyHost })));
+        });
+
+        expect(dialog()).not.to.equal(null);
     });
 });
