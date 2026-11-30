@@ -109,7 +109,7 @@ jobs:
             - name: Release
               if: github.event_name != 'workflow_dispatch'
               id: release
-              uses: cratis/release-action@f5fc6db6adbb4db6e6c4548cd7addfc924426e69 # v1
+              uses: cratis/release-action@5fe92417caa94c224161072db5fe75cc61d2087c # v1.5.3
               with:
                   version: ${{ github.event.inputs.version }}
                   release-notes: ${{ github.event.inputs.release-notes }}
