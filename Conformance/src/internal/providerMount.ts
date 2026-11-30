@@ -23,7 +23,7 @@ export interface ProviderMountResult {
  * Selects the library through `CratisComponentsProvider` - the public path that invokes the
  * adapter's own `Provider` - and verifies a public `Button` reaches the adapter's `common.button`
  * slot. Returns `undefined` when the library does not declare that slot, so there is nothing to
- * reach. The application wrapper and any non-secret renderer setup are kept as the application
+ * reach. The application wrapper and the non-secret renderer setup are kept as the application
  * would supply them.
  */
 export const checkProviderMount = async (
