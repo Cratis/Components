@@ -145,11 +145,16 @@ function resolveScanRoot(input) {
     const inputPath = sep === '\\' ? input.replaceAll('/', sep) : input;
     const { root } = parse(inputPath);
     let current = root ? resolve(root) : realpathSync.native('.');
+    let stats;
     for (const segment of inputPath.slice(root.length).split(sep)) {
+        if (stats && !stats.isDirectory()) {
+            throw new Error(`${input}: not a directory: ${current}`);
+        }
         if (!segment || segment === '.') continue;
         current = join(current, segment);
         if (SKIP_DIRS.has(segment)) throw new Error(`${input}: excluded scan path.`);
-        if (lstatSync(current).isSymbolicLink()) {
+        stats = lstatSync(current);
+        if (stats.isSymbolicLink()) {
             throw new Error(`${input}: symbolic link inputs are not supported.`);
         }
     }
@@ -157,9 +162,9 @@ function resolveScanRoot(input) {
 }
 
 function inspectPath({ canonical, root }) {
+    const resolved = realpathSync.native(canonical);
     const stats = lstatSync(canonical, { bigint: true });
     if (stats.isSymbolicLink()) throw new Error(`${canonical}: symbolic links are not supported.`);
-    const resolved = realpathSync.native(canonical);
     if (resolved !== canonical || !isWithin(root, resolved)) {
         throw new Error(`${canonical}: path changed or is outside its scan root.`);
     }
@@ -205,6 +210,8 @@ function replaceFile(target, originalStats, original, text) {
         }
         verifyOriginal(target, originalStats);
         if (!readFileSync(file).equals(original)) throw new Error('Source changed during migration.');
+        // Recheck containment and metadata immediately before renaming. Both
+        // protections are best-effort if the tree changes while the CLI runs.
         verifyOriginal(target, originalStats);
         renameSync(temporary, file);
         renamed = true;

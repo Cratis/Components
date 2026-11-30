@@ -1,7 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-import fs, { writeFileSync as writeOutput } from 'node:fs';
+import fs, { readFileSync as readSource, writeFileSync as writeOutput } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -9,7 +9,11 @@ import { runTransformCli } from '../lib/runTransformCli.js';
 
 vi.mock('node:fs', async (importOriginal) => {
     const original = await importOriginal();
-    return { ...original, writeFileSync: vi.fn(original.writeFileSync) };
+    return {
+        ...original,
+        readFileSync: vi.fn(original.readFileSync),
+        writeFileSync: vi.fn(original.writeFileSync),
+    };
 });
 
 const {
@@ -69,6 +73,17 @@ describe('runTransformCli', () => {
         },
     );
 
+    it('does not normalize an input through a regular file to its sibling', () => {
+        const directory = createDirectory();
+        const file = path.join(directory, 'example.ts');
+        const peer = path.join(directory, 'peer.ts');
+        writeFileSync(file, original);
+        writeFileSync(peer, original);
+
+        expect(run([`${file}${path.sep}..${path.sep}peer.ts`])).toBe(1);
+        expect(readFileSync(peer, 'utf8')).toBe(original);
+    });
+
     it('scans overlapping inputs once and skips discovered symlinks and excluded directories', () => {
         const directory = createDirectory();
         const source = path.join(directory, 'src');
@@ -101,18 +116,26 @@ describe('runTransformCli', () => {
         expect(readdirSync(directory)).toEqual(['example.ts']);
     });
 
-    it('does not overwrite an edit made after reading the original', () => {
+    it('does not overwrite an edit made after the pre-rename content comparison was read', () => {
         const directory = createDirectory();
         const file = path.join(directory, 'example.ts');
         const concurrent = 'export const example = 12345;\n';
         writeFileSync(file, original);
+        let sourceReads = 0;
+        const sourceReader = vi.mocked(readSource);
+        sourceReader.mockImplementation((...args) => {
+            const contents = readFileSync(...args);
+            if (args[0] === file && ++sourceReads === 2) writeFileSync(file, concurrent);
+            return contents;
+        });
 
-        expect(run([file], () => {
-            writeFileSync(file, concurrent);
-            return { text: rewritten, changed: true, diagnostics: [] };
-        })).toBe(1);
-        expect(readFileSync(file, 'utf8')).toBe(concurrent);
-        expect(readdirSync(directory)).toEqual(['example.ts']);
+        try {
+            expect(run([file])).toBe(1);
+            expect(readFileSync(file, 'utf8')).toBe(concurrent);
+            expect(readdirSync(directory)).toEqual(['example.ts']);
+        } finally {
+            sourceReader.mockReset();
+        }
     });
 
     it.skipIf(process.platform === 'win32')('preserves the source file mode after a rewrite', () => {
