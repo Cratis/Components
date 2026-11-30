@@ -24,23 +24,26 @@ versions.
 ## Automatic releases
 
 The publish workflow runs on pushes to `main`. `cratis/release-action` resolves the merged pull
-request and its semantic-version label, creates the release version and notes, and tells the npm job
-whether publication is required. The npm job:
+request and its semantic-version label, creates the release version and notes, and tells the npm
+jobs whether publication is required. The pack job:
 
 1. checks out the exact merged commit;
 2. installs the committed lockfile with `yarn install --immutable`;
 3. builds all public workspaces;
 4. updates all eight public workspace versions and local workspace dependencies to the release version;
 5. regenerates all three compatibility manifest copies from those bumped versions and verifies they
-   match before publishing anything;
-6. publishes each package publicly with npm provenance;
-7. polls the npm registry until every public package answers at the release version, failing the
-   job if one is still missing after about ten minutes; and
-8. triggers documentation and sample dependency updates.
+   match before packing anything; and
+6. packs the workspaces and uploads the tarballs and their ordered integrity manifest as one
+   immutable workflow artifact.
 
-`yarn publish-version` performs steps 4–6 in this order, including on manual recovery runs. A
-manifest generation or verification failure stops publication before the first package. Publishing
-stops on the first package failure. Before a 5.0.0 release, update the Components major window in
+The publish job downloads that exact artifact and validates every tarball. It publishes missing
+versions publicly with npm provenance and skips an existing version only when the registry reports
+matching integrity. An integrity mismatch, registry lookup error, or publication failure stops the
+job. The job still polls the registry until every public package answers at the release version,
+failing if one is missing after about ten minutes, before triggering sample dependency updates.
+
+`yarn publish-version <version>` still prepares the workspaces, packs them, and runs the same
+publication checks locally. Before a 5.0.0 release, update the Components major window in
 `scripts/generate-compat-manifest.mjs`: package policies, `toolingCompatibility` ranges, and the
 support-window values and checks in `validateCompatibilityManifest`. Also update
 `Migrator/lib/compatibility.js`: `validateBundledManifest` currently requires source `>=3 <4` and
@@ -49,6 +52,12 @@ The workflow fails explicitly when a release-bearing merge cannot be associated 
 version label.
 
 ## Manual recovery
+
+If the pack job succeeded but the publish job failed, select **Re-run failed jobs** on the original
+workflow run while its release artifact is still available. Do not re-run all jobs or dispatch a new
+run: that can rebuild the tarballs. The publish job retries from the original artifact, even when
+only registry verification failed. If integrity differs or the artifact is no longer available,
+stop and investigate; do not repack to bypass the check.
 
 `workflow_dispatch` is the recovery path when an automatic release did not run. Supply the exact
 version and the original merged pull request's consumer-facing release notes. Do not use a new
