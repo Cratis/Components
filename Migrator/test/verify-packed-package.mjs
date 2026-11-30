@@ -236,7 +236,7 @@ try {
         },
         {
             command: 'cratis-components-change-handler',
-            source: "import { Dropdown } from '@cratis/components/Dropdown';\nexport const view = <Dropdown onChange={(event) => consume(event.value)} />;\n",
+            source: "import { Dropdown, type DropdownChangeEvent } from '@cratis/components/Dropdown';\nexport const view = <Dropdown onChange={(event: DropdownChangeEvent<string>) => consume(event.value)} />;\n",
             expected: ['(value) => consume(value)'],
         },
     ];

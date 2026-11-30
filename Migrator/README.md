@@ -165,7 +165,7 @@ exists at that subpath.
 | `severity='warn'`                     | `tone='caution'`    |
 | `severity='danger'`                   | `tone='critical'`   |
 
-A literal `severity='contrast'` also receives `variant='solid'` only when no explicit new variant or stronger true legacy variant applies. A literal new `variant`, `tone`, or `shape` wins and its redundant legacy prop is removed.
+A literal `severity='contrast'` also receives `variant='solid'` only when no explicit new variant or stronger true legacy variant applies. A literal new `variant`, `tone`, or `shape` wins, but the codemod removes a redundant legacy prop only when it can safely discard its initializer. If the initializer could run code, the codemod reports the prop group without rewriting it.
 
 ```tsx
 // Safe rewrite
@@ -186,11 +186,13 @@ The transform never guesses through JSX spreads, dynamic legacy values, duplicat
 `cratis-components-change-handler` resolves Components-owned JSX identifiers imported with aliases or namespaces from `@cratis/components/Dropdown`, `@cratis/components/CommandForm`, and `@cratis/components/CommandForm/fields`. It rewrites structurally-proven single forwarding callbacks on standalone `Dropdown` and CommandForm field `onValueChange` props:
 
 ```tsx
-// Before
-<Dropdown onChange={(event) => setRole(event.value)} />
+// Before (DropdownChangeEvent is imported from @cratis/components/Dropdown)
+<Dropdown onChange={(event: DropdownChangeEvent<Role>) => setRole(event.value)} />
 // After
 <Dropdown onChange={(value) => setRole(value)} />
 ```
+
+A bare `.value` read or `{ value }` parameter destructuring could refer to a property of the selected value. The codemod reports these handlers without rewriting them unless the parameter type resolves to the legacy Components `DropdownChangeEvent` import. After migration, remove any now-unused legacy type imports before upgrading to Components 4.
 
 For Components 4 CommandForm fields, the codemod leaves `onChange` unchanged and reports an actionable diagnostic instead of changing its callback. Arc's `asCommandFormField` wrappers do not expose `onChange` as a field prop in Components 4, so keeping the attribute would produce TS2322 even if the callback were rewritten. Move its side effects to the enclosing `CommandForm`'s `onFieldChange(command, fieldName, oldValue, newValue, validationInfo?)` callback. Legacy `onValueChange` field callbacks with a proven event payload are rewritten to semantic values; already-semantic `onValueChange` callbacks are untouched. The [Components 3 to 4 migration guide](https://www.cratis.io/components/migration/3-to-4/) covers this case.
 

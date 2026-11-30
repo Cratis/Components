@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 import ts from 'typescript';
+import { createFileChecker } from './fileBindings.js';
 import { packageName as defaultPackageName } from './namespaceMap.js';
 
 const TODO = 'TODO(cratis-codemod)';
@@ -41,6 +42,10 @@ export function transformChangeHandlers(fileName, text, options = {}) {
     );
     const named = new Map();
     const namespaces = new Map();
+    const legacyEventImports = new Set();
+    const dropdownNamespaces = new Set();
+    let checker;
+    const symbolAt = (node) => (checker ??= createFileChecker(sourceFile)).getSymbolAtLocation(node);
     const diagnostics = [];
     const edits = [];
 
@@ -48,27 +53,42 @@ export function transformChangeHandlers(fileName, text, options = {}) {
         if (
             !ts.isImportDeclaration(statement) ||
             !ts.isStringLiteral(statement.moduleSpecifier) ||
-            !statement.importClause ||
-            statement.importClause.isTypeOnly
+            !statement.importClause
         )
             continue;
         const group = groupForSpecifier(statement.moduleSpecifier.text, packageName);
         if (!group) continue;
         const bindings = statement.importClause.namedBindings;
         if (bindings && ts.isNamespaceImport(bindings)) {
-            namespaces.set(bindings.name.text, group);
+            const symbol = symbolAt(bindings.name);
+            if (!symbol) continue;
+            if (group === 'Dropdown') dropdownNamespaces.add(symbol);
+            if (!statement.importClause.isTypeOnly) namespaces.set(symbol, group);
         } else if (bindings && ts.isNamedImports(bindings)) {
             for (const element of bindings.elements) {
                 const imported = (element.propertyName ?? element.name).text;
+                const symbol = symbolAt(element.name);
+                if (!symbol) continue;
+                if (group === 'Dropdown' && imported === 'DropdownChangeEvent') {
+                    legacyEventImports.add(symbol);
+                }
                 if (
                     !ts.isTypeOnlyImportOrExportDeclaration(element) &&
-                    affectedComponents[group][imported]
+                    Object.hasOwn(affectedComponents[group], imported)
                 ) {
-                    named.set(element.name.text, { group, component: imported });
+                    named.set(symbol, { group, component: imported });
                 }
             }
         }
     }
+
+    const isLegacyValueEvent = (type) => {
+        if (!type || !ts.isTypeReferenceNode(type)) return false;
+        const name = type.typeName;
+        if (ts.isIdentifier(name)) return legacyEventImports.has(symbolAt(name));
+        return ts.isIdentifier(name.left) && name.right.text === 'DropdownChangeEvent' &&
+            dropdownNamespaces.has(symbolAt(name.left));
+    };
 
     const report = (node, component, reason) => {
         const { line, character } = sourceFile.getLineAndCharacterOfPosition(
@@ -83,8 +103,8 @@ export function transformChangeHandlers(fileName, text, options = {}) {
     };
 
     const visit = (node) => {
-        if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
-            const target = resolveTarget(node.tagName, named, namespaces);
+        if ((named.size || namespaces.size) && (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node))) {
+            const target = resolveTarget(node.tagName, named, namespaces, symbolAt);
             if (target) migrateCallbacks(node, target);
         }
         ts.forEachChild(node, visit);
@@ -114,12 +134,12 @@ export function transformChangeHandlers(fileName, text, options = {}) {
             const callback = unwrap(attribute.initializer.expression);
             if (!ts.isArrowFunction(callback) && !ts.isFunctionExpression(callback))
                 continue;
-            const result = analyzeCallback(callback, allowed);
+            const result = analyzeCallback(callback, allowed, isLegacyValueEvent);
             if (result.kind === 'already-semantic' || result.kind === 'irrelevant')
                 continue;
-            if (result.kind === 'unsupported') {
+            if (result.kind !== 'rewrite') {
                 report(attribute, target.component, result.reason);
-                annotate(attribute);
+                if (result.kind === 'unsupported') annotate(attribute);
                 continue;
             }
 
@@ -161,16 +181,16 @@ function groupForSpecifier(specifier, packageName) {
     return undefined;
 }
 
-function resolveTarget(tag, named, namespaces) {
-    if (ts.isIdentifier(tag)) return named.get(tag.text);
+function resolveTarget(tag, named, namespaces, symbolAt) {
+    if (ts.isIdentifier(tag)) return named.get(symbolAt(tag));
     if (!ts.isPropertyAccessExpression(tag) || !ts.isIdentifier(tag.expression))
         return undefined;
-    const group = namespaces.get(tag.expression.text);
-    if (!group || !affectedComponents[group][tag.name.text]) return undefined;
+    const group = namespaces.get(symbolAt(tag.expression));
+    if (!group || !Object.hasOwn(affectedComponents[group], tag.name.text)) return undefined;
     return { group, component: tag.name.text };
 }
 
-function analyzeCallback(callback, allowed) {
+function analyzeCallback(callback, allowed, isLegacyValueEvent) {
     if (callback.parameters.length !== 1) {
         return hasLegacyLookingAccess(callback, callback.parameters[0])
             ? {
@@ -208,8 +228,14 @@ function analyzeCallback(callback, allowed) {
 
     const argument = unwrap(call.arguments[0]);
     const access = accessFromArgument(argument, binding);
-    const references = bindingReferences(callback, binding);
+    if (access === 'value' && allowed.has(access) && !isLegacyValueEvent(parameter.type)) {
+        return {
+            kind: 'ambiguous-value',
+            reason: 'the value property may belong to the selected value rather than a legacy DropdownChangeEvent',
+        };
+    }
 
+    const references = bindingReferences(callback, binding);
     if (access && allowed.has(access) && references === 1) {
         const name = containsIdentifier(call.expression, 'value') ? 'nextValue' : 'value';
         return { kind: 'rewrite', parameter, argument: call.arguments[0], name };

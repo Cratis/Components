@@ -50,7 +50,7 @@ const commands = [
     {
         name: 'change-handler',
         publicName: 'cratis-components-change-handler',
-        source: "import { Dropdown } from '@cratis/components/Dropdown';\nexport const x=<Dropdown onChange={(e)=>consume(e.value)}/>;\n",
+        source: "import { Dropdown, type DropdownChangeEvent } from '@cratis/components/Dropdown';\nexport const x=<Dropdown onChange={(e: DropdownChangeEvent<string>)=>consume(e.value)}/>;\n",
         expected: '(value)=>consume(value)',
         refusal:
             "import { Dropdown } from '@cratis/components/Dropdown';\nexport const x=<Dropdown onChange={(event)=>{log(event);consume(event.value)}}/>;\n",
