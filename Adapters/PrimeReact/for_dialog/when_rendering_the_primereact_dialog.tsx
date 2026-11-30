@@ -251,7 +251,7 @@ describe('when a host predates the portal container field', () => {
         container = document.body.appendChild(document.createElement('div'));
         root = createRoot(container);
         await act(async () => {
-            root?.render(application(createElement(PrimeDialogSlot, { title: 'Legacy', host: legacyHost })));
+            root?.render(application(createElement(PrimeDialogSlot, { title: 'Legacy', host: legacyHost, children: null })));
         });
 
         expect(dialog()).not.to.equal(null);

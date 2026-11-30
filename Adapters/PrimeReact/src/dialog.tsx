@@ -33,14 +33,14 @@ const useMountedAfterEffect = () => {
 // The vendor records the opener only when its own portal mounts, which the container portal bypasses, so
 // the opener is captured when the dialog opens and focus is returned to it explicitly when it closes.
 const useReturnFocusToOpener = (visible: boolean) => {
-    const opener = useRef<Element | null>(null);
-    const opened = useRef(false);
-    if (visible && !opened.current && typeof document !== 'undefined') opener.current = document.activeElement;
+    const openerRef = useRef<Element | null>(null);
+    const openedRef = useRef(false);
+    if (visible && !openedRef.current && typeof document !== 'undefined') openerRef.current = document.activeElement;
     useEffect(() => {
-        const wasOpen = opened.current;
-        opened.current = visible;
-        if (wasOpen && !visible && opener.current instanceof HTMLElement && opener.current.isConnected) {
-            opener.current.focus();
+        const wasOpen = openedRef.current;
+        openedRef.current = visible;
+        if (wasOpen && !visible && openerRef.current instanceof HTMLElement && openerRef.current.isConnected) {
+            openerRef.current.focus();
         }
     }, [visible]);
 };
@@ -166,7 +166,7 @@ export const PrimeDialogSlot = ({
     const canPortal = useCanPortal();
     const container = host.portalContainer;
     const mounted = useMountedAfterEffect();
-    useReturnFocusToOpener(visible);
+    useReturnFocusToOpener(visible && container != null);
     useEscapeFromAnywhere(visible, () => host.dismiss('escape'));
     const backdropPress = outsidePress(host);
     const positionerPress = outsidePress(host);
