@@ -171,19 +171,6 @@ export interface DataTableForQueryProps<
 
 const paging = new Paging(0, 20);
 
-const queryIdentities = new WeakMap<object, number>();
-let lastQueryIdentity = 0;
-
-/** A stable, distinct identity for each query constructor, usable as a React key. */
-const queryIdentity = (query: object): number => {
-    let identity = queryIdentities.get(query);
-    if (identity === undefined) {
-        identity = ++lastQueryIdentity;
-        queryIdentities.set(query, identity);
-    }
-    return identity;
-};
-
 /**
  * A paged data table bound to a snapshot Cratis Arc query
  * (`IQueryFor<TDataType, TArguments>`). Subscribes via
@@ -229,19 +216,6 @@ const queryIdentity = (query: object): number => {
  * @param props - {@link DataTableForQueryProps}.
  */
 export const DataTableForQuery = <
-    TQuery extends IQueryFor<TDataType, TArguments> | IQueryFor<TDataType[], TArguments>,
-    TDataType extends object,
-    TArguments extends object,
->(
-    props: DataTableForQueryProps<TQuery, TDataType, TArguments>,
-) => (
-    // Arc keys its result by query identity but does not restart its execution when the constructor
-    // changes, so a replaced query could keep showing the previous query's response or never start.
-    // A new query is therefore a new binding: remounting retires the old execution and starts afresh.
-    <BoundDataTableForQuery key={queryIdentity(props.query)} {...props} />
-);
-
-const BoundDataTableForQuery = <
     TQuery extends IQueryFor<TDataType, TArguments> | IQueryFor<TDataType[], TArguments>,
     TDataType extends object,
     TArguments extends object,
