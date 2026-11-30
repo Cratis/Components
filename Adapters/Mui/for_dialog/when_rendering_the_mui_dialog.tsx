@@ -13,7 +13,7 @@ import { muiUiLibrary } from '../src/index.js';
 let root: Root | undefined;
 let container: HTMLElement | undefined;
 
-const render = async (props: Partial<DialogProps>) => {
+const render = async (props: Partial<DialogProps>, getContainer?: () => HTMLElement | null) => {
     const dialogProps: DialogProps = { title: 'Edit account', children: 'Dialog body', ...props };
     container = document.createElement('div');
     document.body.appendChild(container);
@@ -22,6 +22,7 @@ const render = async (props: Partial<DialogProps>) => {
         root?.render(
             createElement(CratisComponentsProvider, {
                 library: muiUiLibrary,
+                overlayEnvironment: getContainer ? { getContainer } : undefined,
                 children: createElement(Dialog, dialogProps),
             }),
         );
@@ -121,5 +122,23 @@ describe('when rendering the MUI dialog', () => {
         const close = dialog()?.querySelector<HTMLButtonElement>('[data-cratis-part="close"]');
         expect(close?.disabled).to.equal(true);
         expect(close?.hasAttribute('data-disabled')).to.equal(true);
+    });
+});
+
+describe('when the MUI dialog has a configured overlay container', () => {
+    const makeHost = () => document.body.appendChild(document.createElement('div'));
+
+    it('should mount the dialog inside the configured container', async () => {
+        const host = makeHost();
+        await render({}, () => host);
+
+        expect(host.contains(dialog())).to.equal(true);
+        host.remove();
+    });
+
+    it('should defer mounting instead of using the body while the container is unavailable', async () => {
+        await render({}, () => null);
+
+        expect(dialog()).to.equal(null);
     });
 });

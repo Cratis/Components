@@ -18,13 +18,14 @@ import { primeReactUiLibrary } from '../src/index.js';
 // SAFETY: The fixture needs only the documented PrimeReact configuration values, so the real license manager is not invoked.
 const primeReactFixtureConfig = Object.freeze({ ...defaultConfigProps });
 
-const application = (children: ReactNode) => (
+const application = (children: ReactNode, getContainer?: () => HTMLElement | null) => (
     <PrimeReactContext.Provider value={primeReactFixtureConfig}>
         <LocaleProvider lang='en'>
             <PassThroughProvider mergeSections mergeProps>
                 <PrimeThemeProvider preset={Aura}>
                     <CratisComponentsProvider
                         library={primeReactUiLibrary}
+                        overlayEnvironment={getContainer ? { getContainer } : undefined}
                         rendererSetup={{ 'cratis-primereact.license-configured': true }}
                     >
                         {children}
@@ -38,14 +39,14 @@ const application = (children: ReactNode) => (
 let root: Root | undefined;
 let container: HTMLElement | undefined;
 
-const render = async (props: Partial<DialogProps>) => {
+const render = async (props: Partial<DialogProps>, getContainer?: () => HTMLElement | null) => {
     const dialogProps: DialogProps = { title: 'Edit account', children: 'Dialog body', ...props };
     container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);
     await act(async () => {
         root?.render(
-            application(createElement(Dialog, dialogProps)),
+            application(createElement(Dialog, dialogProps), getContainer),
         );
     });
 };
@@ -187,5 +188,23 @@ describe('when the PrimeReact dialog is idle', () => {
         const style = dialog()?.style;
         expect(style?.transform).to.equal('none');
         expect(style?.willChange).to.equal('auto');
+    });
+});
+
+describe('when the PrimeReact dialog has a configured overlay container', () => {
+    const makeHost = () => document.body.appendChild(document.createElement('div'));
+
+    it('should mount the dialog inside the configured container', async () => {
+        const host = makeHost();
+        await render({}, () => host);
+
+        expect(host.contains(dialog())).to.equal(true);
+        host.remove();
+    });
+
+    it('should defer mounting instead of using the body while the container is unavailable', async () => {
+        await render({}, () => null);
+
+        expect(dialog()).to.equal(null);
     });
 });

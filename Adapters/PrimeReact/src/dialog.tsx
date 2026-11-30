@@ -1,13 +1,13 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-import { Fragment, useSyncExternalStore, type CSSProperties, type HTMLAttributes, type PointerEvent } from 'react';
+import { useSyncExternalStore, type CSSProperties, type HTMLAttributes, type PointerEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useEscapeFromAnywhere } from './dialogEscape.js';
 import { Button as PrimeButton } from '@primereact/ui/button';
 import {
     DialogBackdrop,
     DialogPopup,
-    DialogPortal,
     DialogPositioner,
     DialogRoot,
 } from '@primereact/ui/dialog';
@@ -141,10 +141,16 @@ export const PrimeDialogSlot = ({
     host,
 }: CratisDialogSlotProps) => {
     const titleId = `${host.id}-title`;
-    const Shell = useCanPortal() ? DialogPortal : Fragment;
+    const canPortal = useCanPortal();
+    const container = host.portalContainer;
     useEscapeFromAnywhere(visible, () => host.dismiss('escape'));
     const backdropPress = outsidePress(host);
     const positionerPress = outsidePress(host);
+    // The client portals into the configured overlay container; with none available the dialog is
+    // deferred rather than retargeted to the body. Server rendering still renders in place.
+    if (canPortal && container === null) return null;
+    // `DialogPortal` ignores `appendTo`, so the shell portals itself; the dialog context still flows through it.
+    const inShell = (shell: ReactNode) => (canPortal && container ? createPortal(shell, container) : shell);
     return (
         <DialogRoot
             open={visible}
@@ -153,7 +159,7 @@ export const PrimeDialogSlot = ({
             closeOnEscape={false}
             autoZIndex={false}
         >
-            <Shell>
+            {inShell(<>
                 <DialogBackdrop
                     {...part(pt?.backdrop, undefined, { zIndex: host.zIndex })}
                     {...stateMarkers('backdrop', visible, isBusy)}
@@ -180,7 +186,7 @@ export const PrimeDialogSlot = ({
                         <div data-cratis-overlay-container='' ref={host.registerOverlayContainer} style={overlayContainerStyle} />
                     </DialogPopup>
                 </DialogPositioner>
-            </Shell>
+            </>)}
         </DialogRoot>
     );
 };

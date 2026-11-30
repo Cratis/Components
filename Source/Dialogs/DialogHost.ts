@@ -59,6 +59,13 @@ export interface CratisDialogHost {
     /** The polite live region announcing refused confirmations. Render it inside the dialog. */
     readonly liveRegion: ReactNode;
     /**
+     * The element the dialog's modal shell portals into: the configured overlay container the dialog
+     * inherits from its surroundings, or `null` while none is available. An adapter whose vendor shell
+     * portals passes it to the vendor portal and defers mounting while it is `null`, rather than
+     * falling back to the document body. A shell that does not portal ignores it.
+     */
+    readonly portalContainer: HTMLElement | null;
+    /**
      * Closes through the dialog's cancel path for a user dismissal from `source`. Components ignores
      * the request while the dialog is hidden or busy, or when `host.dismissal` blocks that source.
      */

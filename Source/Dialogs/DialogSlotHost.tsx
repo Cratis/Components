@@ -7,6 +7,7 @@ import { useCratisComponentsConfig } from '../Common/CratisComponentsProvider';
 import { useCratisIcon } from '../configuration/useCratisIcon';
 import { DIALOG_ZINDEX_TOKEN } from '../renderer/dialogStack';
 import { DialogStackContext, OverlayHostContext } from '../renderer/DialogStackContext';
+import { unstable_useOverlayEnvironment } from '../renderer/RendererContext';
 import { OverlayContainerScope, useOverlayContainer } from '../renderer/OverlayContainerScope';
 import type { DialogProps } from './Dialog';
 import { dismissalFor, resolveInitialFocus } from './dialogBehavior';
@@ -82,6 +83,8 @@ export const useDialogHost = (props: DialogProps) => {
     const dismissal = { outside: allowsOutsideDismissal, escape: allowsEscapeDismissal, closeButton: showsCloseButton };
     const zIndex = useDialogZIndex(visible) ?? DIALOG_ZINDEX_TOKEN;
     const overlayContainer = useOverlayContainer(visible);
+    // Read outside this dialog's own overlay scope, so it is the container the dialog inherits.
+    const portalContainer = unstable_useOverlayEnvironment().getContainer();
     const { titleRef, confirmRef, cancelRef, announcement, onRefused } = useDialogFocus({
         visible,
         isBusy,
@@ -95,6 +98,7 @@ export const useDialogHost = (props: DialogProps) => {
         id,
         zIndex,
         dismissal,
+        portalContainer,
         closeAriaLabel: labels.closeAria,
         closeIcon: icon('close', '×', props.closeIcon),
         subtitleId,
