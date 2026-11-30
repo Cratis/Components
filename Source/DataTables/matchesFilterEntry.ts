@@ -102,11 +102,12 @@ export const isFilterEntryActive = (entry: DataTableFilterEntry) =>
  */
 export const matchesFilterEntry = (value: unknown, entry: DataTableFilterEntry) => {
     if (!('constraints' in entry)) return builtInMatches(value, entry);
-    if (entry.constraints.length === 0) return true;
+    // An inactive (blank) constraint matches every value, which would let it override the active
+    // constraints of an OR group. Only constraints that narrow rows take part in the combination.
+    const active = entry.constraints.filter(hasConstraintValue);
+    if (active.length === 0) return true;
 
-    const matches = entry.constraints.map((constraint) =>
-        builtInMatches(value, constraint),
-    );
+    const matches = active.map((constraint) => builtInMatches(value, constraint));
     return entry.operator?.toLowerCase() === 'or'
         ? matches.some(Boolean)
         : matches.every(Boolean);
