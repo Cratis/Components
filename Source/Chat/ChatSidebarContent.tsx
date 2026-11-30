@@ -69,6 +69,7 @@ export const ChatSidebarContent = <TMessage extends ChatMessage, TTopic extends 
             />
         ) : (
             <ChatConversation<TMessage>
+                key={String(openTopicId)}
                 {...conversation}
                 messages={openMessages}
                 status={messagesStatus}
