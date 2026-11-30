@@ -2,11 +2,11 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 import type { ReactNode } from 'react';
-import { useCratisIcon } from '../configuration/useCratisIcon';
 import type { FilterDefinition } from './types';
 import type { FilterEditorProps } from './FilterEditorProps';
 import { RangeHistogramFilter } from './RangeHistogramFilter';
 import { CheckboxListFilter } from './CheckboxListFilter';
+import { FilterGroupTrigger, type FilterIndicator } from './FilterGroupTrigger';
 
 interface OptionListProps {
     filter: FilterDefinition;
@@ -48,85 +48,36 @@ interface GroupKind {
     isCustom: boolean;
 }
 
-interface TriggerProps extends GroupKind {
-    filter: FilterDefinition;
-    isExpanded: boolean;
-    canClear: boolean;
-    clearLabel: string;
-    selections: Set<string>;
+type FilterStatus = Pick<GroupKind, 'isNumeric' | 'isCustom'> & {
     hasRange: boolean;
     hasCustomValue: boolean;
-    onToggleExpanded: () => void;
-    onClear: () => void;
+    selectionCount: number;
+};
+
+function getFilterIndicators({ isNumeric, isCustom, hasRange, hasCustomValue, selectionCount }: FilterStatus) {
+    const indicators: FilterIndicator[] = [];
+    const isOptionList = !isNumeric && !isCustom;
+    if (isOptionList && selectionCount > 0) {
+        indicators.push({ kind: 'options', label: selectionCount });
+    }
+    if (isNumeric && hasRange) indicators.push({ kind: 'range', label: 'Range' });
+    if (isCustom && hasCustomValue) indicators.push({ kind: 'custom', label: '•' });
+    return indicators;
 }
 
-function FilterGroupTrigger({
-    filter,
-    isExpanded,
-    canClear,
-    clearLabel,
-    isNumeric,
-    isCustom,
-    selections,
-    hasRange,
-    hasCustomValue,
-    onToggleExpanded,
-    onClear,
-}: TriggerProps) {
-    const icon = useCratisIcon();
+type ClearActionOptions = Pick<FilterGroupProps,
+    'filter' | 'clearRangeAriaLabel' | 'clearFilterAriaLabel' | 'onRangeChange' | 'onCustomValueChange' | 'onFilterClear'>;
 
-    return (
-        <div
-            className='pv-filter-trigger'
-            data-selected={canClear || undefined}
-            data-open={isExpanded || undefined}
-        >
-            <button
-                type='button'
-                className='pv-filter-toggle'
-                aria-expanded={isExpanded}
-                data-selected={canClear || undefined}
-                data-open={isExpanded || undefined}
-                data-pressed={isExpanded || undefined}
-                onClick={onToggleExpanded}
-            >
-                <span className='pv-filter-label'>
-                    {filter.label}
-                </span>
-                <span className='pv-filter-trigger-meta'>
-                    {!isNumeric &&
-                        !isCustom &&
-                        selections.size > 0 && (
-                            <span className='pv-filter-count'>
-                                {selections.size}
-                            </span>
-                        )}
-                    {isNumeric && hasRange && (
-                        <span className='pv-filter-count'>
-                            Range
-                        </span>
-                    )}
-                    {isCustom && hasCustomValue && (
-                        <span className='pv-filter-count'>
-                            •
-                        </span>
-                    )}
-                    <span className='pv-filter-chevron' />
-                </span>
-            </button>
-            {canClear && (
-                <button
-                    type='button'
-                    className='pv-filter-clear-header'
-                    title={clearLabel}
-                    aria-label={clearLabel}
-                    onClick={onClear}
-                >
-                    {icon('clear', '×')}
-                </button>
-            )}
-        </div>
-    );
+function getClearAction(status: FilterStatus, {
+    filter, clearRangeAriaLabel, clearFilterAriaLabel, onRangeChange, onCustomValueChange, onFilterClear,
+}: ClearActionOptions) {
+    if (status.isNumeric) {
+        return { available: status.hasRange, label: clearRangeAriaLabel, run: () => onRangeChange(filter.key, null) };
+    }
+    if (status.isCustom) {
+        return { available: status.hasCustomValue, label: clearFilterAriaLabel, run: () => onCustomValueChange?.(filter.key, undefined) };
+    }
+    return { available: status.selectionCount > 0, label: clearFilterAriaLabel, run: () => onFilterClear(filter.key) };
 }
 
 /** Props for {@link FilterGroup}. */
@@ -228,39 +179,31 @@ export function FilterGroup({
     const isDate = filter.type === 'date';
     const isNumeric = filter.type === 'number' || isDate;
     const isCustom = filter.type === 'custom' || editorRender !== undefined;
-    const hasCustomValue = customValue !== undefined && customValue !== null;
-    const canClear = isNumeric
-        ? Boolean(rangeSelection)
-        : isCustom
-          ? hasCustomValue
-          : selections.size > 0;
-    const clearLabel = isNumeric ? clearRangeAriaLabel : clearFilterAriaLabel;
-    const clearValue = () => {
-        if (isNumeric) onRangeChange(filter.key, null);
-        else if (isCustom) {
-            onCustomValueChange?.(filter.key, undefined);
-        } else onFilterClear(filter.key);
+    const status = {
+        isNumeric,
+        isCustom,
+        hasRange: Boolean(rangeSelection),
+        hasCustomValue: customValue !== undefined && customValue !== null,
+        selectionCount: selections.size,
     };
+    const clear = getClearAction(status, {
+        filter, clearRangeAriaLabel, clearFilterAriaLabel, onRangeChange, onCustomValueChange, onFilterClear,
+    });
 
     return (
         <div
             className={`pv-filter ${isExpanded ? 'expanded' : ''}`}
-            data-selected={canClear || undefined}
+            data-selected={clear.available || undefined}
             data-open={isExpanded || undefined}
         >
             <FilterGroupTrigger
                 filter={filter}
                 isExpanded={isExpanded}
-                canClear={canClear}
-                clearLabel={clearLabel}
-                isDate={isDate}
-                isNumeric={isNumeric}
-                isCustom={isCustom}
-                selections={selections}
-                hasRange={Boolean(rangeSelection)}
-                hasCustomValue={hasCustomValue}
+                canClear={clear.available}
+                clearLabel={clear.label}
+                indicators={getFilterIndicators(status)}
                 onToggleExpanded={() => onExpandedFilterChange(isExpanded ? null : filter.key)}
-                onClear={clearValue}
+                onClear={clear.run}
             />
             <div
                 className={`pv-filter-content ${isExpanded ? 'expanded' : ''}`}
