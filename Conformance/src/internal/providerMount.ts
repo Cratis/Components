@@ -48,6 +48,7 @@ export const checkProviderMount = async (
     const host = document.createElement('div');
     document.body.append(host);
     const root = createRoot(host);
+    let result: ProviderMountResult;
     try {
         const provider = createElement(CratisComponentsProvider, {
             library: probed,
@@ -59,21 +60,31 @@ export const checkProviderMount = async (
         });
         const mounted = host.textContent?.includes(label) === true;
         if (reached > 0 && mounted) {
-            return { passed: true, message: 'A public component mounts through the adapter Provider and reaches the adapter slot.' };
+            result = { passed: true, message: 'A public component mounts through the adapter Provider and reaches the adapter slot.' };
+        } else {
+            result = {
+                passed: false,
+                message: mounted
+                    ? 'The adapter mounted, but a public component did not reach the adapter slot.'
+                    : 'The adapter Provider mounted no public component content.',
+            };
         }
-        return {
-            passed: false,
-            message: mounted
-                ? 'The adapter mounted, but a public component did not reach the adapter slot.'
-                : 'The adapter Provider mounted no public component content.',
-        };
     } catch (error) {
-        return {
+        result = {
             passed: false,
-            message: `Selecting the library through CratisComponentsProvider failed: ${error instanceof Error ? error.message : String(error)}`,
+            message: `Selecting the library through CratisComponentsProvider failed: ${messageOf(error)}`,
         };
-    } finally {
+    }
+    try {
         await act(async () => root.unmount());
+    } catch (error) {
+        if (result.passed) {
+            result = { passed: false, message: `The adapter Provider failed while unmounting: ${messageOf(error)}` };
+        }
+    } finally {
         host.remove();
     }
+    return result;
 };
+
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
