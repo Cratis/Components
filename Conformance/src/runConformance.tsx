@@ -40,6 +40,7 @@ import {
     normalizeReactProps,
     normalizeStyle,
 } from './internal/reactNormalization.js';
+import { checkProviderMount } from './internal/providerMount.js';
 import { exercisedLibrary } from './internal/atomicSlots.js';
 import {
     absentPartsOf,
@@ -1122,6 +1123,23 @@ const checkEnvironmentalEvidence = async (
     }
 };
 
+const checkLibraryProvider = async (
+    checks: ConformanceCheck[],
+    library: unstable_UiLibrary,
+    document: Document,
+    options: ConformanceOptions,
+) => {
+    const result = await checkProviderMount(
+        library,
+        document,
+        options.wrapper,
+        options.rendererSetup,
+    );
+    if (result) {
+        addCheck(checks, ConformanceFamily.Contract, 'contract.libraryProvider', result);
+    }
+};
+
 /**
  * Runs bounded renderer-adapter conformance checks using only public renderer contracts and public
  * component props. The report is evidence for the exercised environment, never a universal claim.
@@ -1150,6 +1168,7 @@ export const runConformance = async (
         );
         for (const profile of profiles)
             await checkSlot(checks, { library: exercised.library, options, document }, profile);
+        await checkLibraryProvider(checks, rendererLibrary, document, options);
         checkServerRendering(checks, exercised.library, profiles, options.wrapper);
         await checkHydration(
             checks,
