@@ -25,25 +25,37 @@ const filterOptions = [
     { label: 'Reopened', value: 'reopened' },
 ];
 
+const rows = [
+    { id: 1, role: 'Open', roleCode: 'open', status: true },
+    { id: 2, role: 'Reopened', roleCode: 'reopened', status: true },
+];
+
 describe.each<[string, DataTableFilterMeta | undefined]>([
     ['with no saved constraint', undefined],
-    ['over a saved free-text constraint', { role: { value: 'open', matchMode: DataTableFilterMatchMode.Contains } }],
-    ['over a saved equality constraint', { role: { value: 'open', matchMode: DataTableFilterMatchMode.Equals } }],
-])('when applying a known-value filter %s without choosing a mode', (_, defaultFilters) => {
+    ['over a saved free-text constraint', { roleCode: { value: 'open', matchMode: DataTableFilterMatchMode.Contains } }],
+    ['over a saved equality constraint', { roleCode: { value: 'open', matchMode: DataTableFilterMatchMode.Equals } }],
+])('when choosing a value in a known-value filter %s without choosing a mode', (_, defaultFilters) => {
     let table: FilterableTableInTheDom;
     let applied: DataTableFilterConstraint | undefined;
 
     beforeEach(async () => {
         onFilter.mockClear();
         table = await renderFilterableTable({
+            rows,
             onFilter,
             defaultFilters,
-            column: { field: 'role', header: 'Role', filter: true, dataType: 'text', showFilterMatchModes: true, filterOptions },
+            column: { field: 'role', filterField: 'roleCode', header: 'Role', filter: true, dataType: 'text', showFilterMatchModes: true, filterOptions },
         });
         const menu = await openFilterMenu(table);
+        const choose = (select: HTMLSelectElement) => [...select.options].find(option => option.textContent?.trim() === 'Open');
+        const valueSelect = [...menu.querySelectorAll('select')].find(select => choose(select))!;
+        await act(async () => {
+            valueSelect.value = choose(valueSelect)!.value;
+            valueSelect.dispatchEvent(new Event('change', { bubbles: true }));
+        });
         const apply = [...menu.querySelectorAll('button')].find(button => button.textContent === 'Apply')!;
         await act(async () => apply.click());
-        applied = onFilter.mock.calls.at(-1)![0].role as DataTableFilterConstraint;
+        applied = onFilter.mock.calls.at(-1)![0].roleCode as DataTableFilterConstraint;
     });
 
     afterEach(async () => {
@@ -51,6 +63,12 @@ describe.each<[string, DataTableFilterMeta | undefined]>([
     });
 
     it('should apply an exact match rather than a substring match', () => {
+        expect(applied?.value).to.equal('open');
         expect(applied?.matchMode).to.equal(DataTableFilterMatchMode.Equals);
+    });
+
+    it('should leave out a row whose value only contains the chosen one', () => {
+        const shown = [...table.container.querySelectorAll('[data-cratis-part="row"]')].map(row => row.textContent?.trim());
+        expect(shown).to.deep.equal(['Open']);
     });
 });

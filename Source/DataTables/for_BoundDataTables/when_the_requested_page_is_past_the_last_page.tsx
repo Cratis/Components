@@ -37,7 +37,8 @@ describe('when narrowing a snapshot table on a later page leaves one page of mat
         requestedLastPage.should.equal(true);
     });
 
-    it('should not show the empty state while it does', () => {
+    it('should show loading, not the empty state, while it does', () => {
+        textWhileCorrecting.should.contain('Loading rows');
         textWhileCorrecting.should.not.contain('No rows');
     });
 
