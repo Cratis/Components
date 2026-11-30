@@ -35,7 +35,6 @@ const queryOn = (route: string, typeName: string) => {
 };
 
 export const FirstQuery = queryOn('/api/sample/first-rows', 'FirstRows');
-export const SecondQuery = queryOn('/api/sample/second-rows', 'SecondRows');
 
 export const resultOf = (names: string[], page: number, totalItems: number) => new QueryResult<Row[]>({
     data: names.map(name => ({ id: name, name })), isSuccess: true, isReady: true,
