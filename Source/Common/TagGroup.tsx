@@ -3,7 +3,6 @@
 
 import {
     useId,
-    useState,
     type HTMLAttributes,
     type InputHTMLAttributes,
     type ReactNode,
@@ -19,6 +18,7 @@ import type { ExactPartKeys } from '../types/ExactPartKeys';
 import type { PartsOf } from '../types/parts';
 import { classNames } from '../ClassNames/classNames';
 import { useTagOccurrences } from './tagOccurrences';
+import { useTagGroupEntry } from './useTagGroupEntry';
 
 /** Attributes a consumer may hand to one {@link TagGroup} part: class, style, title and data attributes. */
 export type TagGroupPartAttributes = Pick<
@@ -91,6 +91,75 @@ export interface TagGroupProps {
     pt?: TagGroupParts;
 }
 
+type TagItem = ReturnType<typeof useTagOccurrences>['items'][number];
+type TagRendering = Pick<TagGroupProps, 'removeLabel' | 'pt'> & {
+    disabled: boolean;
+    resolvedRemoveIcon: ReactNode;
+};
+
+function renderTag(item: TagItem, { disabled, removeLabel, resolvedRemoveIcon, pt }: TagRendering) {
+    const { tag, remove } = pt ?? {};
+    return (
+        <AriaTag
+            {...tag}
+            id={item.id}
+            textValue={item.label}
+            isDisabled={disabled}
+            className={classNames('cratis-tag-group__tag', tag?.className)}
+            data-cratis-part='tag'
+            data-disabled={disabled || undefined}
+        >
+            <span className='cratis-tag-group__tag-label'>{item.label}</span>
+            {!disabled && (
+                <AriaButton
+                    {...remove}
+                    slot='remove'
+                    aria-label={removeLabel?.(item.label)}
+                    className={classNames('cratis-tag-group__remove', remove?.className)}
+                    data-cratis-part='remove'
+                >
+                    <span aria-hidden='true'>{resolvedRemoveIcon}</span>
+                </AriaButton>
+            )}
+        </AriaTag>
+    );
+}
+
+type TagEntryProps = Pick<TagGroupProps, 'placeholder' | 'aria-label' | 'aria-labelledby' | 'aria-describedby'> & {
+    id: string;
+    disabled: boolean;
+    invalid: boolean;
+    inputPart: TagGroupParts['input'];
+    entry: ReturnType<typeof useTagGroupEntry>;
+};
+
+function TagEntry({
+    id, disabled, invalid, placeholder, inputPart, entry,
+    'aria-label': ariaLabel, 'aria-labelledby': ariaLabelledBy, 'aria-describedby': ariaDescribedBy,
+}: TagEntryProps) {
+    return (
+        <input
+            {...inputPart}
+            id={id}
+            type='text'
+            value={entry.draft}
+            disabled={disabled}
+            placeholder={placeholder}
+            aria-label={ariaLabelledBy ? undefined : ariaLabel}
+            aria-labelledby={ariaLabelledBy}
+            aria-describedby={ariaDescribedBy}
+            aria-invalid={invalid || undefined}
+            className={classNames('cratis-tag-group__input', inputPart?.className)}
+            data-cratis-part='input'
+            data-invalid={invalid || undefined}
+            onChange={(event) => entry.setDraft(event.currentTarget.value)}
+            onKeyDown={entry.onKeyDown}
+            onPaste={entry.onPaste}
+            onBlur={entry.onBlur}
+        />
+    );
+}
+
 /**
  * A group of removable values with an optional text entry — the control behind a tag or chips field.
  *
@@ -125,12 +194,12 @@ export const TagGroup = ({
     const { items, remove } = useTagOccurrences(value, onChange);
     const entry = useTagGroupEntry({ value, onChange, separators, allowDuplicates }, () =>
         remove(new Set([items[items.length - 1].id])));
-
+    const { root, list, input } = pt ?? {};
 
     return (
         <div
-            {...pt?.root}
-            className={classNames('cratis-tag-group', pt?.root?.className, className)}
+            {...root}
+            className={classNames('cratis-tag-group', root?.className, className)}
             data-cratis-part='root'
             data-cratis-component='TagGroup'
             data-disabled={disabled || undefined}
@@ -148,101 +217,28 @@ export const TagGroup = ({
                 aria-labelledby={ariaLabelledBy}
             >
                 <AriaTagList
-                    {...pt?.list}
+                    {...list}
                     items={items}
                     dependencies={[disabled, removeLabel, resolvedRemoveIcon, pt]}
-                    className={classNames('cratis-tag-group__list', pt?.list?.className)}
+                    className={classNames('cratis-tag-group__list', list?.className)}
                     data-cratis-part='list'
                 >
-                    {(item) => (
-                        <AriaTag
-                            {...pt?.tag}
-                            id={item.id}
-                            textValue={item.label}
-                            isDisabled={disabled}
-                            className={classNames('cratis-tag-group__tag', pt?.tag?.className)}
-                            data-cratis-part='tag'
-                            data-disabled={disabled || undefined}
-                        >
-                            <span className='cratis-tag-group__tag-label'>{item.label}</span>
-                            {!disabled && (
-                                <AriaButton
-                                    {...pt?.remove}
-                                    slot='remove'
-                                    aria-label={removeLabel?.(item.label)}
-                                    className={classNames(
-                                        'cratis-tag-group__remove',
-                                        pt?.remove?.className,
-                                    )}
-                                    data-cratis-part='remove'
-                                >
-                                    <span aria-hidden='true'>{resolvedRemoveIcon}</span>
-                                </AriaButton>
-                            )}
-                        </AriaTag>
-                    )}
+                    {(item) => renderTag(item, { disabled, removeLabel, resolvedRemoveIcon, pt })}
                 </AriaTagList>
             </AriaTagGroup>
             {editable && (
-                <input
-                    {...pt?.input}
+                <TagEntry
                     id={inputId}
-                    type='text'
-                    value={entry.draft}
                     disabled={disabled}
+                    invalid={invalid}
                     placeholder={placeholder}
-                    aria-label={ariaLabelledBy ? undefined : ariaLabel}
+                    aria-label={ariaLabel}
                     aria-labelledby={ariaLabelledBy}
                     aria-describedby={ariaDescribedBy}
-                    aria-invalid={invalid || undefined}
-                    className={classNames('cratis-tag-group__input', pt?.input?.className)}
-                    data-cratis-part='input'
-                    data-invalid={invalid || undefined}
-                    onChange={(event) => entry.setDraft(event.currentTarget.value)}
-                    onKeyDown={entry.onKeyDown}
-                    onPaste={entry.onPaste}
-                    onBlur={entry.onBlur}
+                    inputPart={input}
+                    entry={entry}
                 />
             )}
         </div>
     );
 };
-
-const useTagGroupEntry = (
-    { value, onChange, separators, allowDuplicates }: Required<Pick<TagGroupProps, 'value' | 'onChange' | 'separators' | 'allowDuplicates'>>,
-    removeLast: () => void,
-) => {
-    const [draft, setDraft] = useState('');
-    const add = (candidates: string[]) => {
-        const next = [...value];
-        for (const candidate of candidates) {
-            const trimmed = candidate.trim();
-            if (!trimmed) continue;
-            if (!allowDuplicates && next.includes(trimmed)) continue;
-            next.push(trimmed);
-        }
-        if (next.length !== value.length) onChange(next);
-        setDraft('');
-    };
-    const onKeyDown: InputHTMLAttributes<HTMLInputElement>['onKeyDown'] = (event) => {
-        if (event.key === 'Enter' || separators.includes(event.key)) {
-            event.preventDefault();
-            add([draft]);
-        } else if (event.key === 'Backspace' && draft === '' && value.length > 0) {
-            removeLast();
-        }
-    };
-    const onPaste: InputHTMLAttributes<HTMLInputElement>['onPaste'] = (event) => {
-        const text = event.clipboardData.getData('text');
-        if (!separators.some((separator) => text.includes(separator))) return;
-        event.preventDefault();
-        add(text.split(new RegExp(`[${separators.map(escapeForClass).join('')}]`)));
-    };
-    const onBlur = () => {
-        if (draft.trim()) add([draft]);
-    };
-    return { draft, setDraft, onKeyDown, onPaste, onBlur };
-};
-
-/** Escapes a separator for use inside a character class, so a `-` or `]` cannot reshape it. */
-const escapeForClass = (separator: string) => separator.replace(/[\\\]^-]/gu, '\\$&');
