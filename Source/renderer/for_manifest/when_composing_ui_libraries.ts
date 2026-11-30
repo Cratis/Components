@@ -5,6 +5,7 @@ import type { ComponentType } from 'react';
 import type { ButtonProps } from '../../Common/Button';
 import type { TooltipProps } from '../../Common/Tooltip';
 import {
+    type unstable_UiLibrary,
     unstable_composeUiLibraries,
     unstable_defineUiLibrary,
 } from '..';
@@ -76,6 +77,22 @@ describe('when composing UI libraries', () => {
         Object.isFrozen(result).should.equal(true);
         Object.isFrozen(result.capabilities).should.equal(true);
         Object.isFrozen(result.slots).should.equal(true);
+    });
+
+    it('should keep an earlier slot when a later library leaves it undefined', () => {
+        const sparse: unstable_UiLibrary = {
+            id: 'sparse',
+            displayName: 'Sparse',
+            abi: 1,
+            level: 'primitive',
+            profile: 'basic-controls/v1',
+            capabilities: ['slot.render'],
+            slots: { 'common.button': undefined },
+        };
+
+        const result = unstable_composeUiLibraries(first, sparse);
+
+        result.slots['common.button']!.render.should.equal(FirstButton);
     });
 
     it('should reject an empty composition', () => {

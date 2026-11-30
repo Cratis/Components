@@ -121,7 +121,7 @@ const mergedSlots = (libraries: readonly unstable_UiLibrary[]): unstable_SlotMap
     for (const library of libraries) {
         const librarySlots = { ...library.slots, ...stableAtomicSlotsOf(library) };
         for (const [slotId, declaration] of Object.entries(librarySlots)) {
-            defineOwnSlot(slots, slotId, declaration);
+            if (declaration) defineOwnSlot(slots, slotId, declaration);
         }
     }
     return slots as unstable_SlotMap;
