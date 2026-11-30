@@ -1,45 +1,21 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-import { useEffect, useRef, useState } from 'react';
-
 interface ChatThinkingBubblesProps {
-    show: boolean;
+    exiting: boolean;
     size: number;
     color: string;
+    onAnimationEnd: () => void;
 }
 
-export function ChatThinkingBubbles({ show, size, color }: ChatThinkingBubblesProps) {
-    const [dotsVisible, setDotsVisible] = useState(show);
-    const [dotsExiting, setDotsExiting] = useState(false);
-    const previousShowBubbles = useRef(false);
-
-    useEffect(() => {
-        if (show && !previousShowBubbles.current) {
-            setDotsExiting(false);
-            setDotsVisible(true);
-        } else if (!show && previousShowBubbles.current) {
-            setDotsExiting(true);
-        }
-        previousShowBubbles.current = show;
-    }, [show]);
-
-    const handleDotsAnimationEnd = () => {
-        if (dotsExiting) {
-            setDotsVisible(false);
-            setDotsExiting(false);
-        }
-    };
-
-    if (!dotsVisible) return null;
-
+export function ChatThinkingBubbles({ exiting, size, color, onAnimationEnd }: ChatThinkingBubblesProps) {
     const dotSize1 = Math.max(8, Math.round(size * 0.2));
     const dotSize2 = Math.max(5, Math.round(size * 0.12));
 
     return (
         <div
-            className={`thinking-bubbles ${dotsExiting ? 'thinking-bubbles--exiting' : 'thinking-bubbles--entering'}`}
-            onAnimationEnd={handleDotsAnimationEnd}
+            className={`thinking-bubbles ${exiting ? 'thinking-bubbles--exiting' : 'thinking-bubbles--entering'}`}
+            onAnimationEnd={onAnimationEnd}
             aria-hidden='true'
         >
             <div

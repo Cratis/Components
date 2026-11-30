@@ -5,14 +5,21 @@
 
 import { act } from 'react';
 import { expect } from 'chai';
-import { afterEach, describe, it } from 'vitest';
+import { afterEach, describe, it, vi } from 'vitest';
 import { mountPrimitive, unmountPrimitive, type MountedPrimitive } from '../../../Common/for_Primitives/given/a_primitive_dom';
 import { ChatBubble } from '../ChatBubble';
 
 describe('when stopping the thinking indicator', () => {
     let mounted: MountedPrimitive;
+    const timestamp = new Date('2026-01-01T00:00:00Z');
     const render = (showThinkingBubbles: boolean) => (
-        <ChatBubble authorId='demo-assistant' authorName='Demo Assistant' hasAvatar={false} showThinkingBubbles={showThinkingBubbles} />
+        <ChatBubble
+            authorId='demo-assistant'
+            authorName='Demo Assistant'
+            hasAvatar={false}
+            previewTimestamp={timestamp}
+            showThinkingBubbles={showThinkingBubbles}
+        />
     );
     const indicator = () => mounted.container.querySelector('.thinking-bubbles');
     const completeAnimation = async () => {
@@ -25,6 +32,7 @@ describe('when stopping the thinking indicator', () => {
 
     afterEach(async () => {
         await unmountPrimitive(mounted);
+        vi.restoreAllMocks();
     });
 
     it('should keep the indicator visible until its exit animation ends', async () => {
@@ -42,5 +50,16 @@ describe('when stopping the thinking indicator', () => {
         await update(true);
         await completeAnimation();
         expect(indicator()).not.to.equal(null);
+    });
+
+    it('should refresh the hover preview when its exit animation ends', async () => {
+        const now = vi.spyOn(Date, 'now').mockReturnValue(timestamp.getTime());
+        mounted = await mountPrimitive(render(true));
+        await act(async () => mounted.container.firstElementChild!.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })));
+        await update(false);
+        expect(mounted.container.textContent).to.include('just now');
+        now.mockReturnValue(timestamp.getTime() + 120_000);
+        await completeAnimation();
+        expect(mounted.container.textContent).to.include('2m ago');
     });
 });

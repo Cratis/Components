@@ -7,6 +7,7 @@ import type { Guid } from '@cratis/fundamentals';
 import { PersonAvatarCircle, getAvatarColor, type BuildAvatarUrlParams } from './Avatar';
 import { ChatBubblePreview } from './ChatBubblePreview';
 import { ChatThinkingBubbles } from './ChatThinkingBubbles';
+import { useThinkingBubbles } from './useThinkingBubbles';
 
 /**
  * Props for a canvas-rendered chat bubble avatar with hover preview and optional thinking indicator.
@@ -70,6 +71,7 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
     // The thinking dots always use the person's deterministic color, even when an avatar image is
     // shown, so they stay visually tied to the person rather than picking up an unrelated color.
     const color = getAvatarColor(authorId.toString());
+    const thinking = useThinkingBubbles(showThinkingBubbles);
 
     return (
         <div
@@ -99,7 +101,14 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
                 />
             </div>
 
-            <ChatThinkingBubbles show={showThinkingBubbles} size={size} color={color} />
+            {thinking.visible && (
+                <ChatThinkingBubbles
+                    exiting={thinking.exiting}
+                    size={size}
+                    color={color}
+                    onAnimationEnd={thinking.handleAnimationEnd}
+                />
+            )}
             {isHovered && !suppressPreview && (
                 <ChatBubblePreview
                     authorId={authorId}
