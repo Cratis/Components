@@ -138,6 +138,8 @@ yarn dlx --package "@cratis/components.migrator@$TOOLING_RANGE" \
 
 Quote any path containing spaces. Angle-bracket placeholders are intentionally not used in executable examples because `<...>` is shell input-redirection syntax.
 
+Each file or directory you pass defines a scan root. Pass real paths, not symbolic links; directory scans skip symbolic links and excluded directories such as `node_modules` and `dist`. You cannot scan an excluded directory by passing it or one of its files directly. The CLI leaves a file unchanged if it detects that another process edited it during migration.
+
 Exit code is non-zero whenever an unsupported case was found (with `--check` or without —
 those always need a human), and, in `--check` mode only, whenever a supported rewrite has
 not yet been applied. Run `--help` for the full option list.

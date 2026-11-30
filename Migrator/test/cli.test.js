@@ -1,7 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,7 +14,7 @@ const binPath = path.join(__dirname, '..', 'scripts', 'remove-root-namespace-imp
 let dir;
 
 beforeEach(() => {
-    dir = mkdtempSync(path.join(tmpdir(), 'cratis-components-codemod-'));
+    dir = mkdtempSync(path.join(realpathSync(tmpdir()), 'cratis-components-codemod-'));
     const componentsDirectory = path.join(dir, 'node_modules', '@cratis', 'components');
     mkdirSync(componentsDirectory, { recursive: true });
     writeFileSync(
