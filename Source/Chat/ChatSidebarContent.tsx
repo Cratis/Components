@@ -69,6 +69,9 @@ export const ChatSidebarContent = <TMessage extends ChatMessage, TTopic extends 
             />
         ) : (
             <ChatConversation<TMessage>
+                // Keyed by topic so switching topics remounts the conversation: the draft, focus and
+                // scroll position reset instead of carrying over into another topic.
+                key={String(openTopicId)}
                 {...conversation}
                 messages={openMessages}
                 status={messagesStatus}
