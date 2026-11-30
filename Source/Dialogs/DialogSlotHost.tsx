@@ -68,18 +68,24 @@ const mayDismiss = ({ visible, isBusy, dismissal }: DismissGuard, source: Cratis
 // `null` until the first resolution, which keeps a portaling adapter deferred rather than on the body.
 const useInheritedOverlayContainer = () => {
     const environment = unstable_useOverlayEnvironment();
-    const [resolved, setResolved] = useState<{ environment: unknown; container: HTMLElement | null }>({
+    const [resolved, setResolved] = useState<{ environment?: ReturnType<typeof unstable_useOverlayEnvironment>; container: HTMLElement | null }>({
         environment: undefined,
         container: null,
     });
-    // After every commit, because a container can attach (through a ref) in the commit that rendered this dialog;
-    // the update bails out while nothing changed.
+    useLayoutEffect(() => setResolved({ environment, container: environment.getContainer() }), [environment]);
+    // A stable external resolver can point to a ref attached by a different subtree's later commit.
+    // Watch for that attachment only while the container is missing.
     useLayoutEffect(() => {
-        const container = environment.getContainer();
-        setResolved((current) =>
-            current.environment === environment && current.container === container ? current : { environment, container },
-        );
-    });
+        if (resolved.environment !== environment || resolved.container !== null) return;
+        const observer = new MutationObserver(() => {
+            const container = environment.getContainer();
+            if (!container) return;
+            observer.disconnect();
+            setResolved({ environment, container });
+        });
+        observer.observe(document, { childList: true, subtree: true });
+        return () => observer.disconnect();
+    }, [environment, resolved]);
     // A container resolved for an earlier environment is stale, so it never reaches the adapter.
     return resolved.environment === environment ? resolved.container : null;
 };

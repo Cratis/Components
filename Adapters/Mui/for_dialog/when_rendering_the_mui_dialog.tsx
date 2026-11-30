@@ -2,7 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 import { expect } from 'chai';
-import { act, createElement } from 'react';
+import { act, createElement, useState } from 'react';
 import { createRoot, hydrateRoot, type Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, it } from 'vitest';
@@ -156,6 +156,7 @@ describe('when the MUI dialog hydrates open into the configured container', () =
             });
         container = document.body.appendChild(document.createElement('div'));
         container.innerHTML = renderToString(app(true));
+        expect(container.querySelector('[role="dialog"]')).not.to.equal(null);
         await act(async () => {
             root = hydrateRoot(container as HTMLElement, app(true));
         });
@@ -208,7 +209,7 @@ describe('when the configured overlay container attaches in the commit that rend
                     library: muiUiLibrary,
                     overlayEnvironment: environment,
                     children: [
-                        createElement('div', { key: 'host', 'data-late-host': '', ref: (element: HTMLElement | null) => (attached = element) }),
+                        createElement('div', { key: 'host', 'data-late-host': '', ref: (element: HTMLElement | null) => { attached = element; } }),
                         createElement(Dialog, { key: 'dialog', title: 'Edit account', children: 'Dialog body' }),
                     ],
                 }),
@@ -216,6 +217,35 @@ describe('when the configured overlay container attaches in the commit that rend
         });
 
         expect(document.querySelector('[data-late-host]')?.contains(dialog())).to.equal(true);
+    });
+});
+
+describe('when the portal container registers after the dialog commits', () => {
+    it('should mount the dialog without rerendering the application', async () => {
+        let attached: HTMLElement | null = null;
+        const Target = () => {
+            const [show, setShow] = useState(false);
+            return createElement('div', null,
+                createElement('button', { onClick: () => setShow(true) }, 'Attach'),
+                show && createElement('div', { 'data-deferred-host': '', ref: (element: HTMLElement | null) => { attached = element; } }),
+            );
+        };
+        container = document.body.appendChild(document.createElement('div'));
+        root = createRoot(container);
+        await act(async () => root?.render(createElement(CratisComponentsProvider, {
+            library: muiUiLibrary,
+            overlayEnvironment: { getContainer: () => attached },
+            children: [
+                createElement(Target, { key: 'target' }),
+                createElement(Dialog, { key: 'dialog', title: 'Edit account', children: 'Dialog body' }),
+            ],
+        })));
+        expect(dialog()).to.equal(null);
+
+        await act(async () => container?.querySelector('button')?.click());
+
+        expect(dialog()).not.to.equal(null);
+        expect(document.querySelector('[data-deferred-host]')?.contains(dialog())).to.equal(true);
     });
 });
 
@@ -240,7 +270,7 @@ describe('when a host predates the portal container field', () => {
         container = document.body.appendChild(document.createElement('div'));
         root = createRoot(container);
         await act(async () => {
-            root?.render(createElement(MuiDialogSlot, { title: 'Legacy', host: legacyHost }));
+            root?.render(createElement(MuiDialogSlot, { title: 'Legacy', host: legacyHost, children: null }));
         });
 
         expect(dialog()).not.to.equal(null);
