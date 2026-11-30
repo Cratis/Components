@@ -196,12 +196,17 @@ export function transformSource(fileName, text, options = {}) {
         let hasUnknown = false;
 
         for (const element of node.exportClause.elements) {
-            const exportedName = (element.propertyName ?? element.name).text;
-            const localName = element.name.text;
+            const originalName = element.propertyName ?? element.name;
+            const exportedName = originalName.text;
+            const localName = ts.isStringLiteral(element.name)
+                ? element.name.getText(sourceFile)
+                : element.name.text;
 
             if (approvedRootSymbols.has(exportedName)) {
                 kept.push({
-                    name: exportedName,
+                    name: ts.isStringLiteral(originalName)
+                        ? originalName.getText(sourceFile)
+                        : exportedName,
                     localName,
                     elementTypeOnly: element.isTypeOnly,
                 });

@@ -8,6 +8,7 @@ import {
     mkdtempSync,
     readFileSync,
     readdirSync,
+    realpathSync,
     rmSync,
     statSync,
     writeFileSync,
@@ -18,7 +19,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const packageDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const scratch = mkdtempSync(path.join(tmpdir(), 'cratis-components-migrator-pack-'));
+const scratch = mkdtempSync(path.join(realpathSync(tmpdir()), 'cratis-components-migrator-pack-'));
 const archive = path.join(scratch, 'migrator.tgz');
 const consumer = path.join(scratch, 'consumer');
 
@@ -235,7 +236,7 @@ try {
         },
         {
             command: 'cratis-components-change-handler',
-            source: "import { Dropdown } from '@cratis/components/Dropdown';\nexport const view = <Dropdown onChange={(event) => consume(event.value)} />;\n",
+            source: "import { Dropdown, type DropdownChangeEvent } from '@cratis/components/Dropdown';\nexport const view = <Dropdown onChange={(event: DropdownChangeEvent<string>) => consume(event.value)} />;\n",
             expected: ['(value) => consume(value)'],
         },
     ];

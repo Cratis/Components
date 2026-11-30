@@ -525,6 +525,20 @@ describe('transformSource — targeted behavior', () => {
         expect(result.diagnostics).toEqual([]);
     });
 
+    it('preserves quoted export aliases when splitting a root re-export', () => {
+        const input = `export { CratisComponentsProvider as "example-provider", Canvas as 'example-canvas' } from '@cratis/components';\n`;
+
+        const result = transformSource('file.ts', input);
+
+        expect(result.text).toBe([
+            `export { CratisComponentsProvider as "example-provider" } from '@cratis/components';`,
+            `export * as 'example-canvas' from '@cratis/components/Canvas';`,
+            '',
+        ].join('\n'));
+        expect(result.diagnostics).toEqual([]);
+        expect(ts.createSourceFile('file.ts', result.text, ts.ScriptTarget.Latest).parseDiagnostics).toEqual([]);
+    });
+
     it('leaves the whole re-export statement untouched when one specifier is unrecognized, even with a recognized namespace alongside it', () => {
         const input = "export { Canvas, Button } from '@cratis/components';\n";
 
