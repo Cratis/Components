@@ -147,12 +147,16 @@ export const MuiDialogSlot = ({
         ...stateMarkers('positioner', visible, isBusy),
     };
     // The client portals into the configured overlay container; with none available the dialog is
-    // deferred rather than retargeted to the body. Server rendering still renders in place.
+    // deferred rather than retargeted to the body. Server rendering still renders in place, and a
+    // host that predates `portalContainer` keeps the previous behavior.
     if (canPortal && container === null) return null;
     return (
         <MuiDialog
+            // Leaving the inline (server or hydration) render for the client portal remounts the modal, so the
+            // modal manager releases what it registered inline instead of leaving an ancestor `aria-hidden`.
+            key={canPortal ? 'portal' : 'inline'}
             open={visible}
-            container={container}
+            container={container ?? undefined}
             role='dialog'
             maxWidth={false}
             disablePortal={!canPortal}

@@ -3,12 +3,14 @@
 
 import { expect } from 'chai';
 import { act, createElement } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
+import { createRoot, hydrateRoot, type Root } from 'react-dom/client';
+import { renderToString } from 'react-dom/server';
 import { afterEach, describe, it } from 'vitest';
 import { DialogResult } from '@cratis/arc.react/dialogs';
 import { CratisComponentsProvider } from '@cratis/components';
 import { Dialog, type DialogProps } from '@cratis/components/Dialogs';
 import { muiUiLibrary } from '../src/index.js';
+import { MuiDialogSlot } from '../src/dialog.js';
 
 let root: Root | undefined;
 let container: HTMLElement | undefined;
@@ -140,5 +142,107 @@ describe('when the MUI dialog has a configured overlay container', () => {
         await render({}, () => null);
 
         expect(dialog()).to.equal(null);
+    });
+});
+
+describe('when the MUI dialog hydrates open into the configured container', () => {
+    it('should leave no ancestor of the dialog aria-hidden and release every other element when it closes', async () => {
+        const host = document.body.appendChild(document.createElement('div'));
+        const app = (visible: boolean) =>
+            createElement(CratisComponentsProvider, {
+                library: muiUiLibrary,
+                overlayEnvironment: { getContainer: () => host },
+                children: createElement(Dialog, { title: 'Edit account', children: 'Dialog body', visible }),
+            });
+        container = document.body.appendChild(document.createElement('div'));
+        container.innerHTML = renderToString(app(true));
+        await act(async () => {
+            root = hydrateRoot(container as HTMLElement, app(true));
+        });
+
+        expect(dialog()?.closest('[aria-hidden="true"]')).to.equal(null);
+
+        await act(async () => root?.render(app(false)));
+
+        // The closing dialog's own backdrop stays aria-hidden through its exit transition; nothing else may.
+        const hidden = [...document.querySelectorAll('[aria-hidden="true"]')].filter((element) => !host.contains(element));
+        expect(hidden.length).to.equal(0);
+        host.remove();
+    });
+});
+
+describe('when a MUI dialog nests inside a dialog that registers its overlay container after mounting', () => {
+    it('should mount the nested dialog inside the outer dialog overlay container', async () => {
+        const app = (visible: boolean) =>
+            createElement(CratisComponentsProvider, {
+                library: muiUiLibrary,
+                children: createElement(Dialog, {
+                    title: 'Outer',
+                    visible,
+                    children: createElement(Dialog, { title: 'Inner', children: 'Inner body' }),
+                }),
+            });
+        container = document.body.appendChild(document.createElement('div'));
+        root = createRoot(container);
+        await act(async () => root?.render(app(false)));
+        await act(async () => root?.render(app(true)));
+
+        const inner = [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].find(
+            (element) => element.querySelector('[data-cratis-part="title"]')?.textContent === 'Inner',
+        );
+        const outerHost = document.querySelector('[data-cratis-overlay-container]');
+        expect(inner).not.to.equal(undefined);
+        expect(outerHost?.contains(inner ?? null)).to.equal(true);
+    });
+});
+
+describe('when the configured overlay container attaches in the commit that renders the MUI dialog', () => {
+    it('should mount the dialog inside the container once it is attached', async () => {
+        let attached: HTMLElement | null = null;
+        const environment = { getContainer: () => attached };
+        container = document.body.appendChild(document.createElement('div'));
+        root = createRoot(container);
+        await act(async () => {
+            root?.render(
+                createElement(CratisComponentsProvider, {
+                    library: muiUiLibrary,
+                    overlayEnvironment: environment,
+                    children: [
+                        createElement('div', { key: 'host', 'data-late-host': '', ref: (element: HTMLElement | null) => (attached = element) }),
+                        createElement(Dialog, { key: 'dialog', title: 'Edit account', children: 'Dialog body' }),
+                    ],
+                }),
+            );
+        });
+
+        expect(document.querySelector('[data-late-host]')?.contains(dialog())).to.equal(true);
+    });
+});
+
+describe('when a host predates the portal container field', () => {
+    it('should still mount the dialog', async () => {
+        const legacyHost = {
+            id: 'legacy',
+            zIndex: '1',
+            dismissal: { outside: true, escape: true, closeButton: true },
+            closeAriaLabel: 'Close',
+            closeIcon: '×',
+            subtitleId: 'legacy-subtitle',
+            hasSubtitle: false,
+            titleRef: { current: null },
+            content: 'Legacy body',
+            headerActions: null,
+            footer: null,
+            liveRegion: null,
+            dismiss: () => undefined,
+            registerOverlayContainer: () => undefined,
+        };
+        container = document.body.appendChild(document.createElement('div'));
+        root = createRoot(container);
+        await act(async () => {
+            root?.render(createElement(MuiDialogSlot, { title: 'Legacy', host: legacyHost }));
+        });
+
+        expect(dialog()).not.to.equal(null);
     });
 });
