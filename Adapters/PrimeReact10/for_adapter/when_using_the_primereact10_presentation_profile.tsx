@@ -74,8 +74,8 @@ describe('when using the PrimeReact 10 stable presentation profile', () => {
         expect(failures).to.deep.equal([]);
         expect(report.passed).to.equal(true);
         expect(report.summary).to.deep.equal({
-            total: 111,
-            passed: 111,
+            total: 112,
+            passed: 112,
             failed: 0,
             skipped: 0,
         });

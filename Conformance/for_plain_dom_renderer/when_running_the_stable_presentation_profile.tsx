@@ -32,7 +32,7 @@ describe('when running the private plain DOM stable presentation profile', () =>
         });
     }, 30_000);
 
-    it('should pass all one hundred bounded checks with zero skips', () => {
+    it('should pass all one hundred and one bounded checks with zero skips', () => {
         const failures = report.checks
             .filter((check) => check.status === 'failed')
             .map(
@@ -43,8 +43,8 @@ describe('when running the private plain DOM stable presentation profile', () =>
         expect(failures).to.deep.equal([]);
         expect(report.passed).to.equal(true);
         expect(report.summary).to.deep.equal({
-            total: 100,
-            passed: 100,
+            total: 101,
+            passed: 101,
             failed: 0,
             skipped: 0,
         });

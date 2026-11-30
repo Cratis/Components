@@ -15,6 +15,8 @@ export interface ConformanceOptions {
     readonly axe?: boolean;
     /** Optional application-owned outer provider required by a vendor renderer. */
     readonly wrapper?: ComponentType<{ readonly children: ReactNode }>;
+    /** Optional non-secret renderer setup attestations the adapter's Provider requires. */
+    readonly rendererSetup?: Readonly<Record<string, boolean>>;
     /** Explicit omissions, accepted only when fidelity/capability declarations justify them. */
     readonly skips?: readonly ConformanceSkipRequest[];
 }
