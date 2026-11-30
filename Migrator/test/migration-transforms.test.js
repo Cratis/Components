@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import ts from 'typescript';
 import { transformButtonVariantTone } from '../lib/buttonVariantToneTransform.js';
 import { transformChangeHandlers } from '../lib/changeHandlerTransform.js';
@@ -51,11 +51,30 @@ describe('Button variant/tone transform', () => {
         expect(result.diagnostics).toEqual([]);
     });
 
+    it('migrates using only the provided source without probing the filesystem for bindings', () => {
+        const fileName = path.join(testDir, 'nested', 'Buttons.tsx');
+        const input = "import { Button } from '@cratis/components/Common';\nconst view = <Button text/>;\n";
+        const filesystem = ['readFile', 'fileExists', 'directoryExists', 'readDirectory', 'realpath']
+            .map((method) => vi.spyOn(ts.sys, method));
+
+        try {
+            const result = transformButtonVariantTone(fileName, input);
+
+            expect(result.text).toBe(input.replace('<Button text/>', "<Button variant='ghost'/>"));
+            expect(result.diagnostics).toEqual([]);
+            for (const operation of filesystem) expect(operation).not.toHaveBeenCalled();
+        } finally {
+            for (const operation of filesystem) operation.mockRestore();
+        }
+    });
+
     it.each([
         "variant='ghost' text={record()}",
         'text link={false} outlined={++count}',
         "shape='default' rounded={appearance.rounded}",
         "tone='positive' severity={record()}",
+        "tone='positive' severity={severity}",
+        "tone='positive' severity={/unexpected/u}",
     ])('does not remove an evaluated prop in %s', (props) => {
         const input = `import { Button } from '@cratis/components/Common';\nconst view = <Button ${props}/>;\n`;
 
@@ -65,6 +84,19 @@ describe('Button variant/tone transform', () => {
         expect(result.changed).toBe(false);
         expect(result.diagnostics).toHaveLength(1);
     });
+    it('drops built-in undefined but keeps a same-named local binding for review', () => {
+        const input = [
+            "import { Button } from '@cratis/components/Common';",
+            "const view = <Button tone='positive' severity={undefined}/>;",
+            "const local = (undefined: string) => <Button tone='positive' severity={undefined}/>;",
+        ].join('\n');
+
+        const result = transformButtonVariantTone('Buttons.tsx', input);
+
+        expect(result.text).toBe(input.replace('severity={undefined}', ''));
+        expect(result.diagnostics).toHaveLength(1);
+    });
+
     for (const [name, diagnosticCount] of buttonCases) {
         it(`matches the ${name} fixture and is idempotent`, () => {
             const input = fixture('button-fixtures', name, 'input.tsx');

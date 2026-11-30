@@ -7,6 +7,14 @@ import { packageName as defaultPackageName } from './namespaceMap.js';
 
 const TODO = 'TODO(cratis-codemod)';
 const LEGACY_VARIANT_PROPS = ['link', 'text', 'outlined'];
+const INERT_LITERAL_KINDS = new Set([
+    ts.SyntaxKind.StringLiteral,
+    ts.SyntaxKind.NumericLiteral,
+    ts.SyntaxKind.NoSubstitutionTemplateLiteral,
+    ts.SyntaxKind.TrueKeyword,
+    ts.SyntaxKind.FalseKeyword,
+    ts.SyntaxKind.NullKeyword,
+]);
 const RELEVANT_PROPS = new Set([
     ...LEGACY_VARIANT_PROPS,
     'rounded',
@@ -46,6 +54,10 @@ export function transformButtonVariantTone(fileName, text, options = {}) {
     const commonNamespaces = new Set();
     let checker;
     const symbolAt = (node) => (checker ??= createFileChecker(sourceFile)).getSymbolAtLocation(node);
+    const isBuiltinUndefined = (node) => {
+        const symbol = symbolAt(node);
+        return checker.isUndefinedSymbol(symbol);
+    };
     const diagnostics = [];
     const edits = [];
 
@@ -89,7 +101,7 @@ export function transformButtonVariantTone(fileName, text, options = {}) {
     };
 
     const canDrop = (attributes) => {
-        const unsafe = attributes.find((attribute) => !isSafeToDrop(attribute));
+        const unsafe = attributes.find((attribute) => !isSafeToDrop(attribute, isBuiltinUndefined));
         if (!unsafe) return true;
         report(
             unsafe,
@@ -318,14 +330,13 @@ function isImportedButtonTag(tag, namedButtons, commonNamespaces, symbolAt) {
     );
 }
 
-function isSafeToDrop(attribute) {
+function isSafeToDrop(attribute, isBuiltinUndefined) {
     const { initializer } = attribute;
     if (!initializer || ts.isStringLiteral(initializer)) return true;
     if (!ts.isJsxExpression(initializer) || !initializer.expression) return false;
     const expression = unwrap(initializer.expression);
-    return ts.isIdentifier(expression) || ts.isLiteralExpression(expression) ||
-        expression.kind === ts.SyntaxKind.TrueKeyword || expression.kind === ts.SyntaxKind.FalseKeyword ||
-        expression.kind === ts.SyntaxKind.NullKeyword;
+    return INERT_LITERAL_KINDS.has(expression.kind) ||
+        (ts.isIdentifier(expression) && expression.text === 'undefined' && isBuiltinUndefined(expression));
 }
 
 function staticBoolean(attribute) {
