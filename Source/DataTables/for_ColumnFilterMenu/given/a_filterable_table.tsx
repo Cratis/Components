@@ -11,7 +11,7 @@ import { Column, type ColumnProps } from '../../Column';
 import { DataTableCore } from '../../DataTableCore';
 import type { DataTableFilterMeta } from '../../DataTableFilterMeta';
 
-interface Row {
+export interface Row {
     id: number;
     role: string;
     roleCode: string;
@@ -24,6 +24,8 @@ const rows: Row[] = [
 ];
 
 export interface FilterableTableOptions {
+    /** Replaces the default rows. */
+    rows?: Row[];
     column?: ColumnProps<Row>;
     /** Extra filterable columns rendered after `column`, each with its own filter trigger. */
     additionalColumns?: ColumnProps<Row>[];
@@ -76,7 +78,7 @@ export const renderFilterableTable = async (
         root.render(
             <CratisComponentsProvider value={options.providerValue}>
                 <DataTableCore<Row>
-                    data={rows}
+                    data={options.rows ?? rows}
                     dataKey='id'
                     emptyMessage='No rows'
                     defaultFilters={options.defaultFilters}

@@ -82,3 +82,35 @@ describe('when taking the first constraint of an entry', () => {
         (firstConstraint(undefined) === undefined).should.be.true;
     });
 });
+
+describe('when matching constraints combined with or where one constraint is blank', () => {
+    const entry = {
+        operator: 'or',
+        constraints: [
+            { value: 'closed', matchMode: DataTableFilterMatchMode.Equals },
+            { value: '', matchMode: DataTableFilterMatchMode.Equals },
+        ],
+    };
+    it('should apply only the active constraint', () => {
+        matchesFilterEntry('closed', entry).should.be.true;
+        matchesFilterEntry('open', entry).should.be.false;
+    });
+});
+
+describe('when matching constraints combined with or where every constraint is blank', () => {
+    it('should match every value', () => {
+        matchesFilterEntry('anything', {
+            operator: 'or',
+            constraints: [{ value: null }, { value: '' }],
+        }).should.be.true;
+    });
+});
+
+describe('when matching constraints combined with or where the active mode is unregistered', () => {
+    it('should not match any value', () => {
+        matchesFilterEntry('closed', {
+            operator: 'or',
+            constraints: [{ value: 'closed', matchMode: 'unregistered' }, { value: '' }],
+        }).should.be.false;
+    });
+});

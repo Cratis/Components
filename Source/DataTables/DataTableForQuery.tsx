@@ -21,6 +21,7 @@ import { useServerQuery } from './useServerQuery';
 import { hasRequiredArguments } from './hasRequiredArguments';
 import { DataTableStatus } from './DataTableStatus';
 import { useReconciledQuerySelection } from './useReconciledQuerySelection';
+import { useLastPageFallback } from './useLastPageFallback';
 
 /**
  * Props for {@link DataTableForQuery}.
@@ -241,7 +242,10 @@ export const DataTableForQuery = <
     // Arc settles a snapshot query it did not send, because a required argument is missing, as
     // unsuccessful. That is a table waiting for its arguments, not a failed query.
     const isWaitingForArguments = !hasRequiredArguments(requiredArguments, server.queryArguments);
-    const status = resolveDataTableStatus(isWaitingForArguments ? { ...result, isSuccess: true } : result);
+    const resolvedStatus = resolveDataTableStatus(isWaitingForArguments ? { ...result, isSuccess: true } : result);
+    // A page past the last one is corrected to the last page; until then the table is loading, not empty.
+    const isCorrectingPage = useLastPageFallback(result, setPage);
+    const status = isCorrectingPage ? DataTableStatus.Loading : resolvedStatus;
     useReconciledQuerySelection(
         rows, props.selection, props.dataKey,
         status === DataTableStatus.Ready && !isWaitingForArguments,

@@ -3,7 +3,7 @@
 
 import { useEffect, useState, type SyntheticEvent } from 'react';
 import type { ColumnFilterDataType } from './ColumnFilterMenu';
-import { defaultModeFor } from './columnFilterMatchModes';
+import { resolveDraftMode } from './columnFilterMatchModes';
 import type {
     DataTableFilterConstraint,
     DataTableFilterMatchMode as FilterMatchMode,
@@ -11,20 +11,21 @@ import type {
 
 /** Holds the draft value and match mode of a column filter and the apply/clear actions over it. */
 export const useColumnFilterDraft = (
-    dataType: ColumnFilterDataType,
+    editor: { dataType: ColumnFilterDataType; hasKnownValues: boolean },
     constraint: DataTableFilterConstraint | undefined,
     onApply: (constraint: DataTableFilterConstraint) => void,
     onClear: () => void,
 ) => {
+    const { dataType, hasKnownValues } = editor;
     const [draftValue, setDraftValue] = useState<unknown>(constraint?.value ?? null);
     const [draftMode, setDraftMode] = useState<FilterMatchMode>(
-        constraint?.matchMode ?? defaultModeFor(dataType),
+        resolveDraftMode(dataType, hasKnownValues, constraint?.matchMode),
     );
 
     useEffect(() => {
         setDraftValue(constraint?.value ?? null);
-        setDraftMode(constraint?.matchMode ?? defaultModeFor(dataType));
-    }, [constraint, dataType]);
+        setDraftMode(resolveDraftMode(dataType, hasKnownValues, constraint?.matchMode));
+    }, [constraint, dataType, hasKnownValues]);
 
     const clear = (event?: SyntheticEvent) => {
         setDraftValue(null);

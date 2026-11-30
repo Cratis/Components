@@ -1,7 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { sameChatIdentifier, type ChatIdentifier } from './ChatIdentifier';
 import type { ChatMention } from './ChatMention';
 import type { ChatMessage } from './ChatMessage';
@@ -45,7 +45,18 @@ export const useTopicSelection = <TMessage extends ChatMessage, TTopic extends C
     const openTopic = findTopic(topics, openTopicId);
     const unnamed = isTopicUnnamed ?? defaultIsTopicUnnamed;
 
+    // Counts every change of the open topic — the user's own pick or a host-driven one — so a
+    // topic that finishes being created after the open topic moved on does not pull it back.
+    const selectionCount = useRef(0);
+    const openTopicKey = openTopicId === undefined ? undefined : String(openTopicId);
+    // A layout effect, so the change is recorded in the same commit that shows it — before a
+    // start that resolves during that commit can act on a stale view.
+    useLayoutEffect(() => {
+        selectionCount.current++;
+    }, [openTopicKey]);
+
     const select = (topicId: ChatIdentifier | undefined, topic?: TTopic) => {
+        selectionCount.current++;
         if (!isControlled) {
             setInternalSelectedId(topicId);
         }
@@ -53,8 +64,9 @@ export const useTopicSelection = <TMessage extends ChatMessage, TTopic extends C
     };
 
     const startTopic = async () => {
+        const selectionsAtStart = selectionCount.current;
         const topicId = await onStartTopic?.();
-        if (topicId !== undefined) {
+        if (topicId !== undefined && selectionCount.current === selectionsAtStart) {
             select(topicId);
         }
     };

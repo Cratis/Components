@@ -55,8 +55,29 @@ const defaultModesByDataType: Record<ColumnFilterDataType, FilterMatchMode> = {
     boolean: DataTableFilterMatchMode.Equals,
 };
 
-export const defaultModeFor = (dataType: ColumnFilterDataType): FilterMatchMode =>
-    defaultModesByDataType[dataType] ?? DataTableFilterMatchMode.Equals;
+export const defaultModeFor = (
+    dataType: ColumnFilterDataType,
+    hasKnownValues = false,
+): FilterMatchMode =>
+    hasKnownValues
+        ? DataTableFilterMatchMode.Equals
+        : (defaultModesByDataType[dataType] ?? DataTableFilterMatchMode.Equals);
+
+/**
+ * The match mode a column filter draft starts from. A column filtered over a known set of values
+ * only offers equality, so a saved constraint with any other mode (a free-text `contains`, say) is
+ * edited as Equals rather than silently keeping a mode the editor cannot show or change. The
+ * applied constraint itself is untouched until the user applies the draft.
+ */
+export const resolveDraftMode = (
+    dataType: ColumnFilterDataType,
+    hasKnownValues: boolean,
+    savedMode: FilterMatchMode | undefined,
+): FilterMatchMode => {
+    if (savedMode === undefined) return defaultModeFor(dataType, hasKnownValues);
+    const isEquality = valueMatchModeOptions.some(option => option.value === savedMode);
+    return hasKnownValues && !isEquality ? DataTableFilterMatchMode.Equals : savedMode;
+};
 
 const offeredModes = (dataType: ColumnFilterDataType, hasKnownValues: boolean): MatchModeOption[] =>
     hasKnownValues ? valueMatchModeOptions : (matchModesByDataType[dataType] ?? matchModesByDataType.text);
@@ -72,7 +93,7 @@ export const buildModeOptions = (
         ...option,
         label: matchModeLabel(option.value, option.label),
     }));
-    return options.some(option => option.value === draftMode)
+    return hasKnownValues || options.some(option => option.value === draftMode)
         ? options
         : [...options, { label: matchModeLabel(draftMode, String(draftMode)), value: draftMode }];
 };

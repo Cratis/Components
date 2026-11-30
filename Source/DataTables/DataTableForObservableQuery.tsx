@@ -20,6 +20,7 @@ import type { DataTableServerQuery } from './DataTableServerQuery';
 import { useServerQuery } from './useServerQuery';
 import { DataTableStatus } from './DataTableStatus';
 import { useReconciledQuerySelection } from './useReconciledQuerySelection';
+import { useLastPageFallback } from './useLastPageFallback';
 
 /**
  * Props for {@link DataTableForObservableQuery}.
@@ -248,7 +249,10 @@ export const DataTableForObservableQuery = <
 
     // SAFETY: Arc observable collection queries are row-typed while runtime data is the current row array.
     const rows = result.data as unknown as TDataType[];
-    const status = resolveDataTableStatus(result);
+    const resolvedStatus = resolveDataTableStatus(result);
+    // A page past the last one is corrected to the last page; until then the table is loading, not empty.
+    const isCorrectingPage = useLastPageFallback(result, setPage);
+    const status = isCorrectingPage ? DataTableStatus.Loading : resolvedStatus;
     useReconciledQuerySelection(
         rows, props.selection, props.dataKey, status === DataTableStatus.Ready,
         props.onSelectionChange,

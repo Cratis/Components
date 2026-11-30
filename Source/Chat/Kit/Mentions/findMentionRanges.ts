@@ -1,6 +1,8 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+import { closesMention } from './mentionBoundary';
+
 /**
  * Where in a text a mention of a known candidate sits.
  * @typeParam TCandidate Whatever describes who can be mentioned — anything with a name.
@@ -15,10 +17,6 @@ export interface MentionRange<TCandidate extends { name: string }> {
     /** Who is mentioned. */
     candidate: TCandidate;
 }
-
-/** Whether the character closes a mention — anything that is not a letter or digit does. */
-const closesMention = (character: string | undefined): boolean =>
-    character === undefined || !/[a-z0-9]/i.test(character);
 
 /** Whether the character before the `@` lets it open a mention — a mention starts a word. */
 const opensMention = (character: string | undefined): boolean =>

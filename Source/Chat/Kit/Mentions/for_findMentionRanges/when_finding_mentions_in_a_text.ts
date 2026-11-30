@@ -51,3 +51,9 @@ describe('when the same candidate is mentioned twice', () => {
         ranges[1].start.should.equal(17);
     });
 });
+
+describe('when a name continues into an accented letter', () => {
+    const ranges = findMentionRanges('hi @Alexé there', [{ name: 'Alex' }]);
+
+    it('should not find a mention of the shorter name', () => ranges.should.have.lengthOf(0));
+});

@@ -155,8 +155,9 @@ export const ColumnFilterMenu = ({
     onApply,
     onClear,
 }: ColumnFilterMenuProps) => {
+    const hasKnownValues = Boolean(filterOptions);
     const { draftValue, draftMode, setDraftValue, setDraftMode, apply, clear } = useColumnFilterDraft(
-        dataType,
+        { dataType, hasKnownValues },
         constraint,
         onApply,
         onClear,
@@ -173,7 +174,7 @@ export const ColumnFilterMenu = ({
     );
     const modeOptions = buildModeOptions(
         dataType,
-        Boolean(filterOptions),
+        hasKnownValues,
         draftMode,
         resolvedLabels.matchModeLabel,
     );
