@@ -8,7 +8,12 @@ import type { BuildAvatarUrlParams } from './Avatar';
 import { activeMentionQuery } from './Mentions/activeMentionQuery';
 import { applyMention } from './Mentions/applyMention';
 import { mentionOptionId } from './Mentions/mentionOptionId';
-import { rebasePickedMentions, resolveMentions, type PickedMention } from './Mentions/pickedMentions';
+import {
+    applyEditToPickedMentions,
+    rebasePickedMentions,
+    resolveMentions,
+    type PickedMention,
+} from './Mentions/pickedMentions';
 import { matchCandidates } from './Mentions/matchCandidates';
 import { MentionSuggestions, type MentionCandidate } from './Mentions';
 import { ReactionPicker, type ReactionPickerLabels } from './ReactionPicker';
@@ -221,10 +226,11 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(
             if (text !== draft.text) {
                 setHighlightedIndex(0);
             }
+            const caret = element.selectionStart ?? text.length;
             setDraft({
                 text,
-                caret: element.selectionStart ?? text.length,
-                picks: rebasePickedMentions(draft.picks, draft.text, text),
+                caret,
+                picks: rebasePickedMentions(draft.picks, draft.text, text, caret),
             });
         };
 
@@ -247,7 +253,13 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(
             if (!query) return;
             seenCandidatesRef.current.set(candidate.id, candidate);
             const applied = applyMention(draft.text, draft.caret, query, candidate.name);
-            const picks = rebasePickedMentions(draft.picks, draft.text, applied.text);
+            // The picked name replaces what was typed after the @, so any mention in that span goes.
+            const picks = applyEditToPickedMentions(
+                draft.picks,
+                query.start,
+                draft.caret,
+                applied.caret - query.start,
+            );
             setDraft({
                 ...applied,
                 picks: [
@@ -273,7 +285,7 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(
             setDraft({
                 text,
                 caret,
-                picks: rebasePickedMentions(draft.picks, draft.text, text),
+                picks: applyEditToPickedMentions(draft.picks, draft.caret, draft.caret, emoji.length),
             });
             setShowEmojiPicker(false);
             // Same restore-after-write pattern as choose() above — React has to write the new value in

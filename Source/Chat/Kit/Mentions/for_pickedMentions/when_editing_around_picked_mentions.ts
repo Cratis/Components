@@ -35,3 +35,39 @@ describe('when a picked mention is deleted along with text before it', () => {
 
     it('should drop the mention', () => rebased.should.have.lengthOf(0));
 });
+
+describe('when the first of two identical picked mentions is deleted with the caret where it was', () => {
+    const first = { name: 'Alex' };
+    const second = { name: 'Alex' };
+    const rebased = rebasePickedMentions(
+        [
+            { start: 4, end: 9, candidate: first },
+            { start: 10, end: 15, candidate: second },
+        ],
+        'ask @Alex @Alex ',
+        'ask @Alex ',
+        4,
+    );
+
+    it('should keep only the second mention, moved into place', () => {
+        rebased.should.have.lengthOf(1);
+        rebased[0].candidate.should.equal(second);
+        rebased[0].start.should.equal(4);
+    });
+});
+
+describe('when an edit cannot be told apart without the caret', () => {
+    const first = { name: 'Alex' };
+    const second = { name: 'Alex' };
+    const rebased = rebasePickedMentions(
+        [
+            { start: 4, end: 9, candidate: first },
+            { start: 10, end: 15, candidate: second },
+        ],
+        'ask @Alex @Alex ',
+        'ask @Alex ',
+    );
+
+    it('should not keep a mention it cannot place with certainty', () =>
+        rebased.should.have.lengthOf(0));
+});

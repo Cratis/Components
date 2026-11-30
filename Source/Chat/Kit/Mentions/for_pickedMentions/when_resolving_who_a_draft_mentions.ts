@@ -50,3 +50,35 @@ describe('when the text under a picked mention was changed', () => {
 
     it('should not count the mention', () => mentioned.should.have.lengthOf(0));
 });
+
+describe('when the space after a picked mention was deleted so a word follows', () => {
+    const mentioned = resolveMentions(
+        'ask @Alexfoo',
+        [{ start: 4, end: 9, candidate: secondAlex }],
+        [firstAlex, secondAlex],
+        identify,
+    );
+
+    it('should not count the mention', () => mentioned.should.have.lengthOf(0));
+});
+
+describe('when text was typed directly before a picked mention', () => {
+    const mentioned = resolveMentions(
+        'ask x@Alex ',
+        [{ start: 5, end: 10, candidate: secondAlex }],
+        [firstAlex, secondAlex],
+        identify,
+    );
+
+    it('should not count the mention', () => mentioned.should.have.lengthOf(0));
+});
+
+describe('when the longest typed name is ambiguous but a shorter name is not', () => {
+    const smithOne = { id: 'smith-1', name: 'Alex Smith' };
+    const smithTwo = { id: 'smith-2', name: 'Alex Smith' };
+    const alex = { id: 'alex', name: 'Alex' };
+    const mentioned = resolveMentions('ping @Alex Smith ', [], [smithOne, smithTwo, alex], identify);
+
+    it('should leave it unresolved instead of falling back to the shorter name', () =>
+        mentioned.should.have.lengthOf(0));
+});

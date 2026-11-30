@@ -20,46 +20,108 @@ export interface PickedMention<TCandidate extends { name: string }> {
 }
 
 /**
- * Moves picked mentions along with an edit of the draft. A mention before the edit stays, one
- * after it shifts by the change in length, and one the edit touches is dropped.
+ * Moves picked mentions along with an edit that replaced `[start, oldEnd)` of the old text with
+ * `newLength` characters. A mention before the edit stays, one after it shifts by the change in
+ * length, and one the edit touches is dropped.
  * @param picks The picked mentions of the text before the edit.
- * @param before The text before the edit.
- * @param after The text after the edit.
+ * @param start Where the edit begins.
+ * @param oldEnd Where the replaced text ended in the old text.
+ * @param newLength How many characters took its place.
  * @returns The picked mentions positioned in the new text.
  */
-export const rebasePickedMentions = <TCandidate extends { name: string }>(
+export const applyEditToPickedMentions = <TCandidate extends { name: string }>(
     picks: PickedMention<TCandidate>[],
-    before: string,
-    after: string,
+    start: number,
+    oldEnd: number,
+    newLength: number,
 ): PickedMention<TCandidate>[] => {
-    if (before === after || picks.length === 0) return picks;
-
-    let prefix = 0;
-    const shortest = Math.min(before.length, after.length);
-    while (prefix < shortest && before[prefix] === after[prefix]) prefix++;
-
-    let suffix = 0;
-    while (
-        suffix < shortest - prefix &&
-        before[before.length - 1 - suffix] === after[after.length - 1 - suffix]
-    ) {
-        suffix++;
-    }
-
-    const editedEnd = before.length - suffix;
-    const delta = after.length - before.length;
+    const delta = newLength - (oldEnd - start);
     const rebased: PickedMention<TCandidate>[] = [];
     for (const pick of picks) {
-        if (pick.end <= prefix) {
+        if (pick.end <= start) {
             rebased.push(pick);
-        } else if (pick.start >= editedEnd) {
+        } else if (pick.start >= oldEnd) {
             rebased.push({ ...pick, start: pick.start + delta, end: pick.end + delta });
         }
     }
     return rebased;
 };
 
-/** Whether a picked mention still reads as the mention it was picked as. */
+const commonPrefix = (before: string, after: string, limit: number): number => {
+    let length = 0;
+    while (length < limit && before[length] === after[length]) length++;
+    return length;
+};
+
+const commonSuffix = (before: string, after: string, limit: number): number => {
+    let length = 0;
+    while (
+        length < limit &&
+        before[before.length - 1 - length] === after[after.length - 1 - length]
+    ) {
+        length++;
+    }
+    return length;
+};
+
+/**
+ * Moves picked mentions along with an edit of the draft, working out what was edited by comparing
+ * the two texts. When the caret after the edit is known it anchors the edit — typing, deleting and
+ * pasting all leave the caret at the end of what was written — which tells apart edits that the
+ * texts alone cannot (deleting one of two identical mentions). Without it, a mention only survives
+ * when the edit lands the same whichever end the comparison starts from.
+ * @param picks The picked mentions of the text before the edit.
+ * @param before The text before the edit.
+ * @param after The text after the edit.
+ * @param caret The caret position after the edit, when known.
+ * @returns The picked mentions positioned in the new text.
+ */
+export const rebasePickedMentions = <TCandidate extends { name: string }>(
+    picks: PickedMention<TCandidate>[],
+    before: string,
+    after: string,
+    caret?: number,
+): PickedMention<TCandidate>[] => {
+    if (before === after || picks.length === 0) return picks;
+
+    if (caret !== undefined && caret >= 0 && caret <= after.length) {
+        const oldEnd = before.length - (after.length - caret);
+        if (oldEnd >= 0 && before.slice(oldEnd) === after.slice(caret)) {
+            const start = commonPrefix(before, after, Math.min(oldEnd, caret));
+            return applyEditToPickedMentions(picks, start, oldEnd, caret - start);
+        }
+    }
+
+    const shortest = Math.min(before.length, after.length);
+    const prefixFirst = commonPrefix(before, after, shortest);
+    const suffixOfRest = commonSuffix(before, after, shortest - prefixFirst);
+    const fromStart = applyEditToPickedMentions(
+        picks,
+        prefixFirst,
+        before.length - suffixOfRest,
+        after.length - suffixOfRest - prefixFirst,
+    );
+
+    const suffixFirst = commonSuffix(before, after, shortest);
+    const prefixOfRest = commonPrefix(before, after, shortest - suffixFirst);
+    const fromEnd = applyEditToPickedMentions(
+        picks,
+        prefixOfRest,
+        before.length - suffixFirst,
+        after.length - suffixFirst - prefixOfRest,
+    );
+
+    return fromStart.filter((pick) =>
+        fromEnd.some(
+            (other) =>
+                other.candidate === pick.candidate &&
+                other.start === pick.start &&
+                other.end === pick.end,
+        ),
+    );
+};
+
+/** Whether a picked mention still reads as the mention it was picked as, bounded on both sides. */
 const stillReads = <TCandidate extends { name: string }>(
     text: string,
     pick: PickedMention<TCandidate>,
@@ -67,8 +129,12 @@ const stillReads = <TCandidate extends { name: string }>(
     if (text.slice(pick.start, pick.end).toLowerCase() !== `@${pick.candidate.name.toLowerCase()}`) {
         return false;
     }
+    const previous = pick.start === 0 ? undefined : text[pick.start - 1];
     const next = text[pick.end];
-    return next === undefined || !/[a-z0-9]/i.test(next);
+    return (
+        (previous === undefined || /\s/.test(previous)) &&
+        (next === undefined || !/[a-z0-9]/i.test(next))
+    );
 };
 
 /**
@@ -98,14 +164,14 @@ export const resolveMentions = <TCandidate extends { name: string }>(
         ids.add(identify(candidate));
         idsByName.set(name, ids);
     });
-    const unambiguous = candidates.filter(
-        (candidate) => idsByName.get(candidate.name.toLowerCase())!.size === 1,
-    );
-    for (const range of findMentionRanges(text, unambiguous)) {
+    // The longest matching name wins at a spot; if several candidates carry it the spot stays
+    // unresolved rather than falling back to a shorter name or guessing one of them.
+    for (const range of findMentionRanges(text, candidates)) {
         const covered = livePicks.some(
             (pick) => range.start < pick.end && range.end > pick.start,
         );
-        if (!covered) {
+        const ambiguous = idsByName.get(range.candidate.name.toLowerCase())!.size > 1;
+        if (!covered && !ambiguous) {
             found.push({ start: range.start, candidate: range.candidate });
         }
     }

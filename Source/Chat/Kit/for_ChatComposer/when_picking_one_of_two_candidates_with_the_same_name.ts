@@ -3,7 +3,7 @@
 
 // @vitest-environment jsdom
 
-import { createElement } from 'react';
+import { act, createElement } from 'react';
 import { ChatAuthorKind } from '../ChatAuthorKind';
 import { ChatComposer } from '../ChatComposer';
 import type { MentionCandidate } from '../Mentions';
@@ -19,7 +19,7 @@ const alex = (id: string): MentionCandidate => ({
     id,
     name: 'Alex',
     hasAvatar: false,
-    kind: ChatAuthorKind.Person,
+    kind: ChatAuthorKind.User,
 });
 
 describe('when picking one of two candidates with the same name', () => {
@@ -52,4 +52,43 @@ describe('when picking one of two candidates with the same name', () => {
         sentMentions!.should.have.lengthOf(1);
         sentMentions![0].id.should.equal('alex-2');
     });
+});
+
+describe('when the first of two picked same-name mentions is deleted', () => {
+    let composer: ComposerInTheDom;
+    let sentMentions: MentionCandidate[] | undefined;
+
+    beforeEach(async () => {
+        sentMentions = undefined;
+        composer = await render(
+            createElement(ChatComposer, {
+                mentionCandidates: [alex('alex-1'), alex('alex-2')],
+                onSend: (_text: string, mentions: MentionCandidate[]) => {
+                    sentMentions = mentions;
+                },
+            }),
+        );
+        const textarea = document.querySelector<HTMLTextAreaElement>('.chat-composer__input')!;
+        await typeInto(textarea, '@Al');
+        await click(document.querySelectorAll<HTMLButtonElement>('.mention-suggestions__item')[0]);
+        await typeInto(textarea, '@Alex @Al');
+        await click(document.querySelectorAll<HTMLButtonElement>('.mention-suggestions__item')[1]);
+        // Delete the first "@Alex ", leaving the caret where the deletion happened.
+        await act(async () => {
+            Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(
+                textarea,
+                '@Alex ',
+            );
+            textarea.setSelectionRange(0, 0);
+            textarea.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        await click(document.querySelector<HTMLButtonElement>('.chat-composer__send')!);
+    });
+
+    afterEach(async () => {
+        await unmount(composer);
+    });
+
+    it('should send the candidate whose mention remains', () =>
+        (sentMentions ?? []).map((candidate) => candidate.id).should.deep.equal(['alex-2']));
 });
