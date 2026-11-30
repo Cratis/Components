@@ -86,6 +86,7 @@ describe('when using the PrimeReact stable presentation profile', () => {
             metadata: packageJson.cratis,
             document,
             wrapper: PrimeApplicationProvider,
+            rendererSetup: { 'cratis-primereact.license-configured': true },
         });
     }, 30_000);
 
@@ -99,8 +100,8 @@ describe('when using the PrimeReact stable presentation profile', () => {
         expect(failures).to.deep.equal([]);
         expect(report.passed).to.equal(true);
         expect(report.summary).to.deep.equal({
-            total: 124,
-            passed: 124,
+            total: 125,
+            passed: 125,
             failed: 0,
             skipped: 0,
         });

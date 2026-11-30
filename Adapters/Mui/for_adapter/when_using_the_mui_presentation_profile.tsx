@@ -64,8 +64,8 @@ describe('when using the MUI stable presentation profile', () => {
         expect(failures).to.deep.equal([]);
         expect(report.passed).to.equal(true);
         expect(report.summary).to.deep.equal({
-            total: 145,
-            passed: 145,
+            total: 146,
+            passed: 146,
             failed: 0,
             skipped: 0,
         });
