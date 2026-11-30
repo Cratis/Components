@@ -84,6 +84,24 @@ describe('runTransformCli', () => {
         expect(readFileSync(peer, 'utf8')).toBe(original);
     });
 
+    it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+        'does not normalize an input through a directory it cannot traverse', () => {
+            const directory = createDirectory();
+            const locked = path.join(directory, 'locked');
+            const file = path.join(directory, 'example.ts');
+            mkdirSync(locked);
+            writeFileSync(file, original);
+            fs.chmodSync(locked, 0o000);
+            const transform = vi.fn(() => ({ text: rewritten, changed: true, diagnostics: [] }));
+            try {
+                expect(run([`${locked}${path.sep}..${path.sep}example.ts`], transform)).toBe(1);
+            } finally {
+                fs.chmodSync(locked, 0o700);
+            }
+            expect(transform).not.toHaveBeenCalled();
+            expect(readFileSync(file, 'utf8')).toBe(original);
+        });
+
     it('scans overlapping inputs once and skips discovered symlinks and excluded directories', () => {
         const directory = createDirectory();
         const source = path.join(directory, 'src');

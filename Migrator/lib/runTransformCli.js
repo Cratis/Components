@@ -143,6 +143,9 @@ function scanFiles(paths) {
 function resolveScanRoot(input) {
     if (!input) throw new Error('Scan path must not be empty.');
     const inputPath = sep === '\\' ? input.replaceAll('/', sep) : input;
+    // The operating system must accept the path as supplied: normalization below
+    // would otherwise skip a component it refuses to traverse (for example '..').
+    lstatSync(inputPath);
     const { root } = parse(inputPath);
     let current = root ? resolve(root) : realpathSync.native('.');
     let stats;
