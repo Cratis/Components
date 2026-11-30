@@ -2,9 +2,9 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 import { expect } from 'chai';
-import { useEffect, type ComponentType, type ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import sourcePackage from '../../Source/package.json';
-import { unstable_defineUiLibrary } from '@cratis/components/renderer';
+import { unstable_defineUiLibrary, type unstable_UiLibrary } from '@cratis/components/renderer';
 import { unstable_cratisBuiltIn } from '@cratis/components/renderer/builtin';
 import { describe, it } from 'vitest';
 import { runConformance } from '../src/index.js';
@@ -23,7 +23,7 @@ const ThrowingOnUnmount = ({ children }: { readonly children?: ReactNode }) => {
     return children;
 };
 
-const libraryWith = (Provider?: ComponentType<{ readonly children?: ReactNode }>) =>
+const libraryWith = (Provider?: unstable_UiLibrary['Provider']) =>
     unstable_defineUiLibrary({
         ...unstable_cratisBuiltIn,
         id: 'provider-smoke',
