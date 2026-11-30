@@ -219,7 +219,24 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(
             [],
         );
 
+        // The selection just before the text changes — what typing, pasting or deleting replaces.
+        const selectionBeforeEdit = useRef<{ start: number; end: number } | null>(null);
+        useEffect(() => {
+            const input = inputRef.current;
+            if (!input) return;
+            const remember = () => {
+                selectionBeforeEdit.current = {
+                    start: input.selectionStart,
+                    end: input.selectionEnd,
+                };
+            };
+            input.addEventListener('beforeinput', remember);
+            return () => input.removeEventListener('beforeinput', remember);
+        }, []);
+
         const readDraft = (element: HTMLTextAreaElement) => {
+            const replaced = selectionBeforeEdit.current ?? undefined;
+            selectionBeforeEdit.current = null;
             const text = element.value;
             // Only editing the text restarts the selection. Resetting on every key event would undo the
             // arrow-key navigation on the very next keyup.
@@ -230,7 +247,7 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(
             setDraft({
                 text,
                 caret,
-                picks: rebasePickedMentions(draft.picks, draft.text, text, caret),
+                picks: rebasePickedMentions(draft.picks, draft.text, text, caret, replaced),
             });
         };
 

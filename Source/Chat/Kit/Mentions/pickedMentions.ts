@@ -1,7 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-import { findMentionRanges } from './findMentionRanges';
+import { closesMention, findMentionRanges } from './findMentionRanges';
 
 /**
  * A mention the user picked from the suggestions, remembered with where it sits in the draft so
@@ -74,6 +74,8 @@ const commonSuffix = (before: string, after: string, limit: number): number => {
  * @param before The text before the edit.
  * @param after The text after the edit.
  * @param caret The caret position after the edit, when known.
+ * @param replaced The selection the edit replaced, when known from before the edit. It is the
+ * actual edited range, so replacing a mention with identical text still drops it.
  * @returns The picked mentions positioned in the new text.
  */
 export const rebasePickedMentions = <TCandidate extends { name: string }>(
@@ -81,8 +83,24 @@ export const rebasePickedMentions = <TCandidate extends { name: string }>(
     before: string,
     after: string,
     caret?: number,
+    replaced?: { start: number; end: number },
 ): PickedMention<TCandidate>[] => {
-    if (before === after || picks.length === 0) return picks;
+    if (picks.length === 0) return picks;
+
+    if (
+        replaced !== undefined &&
+        caret !== undefined &&
+        replaced.start <= replaced.end &&
+        replaced.end <= before.length &&
+        caret >= replaced.start &&
+        caret <= after.length &&
+        after.slice(0, replaced.start) === before.slice(0, replaced.start) &&
+        after.slice(caret) === before.slice(replaced.end)
+    ) {
+        return applyEditToPickedMentions(picks, replaced.start, replaced.end, caret - replaced.start);
+    }
+
+    if (before === after) return picks;
 
     if (caret !== undefined && caret >= 0 && caret <= after.length) {
         const oldEnd = before.length - (after.length - caret);
@@ -133,7 +151,7 @@ const stillReads = <TCandidate extends { name: string }>(
     const next = text[pick.end];
     return (
         (previous === undefined || /\s/.test(previous)) &&
-        (next === undefined || !/[a-z0-9]/i.test(next))
+        closesMention(next)
     );
 };
 

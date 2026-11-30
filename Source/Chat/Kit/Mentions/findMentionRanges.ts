@@ -16,9 +16,14 @@ export interface MentionRange<TCandidate extends { name: string }> {
     candidate: TCandidate;
 }
 
-/** Whether the character closes a mention — anything that is not a letter or digit does. */
-const closesMention = (character: string | undefined): boolean =>
-    character === undefined || !/[a-z0-9]/i.test(character);
+/**
+ * Whether the character closes a mention — anything that is not a letter or digit, in any script,
+ * does.
+ * @param character The character right after the mentioned name, if any.
+ * @returns True when a mention can end before it.
+ */
+export const closesMention = (character: string | undefined): boolean =>
+    character === undefined || !/[\p{L}\p{N}]/u.test(character);
 
 /** Whether the character before the `@` lets it open a mention — a mention starts a word. */
 const opensMention = (character: string | undefined): boolean =>

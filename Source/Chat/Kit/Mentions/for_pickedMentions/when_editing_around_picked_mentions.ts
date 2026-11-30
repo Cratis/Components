@@ -71,3 +71,15 @@ describe('when an edit cannot be told apart without the caret', () => {
     it('should not keep a mention it cannot place with certainty', () =>
         rebased.should.have.lengthOf(0));
 });
+
+describe('when a whole picked mention is selected and replaced by identical text', () => {
+    const rebased = rebasePickedMentions(
+        [{ start: 0, end: 5, candidate: alex }],
+        '@Alex ',
+        '@Alex hi ',
+        9,
+        { start: 0, end: 6 },
+    );
+
+    it('should drop the mention', () => rebased.should.have.lengthOf(0));
+});

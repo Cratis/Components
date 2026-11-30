@@ -82,3 +82,20 @@ describe('when the longest typed name is ambiguous but a shorter name is not', (
     it('should leave it unresolved instead of falling back to the shorter name', () =>
         mentioned.should.have.lengthOf(0));
 });
+
+describe('when a picked mention is followed directly by an accented letter', () => {
+    const mentioned = resolveMentions(
+        'ask @Alexé',
+        [{ start: 4, end: 9, candidate: secondAlex }],
+        [firstAlex, secondAlex],
+        identify,
+    );
+
+    it('should not count the mention', () => mentioned.should.have.lengthOf(0));
+});
+
+describe('when a typed name is followed directly by an accented letter', () => {
+    const mentioned = resolveMentions('ask @Scouté', [], [scout], identify);
+
+    it('should not count the mention', () => mentioned.should.have.lengthOf(0));
+});
