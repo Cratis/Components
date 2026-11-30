@@ -10,6 +10,20 @@ if (process.argv.length < 3) {
 }
 
 const task = process.argv[2];
+const args = process.argv.slice(3);
+const isPublishing = task === 'publish-version';
+const isPacking = task === 'pack-version';
+if (
+    (isPublishing || isPacking) &&
+    (args.length !== (isPublishing ? 1 : 2) ||
+        !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/u.test(args[0]))
+) {
+    console.error(isPublishing
+        ? 'publish-version requires one exact semantic version.'
+        : 'pack-version requires one exact semantic version and an artifact directory.');
+    process.exit(1);
+}
+const releaseVersion = args[0];
 
 const path = require('path');
 const fs = require('fs');
@@ -55,23 +69,11 @@ for (const workspaceDef of rootPackageJson.workspaces) {
 }
 
 console.log('');
-const args = process.argv.slice(3);
-const isPublishing = task === 'publish-version';
-if (
-    isPublishing &&
-    (args.length !== 1 ||
-        !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/u.test(args[0]))
-) {
-    console.error('publish-version requires one exact semantic version.');
-    process.exit(1);
-}
-const releaseVersion = isPublishing ? args[0] : undefined;
-
 console.log(`Performing '${task}' on workspaces`);
 if (args.length > 0) console.log(`  Using args : ${args}`);
 console.log('');
 
-if (isPublishing) {
+if (isPublishing || isPacking) {
     const result = spawn(process.execPath, [path.join(__dirname, 'scripts/prepare-release-version.mjs'), releaseVersion], {
         cwd: process.cwd(),
         stdio: 'inherit',
@@ -84,6 +86,7 @@ if (isPublishing) {
     }
 }
 
+const publicWorkspaces = [];
 for (const workspaceName in workspaces) {
     const workspaceRelativeLocation = workspaces[workspaceName];
     const workspaceAbsoluteLocation = path.join(process.cwd(), workspaceRelativeLocation);
@@ -97,7 +100,7 @@ for (const workspaceName in workspaces) {
         );
         continue;
     }
-    if (isPublishing) {
+    if (isPublishing || isPacking) {
         if (packageJson.version !== releaseVersion) {
             console.error(
                 `Workspace '${workspaceName}' at '${workspaceRelativeLocation}' has version '${packageJson.version ?? '<missing>'}', expected '${releaseVersion}'. Publication stopped.`,
@@ -105,22 +108,7 @@ for (const workspaceName in workspaces) {
             process.exitCode = 1;
             break;
         }
-        console.log(
-            `Publishing workspace '${workspaceName}' at '${workspaceRelativeLocation}' as ${releaseVersion}`,
-        );
-        const result = spawn('npm', ['publish', '--provenance', '--access', 'public'], {
-            cwd: workspaceAbsoluteLocation,
-            stdio: 'inherit',
-        });
-        if (result.status !== 0) {
-            console.error(
-                `Error publishing workspace '${workspaceName}'. Publication stopped.`,
-            );
-            if (result.error) console.error(result.error);
-            if (result.signal) console.error(`Terminated by ${result.signal}.`);
-            process.exitCode = 1;
-            break;
-        }
+        publicWorkspaces.push({ name: workspaceName, location: workspaceAbsoluteLocation });
         continue;
     }
 
@@ -145,4 +133,26 @@ for (const workspaceName in workspaces) {
         process.exitCode = 1;
         break;
     }
+}
+
+async function release() {
+    const { packRelease, publishRelease } = await import('./scripts/publish-npm-release.mjs');
+    if (isPacking) {
+        packRelease(path.resolve(args[1]), releaseVersion, publicWorkspaces);
+        return;
+    }
+    const directory = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'components-release-'));
+    try {
+        packRelease(directory, releaseVersion, publicWorkspaces);
+        await publishRelease(directory, releaseVersion);
+    } finally {
+        fs.rmSync(directory, { recursive: true, force: true });
+    }
+}
+
+if ((isPublishing || isPacking) && !process.exitCode) {
+    release().catch((error) => {
+        console.error(error.message);
+        process.exitCode = 1;
+    });
 }
