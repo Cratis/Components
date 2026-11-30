@@ -3,7 +3,7 @@
 
 // @vitest-environment jsdom
 
-import { act, createElement } from 'react';
+import { act, createElement, useLayoutEffect } from 'react';
 import { CratisComponentsProvider } from '../../Common/CratisComponentsProvider';
 import { ChatSidebar, type ChatSidebarProps } from '../ChatSidebar';
 import type { ChatIdentifier } from '../ChatIdentifier';
@@ -106,4 +106,58 @@ describe('when the host switches the open topic', () => {
 
     it('should not carry the draft into the other topic', () =>
         composerInput().value.should.equal(''));
+});
+
+describe('when the start resolves while the host commits a change of the open topic', () => {
+    let sidebar: ChatSidebarInTheDom;
+    let finishStarting: (id: ChatIdentifier) => void;
+    let selectedByLateStart: ChatIdentifier | undefined;
+
+    const props = (selectedTopicId: ChatIdentifier | null): ChatSidebarProps<ChatMessage, ChatTopic> => ({
+        open: true,
+        onClose: () => {},
+        topics: [topicA, topicB],
+        messages: [],
+        selectedTopicId,
+        onTopicSelected: (id) => {
+            selectedByLateStart = id;
+        },
+        onStartTopic: () =>
+            new Promise<ChatIdentifier>((resolve) => {
+                finishStarting = resolve;
+            }),
+        onSendMessage: () => {},
+    });
+
+    // The host finishes its own work in the same commit that opens the topic.
+    const Host = ({ selectedTopicId }: { selectedTopicId: ChatIdentifier | null }) => {
+        useLayoutEffect(() => {
+            if (selectedTopicId !== null) {
+                finishStarting('topic-b');
+            }
+        }, [selectedTopicId]);
+        return createElement(ChatSidebar, props(selectedTopicId));
+    };
+
+    beforeEach(async () => {
+        selectedByLateStart = undefined;
+        sidebar = await render(createElement(Host, { selectedTopicId: null }));
+        await click(document.querySelector<HTMLElement>('.cratis-chat-topics__start')!);
+        await act(async () => {
+            sidebar.root.render(
+                createElement(
+                    CratisComponentsProvider,
+                    null,
+                    createElement(Host, { selectedTopicId: 'topic-a' }),
+                ),
+            );
+        });
+    });
+
+    afterEach(async () => {
+        await unmount(sidebar);
+    });
+
+    it('should not select the late topic', () =>
+        (selectedByLateStart === undefined).should.be.true);
 });
