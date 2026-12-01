@@ -1,28 +1,27 @@
+const functionTypes = new Set([
+    'FunctionDeclaration',
+    'FunctionExpression',
+    'ArrowFunctionExpression',
+]);
+
+const isNode = (node) => Boolean(node) && typeof node.type === 'string';
+
+// The values under every key except the parent link, with arrays flattened in order.
+const childrenOf = (node) =>
+    Object.keys(node)
+        .filter((key) => key !== 'parent')
+        .flatMap((key) => (Array.isArray(node[key]) ? node[key] : [node[key]]));
+
 // Collect every `return` statement that belongs directly to `functionBody`, without
 // descending into nested functions (their returns are not this function's returns) or into
 // a return's own argument (which may itself contain a nested arrow).
 const collectOwnReturns = (node, returns) => {
-    if (!node || typeof node.type !== 'string') return;
-    if (
-        node.type === 'FunctionDeclaration' ||
-        node.type === 'FunctionExpression' ||
-        node.type === 'ArrowFunctionExpression'
-    ) {
-        return;
-    }
+    if (!isNode(node) || functionTypes.has(node.type)) return;
     if (node.type === 'ReturnStatement') {
         returns.push(node);
         return;
     }
-    for (const key of Object.keys(node)) {
-        if (key === 'parent') continue;
-        const child = node[key];
-        if (Array.isArray(child)) {
-            for (const item of child) collectOwnReturns(item, returns);
-        } else {
-            collectOwnReturns(child, returns);
-        }
-    }
+    for (const child of childrenOf(node)) collectOwnReturns(child, returns);
 };
 
 const keyNameOf = (key) => {
@@ -49,6 +48,48 @@ const importBinding = (scope, name) => {
     }
     return undefined;
 };
+
+const isOnBeforeExecuteAttribute = (attribute) =>
+    attribute?.type === 'JSXAttribute' && attribute.name?.name === 'onBeforeExecute';
+
+// The tag of the JSX element whose `onBeforeExecute` prop is exactly this function, if any.
+const transformerTagOf = (node) => {
+    const attribute = node.parent?.parent;
+    if (node.parent?.type !== 'JSXExpressionContainer' || !isOnBeforeExecuteAttribute(attribute))
+        return undefined;
+    const opening = attribute.parent;
+    return opening?.type === 'JSXOpeningElement' ? opening.name : undefined;
+};
+
+const isSimpleMemberTag = (tag) =>
+    tag.object.type === 'JSXIdentifier' && tag.property.type === 'JSXIdentifier';
+
+// The identifier a tag is bound through: `<Dialog>` or the namespace of `<Dialogs.Dialog>`.
+const tagIdentifierOf = (tag) => {
+    if (tag.type === 'JSXIdentifier') return tag;
+    if (tag.type === 'JSXMemberExpression' && isSimpleMemberTag(tag)) return tag.object;
+    return undefined;
+};
+
+const isTransformerTag = (tag, imported) =>
+    tag.type === 'JSXIdentifier'
+        ? imported.kind === 'named'
+        : imported.kind === 'namespace' && imported.exports.has(tag.property.name);
+
+const isNamedTransformerSpecifier = (specifier, exports) =>
+    specifier.type === 'ImportSpecifier' &&
+    specifier.importKind !== 'type' &&
+    exports.has(keyNameOf(specifier.imported));
+
+const transformerImportOf = (specifier, exports) => {
+    if (specifier.type === 'ImportNamespaceSpecifier') return { kind: 'namespace', exports };
+    if (isNamedTransformerSpecifier(specifier, exports)) return { kind: 'named' };
+    return undefined;
+};
+
+// An expression-bodied arrow (`values => values`) always returns a value.
+const hasExpressionBody = (node) =>
+    node.type === 'ArrowFunctionExpression' && node.body.type !== 'BlockStatement';
 
 // Require an `onBeforeExecute` callback to return the command values on every path. It is a
 // transformer, not a side-effect hook. A runtime guard (`applyBeforeExecute`) prevents a
@@ -79,38 +120,15 @@ export const onbeforeexecuteMustReturn = {
     create(context) {
         const imports = new Map();
         const isTransformer = (node) => {
-            const attribute = node.parent?.parent;
-            if (
-                node.parent?.type !== 'JSXExpressionContainer' ||
-                attribute?.type !== 'JSXAttribute' ||
-                attribute.name?.name !== 'onBeforeExecute'
-            ) return false;
-            const opening = attribute.parent;
-            if (opening?.type !== 'JSXOpeningElement') return false;
-            const tag = opening.name;
-            const identifier = tag.type === 'JSXIdentifier'
-                ? tag
-                : tag.type === 'JSXMemberExpression' &&
-                    tag.object.type === 'JSXIdentifier' &&
-                    tag.property.type === 'JSXIdentifier'
-                    ? tag.object
-                    : undefined;
+            const tag = transformerTagOf(node);
+            const identifier = tag && tagIdentifierOf(tag);
             if (!identifier) return false;
             const specifier = importBinding(context.sourceCode.getScope(node), identifier.name);
             const imported = imports.get(specifier);
-            if (!imported) return false;
-            return tag.type === 'JSXIdentifier'
-                ? imported.kind === 'named'
-                : imported.kind === 'namespace' && imported.exports.has(tag.property.name);
+            return Boolean(imported) && isTransformerTag(tag, imported);
         };
         const check = (node) => {
-            if (!isTransformer(node)) return;
-            // An expression-bodied arrow (`values => values`) always returns a value.
-            if (
-                node.type === 'ArrowFunctionExpression' &&
-                node.body.type !== 'BlockStatement'
-            )
-                return;
+            if (!isTransformer(node) || hasExpressionBody(node)) return;
 
             const returns = [];
             collectOwnReturns(node.body, returns);
@@ -118,10 +136,7 @@ export const onbeforeexecuteMustReturn = {
             const emptyReturn = returns.find((statement) => !statement.argument);
             if (emptyReturn) {
                 context.report({ node: emptyReturn, messageId: 'emptyReturn' });
-                return;
-            }
-
-            if (returns.length === 0) {
+            } else if (returns.length === 0) {
                 context.report({ node, messageId: 'missingReturn' });
             }
         };
@@ -131,15 +146,8 @@ export const onbeforeexecuteMustReturn = {
                 const exports = transformerExports.get(node.source.value);
                 if (!exports || node.importKind === 'type') return;
                 for (const specifier of node.specifiers) {
-                    if (specifier.type === 'ImportNamespaceSpecifier') {
-                        imports.set(specifier, { kind: 'namespace', exports });
-                    } else if (
-                        specifier.type === 'ImportSpecifier' &&
-                        specifier.importKind !== 'type' &&
-                        exports.has(keyNameOf(specifier.imported))
-                    ) {
-                        imports.set(specifier, { kind: 'named' });
-                    }
+                    const imported = transformerImportOf(specifier, exports);
+                    if (imported) imports.set(specifier, imported);
                 }
             },
             ArrowFunctionExpression: check,
