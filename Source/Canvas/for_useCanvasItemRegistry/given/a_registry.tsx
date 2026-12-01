@@ -30,7 +30,7 @@ export const a_registry = async (): Promise<RegistryInTheDom> => {
     const mounted = await mountPrimitive(<Probe />);
     const current = () => registry!;
     const listener = vi.fn();
-    const unsubscribe = current().registryContextValue.subscribe(listener);
+    const unsubscribe = current().registryContextValue.subscribe!(listener);
 
     return {
         mounted,

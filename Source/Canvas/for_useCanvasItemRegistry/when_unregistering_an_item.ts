@@ -16,7 +16,7 @@ describe.each([
         registry = await a_registry();
         await registry.register('box', { x: 10, y: 20, width: 30, height: 40 });
         await registry.register('other', { x: 50, y: 60, width: 70, height: 80 });
-        snapshotBefore = registry.current().registryContextValue.getSnapshot();
+        snapshotBefore = registry.current().registryContextValue.getSnapshot!();
         registry.listener.mockClear();
         await registry.unregister(id);
     });
@@ -28,5 +28,5 @@ describe.each([
     it('should leave the remaining items in the minimap', () => registry.current().autoMinimapItems.should.deep.equal(expectedMinimapItems));
     it('should only notify the listener on a change', () => registry.listener.mock.calls.length.should.equal(isChange ? 1 : 0));
     it('should only publish a new snapshot on a change', () =>
-        (registry.current().registryContextValue.getSnapshot() !== snapshotBefore).should.equal(isChange));
+        (registry.current().registryContextValue.getSnapshot!() !== snapshotBefore).should.equal(isChange));
 });

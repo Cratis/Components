@@ -19,7 +19,7 @@ describe('when refreshing the minimap', () => {
 
     it('should update the minimap with the pan, zoom and renderer size', () =>
         context.minimapUpdates.should.deep.equal([[{ x: 10, y: 20 }, 2, 800, 600]]));
-    it('should hand the minimap the live pan', () => context.minimapUpdates[0][0].should.equal(context.panRef.current));
+    it('should hand the minimap the live pan', () => (context.minimapUpdates[0][0] as object).should.equal(context.panRef.current));
     it('should only update the minimap', () => context.calls.should.deep.equal(['minimap']));
 });
 

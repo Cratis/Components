@@ -5,7 +5,7 @@
 
 import { expect } from 'chai';
 import React from 'react';
-import { vi } from 'vitest';
+import { expect as expectMock, vi } from 'vitest';
 import { Button } from '../../Common/Button';
 import { Page } from '../../Common/Page';
 import { TextInput } from '../../Common/TextInput';
@@ -79,7 +79,7 @@ describe('when picking with the mouse', () => {
         it('should add the context the host resolved', () => picked.context.should.deep.equal({ screen: 'example-screen', tag: 'BUTTON' }));
         it('should stop picking', () => screen.picker().isPicking.should.be.false);
         it('should remove the highlight', () => (document.querySelector('[data-cratis-part="overlay"][data-cratis-kind="picker"]') === null).should.be.true);
-        it('should not press the button', () => onSave.should.not.have.been.called);
+        it('should not press the button', () => expectMock(onSave).not.toHaveBeenCalled());
     });
 
     describe('and the component declares no presentation properties', () => {

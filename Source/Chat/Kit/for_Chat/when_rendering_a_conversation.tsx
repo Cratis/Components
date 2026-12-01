@@ -16,13 +16,13 @@ const messageFrom = (authorName: string, text: string, extra: Partial<ChatMessag
     authorName,
     authorInitials: authorName[0],
     hasAvatar: false,
-    authorKind: ChatAuthorKind.Human,
+    authorKind: ChatAuthorKind.User,
     text,
     timestamp: new Date(),
     ...extra,
 });
 
-const typist = (name: string): ChatTypingAuthor => ({ id: name, name, hasAvatar: false, kind: ChatAuthorKind.Human });
+const typist = (name: string): ChatTypingAuthor => ({ id: name, name, hasAvatar: false, kind: ChatAuthorKind.User });
 
 const render = (props: Partial<ChatProps> = {}) =>
     renderToStaticMarkup(
