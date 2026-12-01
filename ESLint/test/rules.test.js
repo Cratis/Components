@@ -482,6 +482,30 @@ tsRuleTester.run('onbeforeexecute-must-return', onbeforeexecuteMustReturn, {
         "import { CommandDialog } from '@cratis/components/CommandDialog'; const d = <CommandDialog onBeforeExecute={(v) => { [1].forEach(() => {}); return v; }} />;",
         // Unrelated callbacks are never flagged, even when they return nothing.
         'const e = <button onClick={() => { doThing(); }} />;',
+        // Another prop of a transformer component is not a transformer.
+        "import { CommandDialog } from '@cratis/components/CommandDialog'; const f = <CommandDialog onConfirm={() => { log(); }} />;",
+        // Only the callback that is the prop's own value is the transformer.
+        "import { CommandDialog } from '@cratis/components/CommandDialog'; const g = <CommandDialog onBeforeExecute={wrap(() => { log(); })} />;",
+        // A callback passed as a child is not the onBeforeExecute prop.
+        "import { CommandDialog } from '@cratis/components/CommandDialog'; const h = <CommandDialog>{() => { log(); }}</CommandDialog>;",
+        // A returned value on any own path satisfies the rule; it does no full path analysis.
+        "import { CommandDialog } from '@cratis/components/CommandDialog'; const i = <CommandDialog onBeforeExecute={function (v) { if (v.ready) { return v; } }} />;",
+        // A nested function returning nothing inside the returned value is not this callback's return.
+        "import { CommandDialog } from '@cratis/components/CommandDialog'; const j = <CommandDialog onBeforeExecute={(v) => { return v.map(() => { return; }); }} />;",
+        // Type-only imports, default imports and other exports of a transformer package are not transformers.
+        "import type { CommandDialog } from '@cratis/components/CommandDialog'; const k = <CommandDialog onBeforeExecute={() => { log(); }} />;",
+        "import { type CommandDialog } from '@cratis/components/CommandDialog'; const l = <CommandDialog onBeforeExecute={() => { log(); }} />;",
+        "import CommandDialog from '@cratis/components/CommandDialog'; const m = <CommandDialog onBeforeExecute={() => { log(); }} />;",
+        "import { Other } from '@cratis/components/CommandDialog'; const n = <Other onBeforeExecute={() => { log(); }} />;",
+        "import { CommandDialog } from '@cratis/components/CommandStepper'; const o = <CommandDialog onBeforeExecute={() => { log(); }} />;",
+        // A namespace only marks the transformer exports it names, and only as a member tag.
+        "import * as Dialogs from '@cratis/components/CommandDialog'; const p = <Dialogs.Other onBeforeExecute={() => { log(); }} />;",
+        "import * as CommandDialog from '@cratis/components/CommandDialog'; const q = <CommandDialog onBeforeExecute={() => { log(); }} />;",
+        "import * as Dialogs from '@cratis/components/CommandDialog'; const r = <Dialogs.CommandDialog.Inner onBeforeExecute={() => { log(); }} />;",
+        // A named import is not a namespace, so a member of it is not a transformer.
+        "import { CommandDialog } from '@cratis/components/CommandDialog'; const s = <CommandDialog.Inner onBeforeExecute={() => { log(); }} />;",
+        // A local binding that shadows the import is not the imported transformer.
+        "import { CommandDialog } from '@cratis/components/CommandDialog'; function T() { const CommandDialog = Other; return <CommandDialog onBeforeExecute={() => { log(); }} />; }",
     ],
     invalid: [
         {
@@ -503,6 +527,36 @@ tsRuleTester.run('onbeforeexecute-must-return', onbeforeexecuteMustReturn, {
         {
             code: "import * as Dialogs from '@cratis/components/CommandDialog'; const d = <Dialogs.CommandDialog onBeforeExecute={(v) => { log(v); }} />;",
             errors: [{ messageId: 'missingReturn' }],
+        },
+        {
+            // A missing return is reported on the callback itself.
+            code: "import { CommandDialog } from '@cratis/components/CommandDialog';\nconst e = <CommandDialog onBeforeExecute={(v) => { log(v); }} />;",
+            errors: [{ messageId: 'missingReturn', line: 2, column: 43, endLine: 2, endColumn: 61 }],
+        },
+        {
+            // Only the first bare return is reported, at that statement, even beside a valued return.
+            code: "import { CommandForm } from '@cratis/arc.react/commands';\nconst f = <CommandForm onBeforeExecute={function (v) { if (v.a) return; if (v.b) return; return v; }} />;",
+            errors: [{ messageId: 'emptyReturn', line: 2, column: 65, endLine: 2, endColumn: 72 }],
+        },
+        {
+            // A return inside a nested function or declaration is not the callback's own return.
+            code: "import { CommandDialog } from '@cratis/components/CommandDialog'; const g = <CommandDialog onBeforeExecute={(v) => { const f = () => { return v; }; const g = function () { return v; }; function h() { return v; } run(f, g, h); }} />;",
+            errors: [{ messageId: 'missingReturn' }],
+        },
+        {
+            // An imported transformer is still resolved from inside a nested scope.
+            code: "import { CommandStepper } from '@cratis/components/CommandDialog'; function Page() { return <CommandStepper onBeforeExecute={(v) => { log(v); }} />; }",
+            errors: [{ messageId: 'missingReturn' }],
+        },
+        {
+            // A string import name is matched like an identifier.
+            code: "import { 'CommandDialog' as Dialog } from '@cratis/components/CommandDialog'; const h = <Dialog onBeforeExecute={(v) => { log(v); }} />;",
+            errors: [{ messageId: 'missingReturn' }],
+        },
+        {
+            // A namespace member tag for any transformer the subpath exports.
+            code: "import * as Stepper from '@cratis/components/CommandStepper'; const i = <Stepper.CommandStepper onBeforeExecute={function (v) { return; }} />;",
+            errors: [{ messageId: 'emptyReturn' }],
         },
     ],
 });
