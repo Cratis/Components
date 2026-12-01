@@ -6,7 +6,7 @@ import { vi } from 'vitest';
 import { mountPrimitive, unmountPrimitive, type MountedPrimitive } from '../../../Common/for_Primitives/given/a_primitive_dom';
 import type { unstable_AdapterDiagnostic } from '../../errors';
 import type { CratisPresentationUiLibraryProviderProps } from '../../manifest';
-import { unstable_RendererContext, type unstable_RendererContextValue } from '../../RendererContext';
+import { unstable_RendererContext as RendererContext, type unstable_RendererContextValue } from '../../RendererContext';
 import { unstable_RendererScope as RendererScope, type unstable_RendererScopeProps } from '../../RendererScope';
 import { unstable_createRendererLayer } from '../../resolve';
 import { buttonSlot, createTestLibrary, FirstButton, FirstTooltip, LastButton, tooltipSlot } from '../../for_resolution/testLibrary';
@@ -31,7 +31,7 @@ export const aParentContext = (libraryMode: 'strict' | 'degrade' = 'strict'): un
 };
 
 const ContextProbe = ({ onSeen }: { onSeen: (seen: unstable_RendererContextValue | undefined) => void }) => {
-    onSeen(use(unstable_RendererContext));
+    onSeen(use(RendererContext));
     return <span>scoped content</span>;
 };
 
@@ -80,6 +80,6 @@ export class a_renderer_scope {
     };
 
     private wrap(scope: ReactNode, parent: unstable_RendererContextValue | undefined) {
-        return parent ? <unstable_RendererContext.Provider value={parent}>{scope}</unstable_RendererContext.Provider> : scope;
+        return parent ? <RendererContext value={parent}>{scope}</RendererContext> : scope;
     }
 }

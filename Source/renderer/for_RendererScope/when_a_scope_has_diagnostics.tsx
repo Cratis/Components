@@ -6,7 +6,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, it } from 'vitest';
 import { unstable_AdapterError, unstable_adapterErrorCodes } from '../errors';
-import { unstable_RendererContext, type unstable_RendererContextValue } from '../RendererContext';
+import { unstable_RendererContext as RendererContext, type unstable_RendererContextValue } from '../RendererContext';
 import { unstable_RendererScope as RendererScope, type unstable_RendererScopeProps } from '../RendererScope';
 import type { unstable_SlotId } from '../slots';
 import { createTestLibrary } from '../for_resolution/testLibrary';
@@ -85,7 +85,7 @@ describe('when a scope has diagnostics', () => {
             </RendererScope>
         );
         try {
-            renderToStaticMarkup(parent ? <unstable_RendererContext.Provider value={parent}>{scope}</unstable_RendererContext.Provider> : scope);
+            renderToStaticMarkup(parent ? <RendererContext value={parent}>{scope}</RendererContext> : scope);
         } catch (error: unknown) {
             return error;
         }
