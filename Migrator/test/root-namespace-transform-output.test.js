@@ -367,22 +367,6 @@ const cases = [
         ],
     },
     {
-        name: 'honors an empty configured package name literally',
-        options: { packageName: '' },
-        input: [
-            "import { Canvas } from '';",
-            "import { Dialogs } from '@cratis/components';",
-            '',
-        ],
-        output: [
-            "import * as Canvas from '/Canvas';",
-            "import { Dialogs } from '@cratis/components';",
-            '',
-        ],
-        diagnostics: [
-        ],
-    },
-    {
         name: 'rewrites a named re-export',
         input: [
             "export { Canvas } from '@cratis/components';",
@@ -944,6 +928,14 @@ describe('root namespace import transform output', () => {
 
         expect(result.changed).toBe(false);
         expect(result.text).toBe(migrated);
+    });
+
+    it('rejects an empty configured package name like the CLI does', () => {
+        const source = "import { Canvas } from '';\n";
+
+        expect(() => transformSource('View.ts', source, { packageName: '' })).toThrow(
+            'packageName requires a package name.',
+        );
     });
 
     it('uses the default package when called without options', () => {

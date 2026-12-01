@@ -62,6 +62,7 @@ import {
  */
 export function transformSource(fileName, text, options = {}) {
     const packageName = options.packageName ?? defaultPackageName;
+    if (!packageName) throw new Error('packageName requires a package name.');
     const sourceFile = ts.createSourceFile(
         fileName,
         text,
