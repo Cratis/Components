@@ -93,43 +93,31 @@ const renderSwitchControl = (control: ChoiceControlProps) => {
     );
 };
 
-const renderRadioControl = (control: ChoiceControlProps) => {
-    const { checked, disabled, onChange, input, attributes } = control;
-    const parts = control.parts as RadioParts | undefined;
-    return (
-        <MuiRadio
-            checked={checked}
-            defaultChecked={uncontrolledDefault(control)}
-            disabled={disabled}
-            onChange={onChange}
-            icon={choiceIndicator('radio', parts, attributes, false)}
-            checkedIcon={choiceIndicator('radio', parts, attributes, true)}
-            slotProps={{
-                root: partProps(parts?.box, 'cratis-mui-radio__box', 'box', attributes),
-                input,
-            }}
-        />
-    );
-};
+/** Renders a checkbox or radio control, which share the box part and the drawn indicator. */
+const boxControlRenderer =
+    (kind: 'checkbox' | 'radio', Control: typeof MuiCheckbox | typeof MuiRadio) =>
+    (control: ChoiceControlProps) => {
+        const { checked, disabled, onChange, input, attributes } = control;
+        const parts = control.parts as CheckboxParts | RadioParts | undefined;
+        return (
+            <Control
+                checked={checked}
+                defaultChecked={uncontrolledDefault(control)}
+                disabled={disabled}
+                onChange={onChange}
+                icon={choiceIndicator(kind, parts, attributes, false)}
+                checkedIcon={choiceIndicator(kind, parts, attributes, true)}
+                slotProps={{
+                    root: partProps(parts?.box, `cratis-mui-${kind}__box`, 'box', attributes),
+                    input,
+                }}
+            />
+        );
+    };
 
-const renderCheckboxControl = (control: ChoiceControlProps) => {
-    const { checked, disabled, onChange, input, attributes } = control;
-    const parts = control.parts as CheckboxParts | undefined;
-    return (
-        <MuiCheckbox
-            checked={checked}
-            defaultChecked={uncontrolledDefault(control)}
-            disabled={disabled}
-            onChange={onChange}
-            icon={choiceIndicator('checkbox', parts, attributes, false)}
-            checkedIcon={choiceIndicator('checkbox', parts, attributes, true)}
-            slotProps={{
-                root: partProps(parts?.box, 'cratis-mui-checkbox__box', 'box', attributes),
-                input,
-            }}
-        />
-    );
-};
+const renderRadioControl = boxControlRenderer('radio', MuiRadio);
+
+const renderCheckboxControl = boxControlRenderer('checkbox', MuiCheckbox);
 
 const controlRenderers: Readonly<
     Record<ChoiceKind, (control: ChoiceControlProps) => ReactElement>
