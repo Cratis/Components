@@ -482,6 +482,30 @@ tsRuleTester.run('onbeforeexecute-must-return', onbeforeexecuteMustReturn, {
         "import { CommandDialog } from '@cratis/components/CommandDialog'; const d = <CommandDialog onBeforeExecute={(v) => { [1].forEach(() => {}); return v; }} />;",
         // Unrelated callbacks are never flagged, even when they return nothing.
         'const e = <button onClick={() => { doThing(); }} />;',
+        // Another prop of a transformer component is not a transformer.
+        "import { CommandDialog } from '@cratis/components/CommandDialog'; const f = <CommandDialog onConfirm={() => { log(); }} />;",
+        // Only the callback that is the prop's own value is the transformer.
+        "import { CommandDialog } from '@cratis/components/CommandDialog'; const g = <CommandDialog onBeforeExecute={wrap(() => { log(); })} />;",
+        // A callback passed as a child is not the onBeforeExecute prop.
+        "import { CommandDialog } from '@cratis/components/CommandDialog'; const h = <CommandDialog>{() => { log(); }}</CommandDialog>;",
+        // A returned value on any own path satisfies the rule; it does no full path analysis.
+        "import { CommandDialog } from '@cratis/components/CommandDialog'; const i = <CommandDialog onBeforeExecute={function (v) { if (v.ready) { return v; } }} />;",
+        // A nested function returning nothing inside the returned value is not this callback's return.
+        "import { CommandDialog } from '@cratis/components/CommandDialog'; const j = <CommandDialog onBeforeExecute={(v) => { return v.map(() => { return; }); }} />;",
+        // Type-only imports, default imports and other exports of a transformer package are not transformers.
+        "import type { CommandDialog } from '@cratis/components/CommandDialog'; const k = <CommandDialog onBeforeExecute={() => { log(); }} />;",
+        "import { type CommandDialog } from '@cratis/components/CommandDialog'; const l = <CommandDialog onBeforeExecute={() => { log(); }} />;",
+        "import CommandDialog from '@cratis/components/CommandDialog'; const m = <CommandDialog onBeforeExecute={() => { log(); }} />;",
+        "import { Other } from '@cratis/components/CommandDialog'; const n = <Other onBeforeExecute={() => { log(); }} />;",
+        "import { CommandDialog } from '@cratis/components/CommandStepper'; const o = <CommandDialog onBeforeExecute={() => { log(); }} />;",
+        // A namespace only marks the transformer exports it names, and only as a member tag.
+        "import * as Dialogs from '@cratis/components/CommandDialog'; const p = <Dialogs.Other onBeforeExecute={() => { log(); }} />;",
+        "import * as CommandDialog from '@cratis/components/CommandDialog'; const q = <CommandDialog onBeforeExecute={() => { log(); }} />;",
+        "import * as Dialogs from '@cratis/components/CommandDialog'; const r = <Dialogs.CommandDialog.Inner onBeforeExecute={() => { log(); }} />;",
+        // A named import is not a namespace, so a member of it is not a transformer.
+        "import { CommandDialog } from '@cratis/components/CommandDialog'; const s = <CommandDialog.Inner onBeforeExecute={() => { log(); }} />;",
+        // A local binding that shadows the import is not the imported transformer.
+        "import { CommandDialog } from '@cratis/components/CommandDialog'; function T() { const CommandDialog = Other; return <CommandDialog onBeforeExecute={() => { log(); }} />; }",
     ],
     invalid: [
         {
@@ -503,6 +527,36 @@ tsRuleTester.run('onbeforeexecute-must-return', onbeforeexecuteMustReturn, {
         {
             code: "import * as Dialogs from '@cratis/components/CommandDialog'; const d = <Dialogs.CommandDialog onBeforeExecute={(v) => { log(v); }} />;",
             errors: [{ messageId: 'missingReturn' }],
+        },
+        {
+            // A missing return is reported on the callback itself.
+            code: "import { CommandDialog } from '@cratis/components/CommandDialog';\nconst e = <CommandDialog onBeforeExecute={(v) => { log(v); }} />;",
+            errors: [{ messageId: 'missingReturn', line: 2, column: 43, endLine: 2, endColumn: 61 }],
+        },
+        {
+            // Only the first bare return is reported, at that statement, even beside a valued return.
+            code: "import { CommandForm } from '@cratis/arc.react/commands';\nconst f = <CommandForm onBeforeExecute={function (v) { if (v.a) return; if (v.b) return; return v; }} />;",
+            errors: [{ messageId: 'emptyReturn', line: 2, column: 65, endLine: 2, endColumn: 72 }],
+        },
+        {
+            // A return inside a nested function or declaration is not the callback's own return.
+            code: "import { CommandDialog } from '@cratis/components/CommandDialog'; const g = <CommandDialog onBeforeExecute={(v) => { const f = () => { return v; }; const g = function () { return v; }; function h() { return v; } run(f, g, h); }} />;",
+            errors: [{ messageId: 'missingReturn' }],
+        },
+        {
+            // An imported transformer is still resolved from inside a nested scope.
+            code: "import { CommandStepper } from '@cratis/components/CommandDialog'; function Page() { return <CommandStepper onBeforeExecute={(v) => { log(v); }} />; }",
+            errors: [{ messageId: 'missingReturn' }],
+        },
+        {
+            // A string import name is matched like an identifier.
+            code: "import { 'CommandDialog' as Dialog } from '@cratis/components/CommandDialog'; const h = <Dialog onBeforeExecute={(v) => { log(v); }} />;",
+            errors: [{ messageId: 'missingReturn' }],
+        },
+        {
+            // A namespace member tag for any transformer the subpath exports.
+            code: "import * as Stepper from '@cratis/components/CommandStepper'; const i = <Stepper.CommandStepper onBeforeExecute={function (v) { return; }} />;",
+            errors: [{ messageId: 'emptyReturn' }],
         },
     ],
 });
@@ -543,6 +597,21 @@ tsRuleTester.run('no-hooks-in-view-model', noHooksInViewModel, {
         'class Helper { render() { const x = useState(0); return x; } }',
         // An injectable view model with only injected collaborators.
         '@injectable class BazViewModel { constructor(private readonly svc) {} load() { return this.svc.get(); } }',
+        // Names that only start like a hook, and computed members, are not hooks.
+        'class FooViewModel { run() { use(); useful(); user(); this.useful(); this.used(); this[useState](); } }',
+        // Constructing is not calling a hook.
+        'class FooViewModel { run() { return [new useThing(), new Items.use()]; } }',
+        // A nested class is a different subject, even inside a view model method.
+        'class FooViewModel { make() { return class Inner { run() { useState(0); } }; } }',
+        'class FooViewModel { make() { class Inner { run() { useState(0); } } return Inner; } }',
+        // Only the class body is walked, not its heritage clause.
+        'class FooViewModel extends useBase() { }',
+        // A class only becomes a view model by its name ending, an injectable decorator, or registration.
+        'class FooViewModels { run() { useState(0); } }',
+        'class ViewModelHelper { run() { useState(0); } }',
+        '@observable class Foo { run() { useState(0); } }',
+        '@di.injectable() class Foo { run() { useState(0); } }',
+        'class Vm { run() { useState(0); } } const C = withViewModel(views.Vm, () => null);',
     ],
     invalid: [
         {
@@ -559,6 +628,38 @@ tsRuleTester.run('no-hooks-in-view-model', noHooksInViewModel, {
             // A class registered via withViewModel, even without the naming/decorator signals.
             code: 'class Vm { method() { useIdentity(); } } const C = withViewModel(Vm, () => null);',
             errors: [{ messageId: 'noHook', data: { name: 'useIdentity' } }],
+        },
+        {
+            // Registration later in the file, through a member call, still marks the class.
+            code: 'const C = Arc.withViewModel(Vm, () => null); class Vm { method() { useIdentity(); } }',
+            errors: [{ messageId: 'noHook', data: { name: 'useIdentity' } }],
+        },
+        {
+            // A called injectable decorator and a named class expression are view models too.
+            code: 'const Foo = @injectable() class Foo { method() { return useMemo(() => 1, []); } };',
+            errors: [{ messageId: 'noHook', data: { name: 'useMemo' } }],
+        },
+        {
+            // Every hook call in fields, getters, constructors and nested functions is reported at the call.
+            code: 'class FooViewModel {\n    value = useState(0);\n    get x() { return Query.useSuspense(); }\n    constructor() { this.y = () => Stream.useChangeStream(); }\n}',
+            errors: [
+                { messageId: 'noHook', data: { name: 'useState' }, line: 2, column: 13, endLine: 2, endColumn: 24 },
+                { messageId: 'noHook', data: { name: '.useSuspense' }, line: 3, column: 22, endLine: 3, endColumn: 41 },
+                { messageId: 'noHook', data: { name: '.useChangeStream' }, line: 4, column: 36, endLine: 4, endColumn: 60 },
+            ],
+        },
+        {
+            // A view model nested in another is reported once, as its own subject.
+            code: 'class FooViewModel { run() { class InnerViewModel { go() { useThing(); } } return InnerViewModel; } }',
+            errors: [{ messageId: 'noHook', data: { name: 'useThing' } }],
+        },
+        {
+            // A bare .use() member call and a digit after use are hooks.
+            code: 'class BarViewModel { run() { Items.use(); use3d(); } }',
+            errors: [
+                { messageId: 'noHook', data: { name: '.use' } },
+                { messageId: 'noHook', data: { name: 'use3d' } },
+            ],
         },
     ],
 });
