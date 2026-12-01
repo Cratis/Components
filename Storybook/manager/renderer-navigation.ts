@@ -14,6 +14,36 @@ export interface RendererSelection {
 export const canonicalRendererStoryId = (storyId: string, refId: string | undefined) =>
     refId && storyId.startsWith(`${refId}_`) ? storyId.slice(refId.length + 1) : storyId;
 
+type RendererIndex = NonNullable<ComposedRef['index']>;
+type RendererIndexEntry = RendererIndex[string];
+
+const preservedSelection = (
+    refId: string,
+    storyId: string,
+    viewMode: string,
+): RendererSelection => ({ refId, storyId, viewMode, preserved: true });
+
+const isStoryOrDocs = (entry: RendererIndexEntry) =>
+    entry.type === 'story' || entry.type === 'docs';
+
+const firstEntryOfType = (index: RendererIndex, type: 'story' | 'docs') =>
+    Object.values(index).find((entry) => entry.type === type);
+
+const fallbackEntry = (index: RendererIndex, viewMode: string) => {
+    const requestedType = viewMode === 'docs' ? 'docs' : 'story';
+    return firstEntryOfType(index, requestedType) ?? firstEntryOfType(index, 'story');
+};
+
+const fallbackSelection = (
+    refId: string,
+    fallback: RendererIndexEntry,
+): RendererSelection => ({
+    refId,
+    storyId: fallback.id,
+    viewMode: fallback.type === 'docs' ? 'docs' : 'story',
+    preserved: false,
+});
+
 /** Selects the same stable story id in another composed renderer when its index contains it. */
 export const resolveRendererSelection = (
     storyId: string,
@@ -23,21 +53,13 @@ export const resolveRendererSelection = (
 ): RendererSelection | undefined => {
     if (!target) return undefined;
     if (!target.index) {
-        return { refId: targetRefId, storyId, viewMode, preserved: true };
+        return preservedSelection(targetRefId, storyId, viewMode);
     }
     const current = target.index[storyId];
-    if (current && (current.type === 'story' || current.type === 'docs')) {
-        return { refId: targetRefId, storyId, viewMode, preserved: true };
+    if (current && isStoryOrDocs(current)) {
+        return preservedSelection(targetRefId, storyId, viewMode);
     }
-    const requestedType = viewMode === 'docs' ? 'docs' : 'story';
-    const fallback =
-        Object.values(target.index).find((entry) => entry.type === requestedType) ??
-        Object.values(target.index).find((entry) => entry.type === 'story');
+    const fallback = fallbackEntry(target.index, viewMode);
     if (!fallback) return undefined;
-    return {
-        refId: targetRefId,
-        storyId: fallback.id,
-        viewMode: fallback.type === 'docs' ? 'docs' : 'story',
-        preserved: false,
-    };
+    return fallbackSelection(targetRefId, fallback);
 };
