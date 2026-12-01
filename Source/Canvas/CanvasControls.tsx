@@ -108,6 +108,38 @@ export interface CanvasControlsProps {
     disableGlass?: boolean;
 }
 
+const DEFAULT_LABELS: Readonly<Required<CanvasControlsLabels>> = {
+    toggleMinimap: 'Toggle minimap',
+    zoomOut: 'Zoom Out',
+    resetZoom: 'Reset Zoom',
+    zoomIn: 'Zoom In',
+    help: 'Help',
+};
+
+const DEFAULT_ICONS: Readonly<Record<keyof CanvasControlsIcons, () => React.ReactNode>> = {
+    toggleMinimap: () => <FaMap className='cratis:text-base' aria-hidden='true' />,
+    zoomOut: () => <FaMinus className='cratis:text-base' aria-hidden='true' />,
+    zoomIn: () => <FaPlus className='cratis:text-base' aria-hidden='true' />,
+    help: () => <FaCircleQuestion className='cratis:text-base' aria-hidden='true' />,
+};
+
+/** The labels with every unset field filled in; the help title wins over the help label. */
+function resolveLabels(labels: CanvasControlsLabels | undefined, helpTitle: string | undefined): Readonly<Required<CanvasControlsLabels>> {
+    const label = (key: keyof CanvasControlsLabels) => labels?.[key] ?? DEFAULT_LABELS[key];
+    return {
+        toggleMinimap: label('toggleMinimap'),
+        zoomOut: label('zoomOut'),
+        resetZoom: label('resetZoom'),
+        zoomIn: label('zoomIn'),
+        help: helpTitle ?? label('help'),
+    };
+}
+
+/** The replacement glyph for a button, or the built-in one when none is given. */
+function resolveIcon(icons: CanvasControlsIcons | undefined, key: keyof CanvasControlsIcons): React.ReactNode {
+    return icons?.[key] ?? DEFAULT_ICONS[key]();
+}
+
 // A host that overlays part of the canvas (a side panel, a drawer) publishes how far it reaches in
 // through --canvas-viewport-left/right, and the bar steps aside by the inset at its own edge. A host
 // that already moves the canvas out of the way turns this off, or the bar would move twice.
@@ -171,6 +203,7 @@ export const CanvasControls: React.FC<CanvasControlsProps> = ({
     const [minimapOpen, setMinimapOpen] = useState(false);
     const [displayZoom, refreshDisplayZoom] = useZoomReadout(getZoom);
     const { alignClass, style } = controlBarPosition(placement, followViewportInsets);
+    const text = resolveLabels(labels, helpTitle);
     const usesPlainSurface = disableGlass || !glassSurface;
 
     return (
@@ -199,14 +232,12 @@ export const CanvasControls: React.FC<CanvasControlsProps> = ({
                         <>
                             <button
                                 type='button'
-                                title={labels?.toggleMinimap ?? 'Toggle minimap'}
-                                aria-label={labels?.toggleMinimap ?? 'Toggle minimap'}
+                                title={text.toggleMinimap}
+                                aria-label={text.toggleMinimap}
                                 className={`canvas-controls-icon-btn cratis:flex cratis:items-center cratis:justify-center cratis:w-9 cratis:h-9 cratis:rounded-lg cratis:cursor-pointer cratis:select-none${minimapOpen ? ' canvas-controls-icon-btn--active' : ''}`}
                                 onClick={() => setMinimapOpen((v) => !v)}
                             >
-                                {icons?.toggleMinimap ?? (
-                                    <FaMap className='cratis:text-base' aria-hidden='true' />
-                                )}
+                                {resolveIcon(icons, 'toggleMinimap')}
                             </button>
                             <span className='canvas-controls-separator' />
                         </>
@@ -215,22 +246,20 @@ export const CanvasControls: React.FC<CanvasControlsProps> = ({
                     {/* Zoom controls */}
                     <button
                         type='button'
-                        title={labels?.zoomOut ?? 'Zoom Out'}
-                        aria-label={labels?.zoomOut ?? 'Zoom Out'}
+                        title={text.zoomOut}
+                        aria-label={text.zoomOut}
                         className='canvas-controls-icon-btn cratis:flex cratis:items-center cratis:justify-center cratis:w-9 cratis:h-9 cratis:rounded-lg cratis:cursor-pointer cratis:select-none'
                         onClick={() => {
                             onZoomOut();
                             refreshDisplayZoom();
                         }}
                     >
-                        {icons?.zoomOut ?? (
-                            <FaMinus className='cratis:text-base' aria-hidden='true' />
-                        )}
+                        {resolveIcon(icons, 'zoomOut')}
                     </button>
                     <button
                         type='button'
-                        title={labels?.resetZoom ?? 'Reset Zoom'}
-                        aria-label={labels?.resetZoom ?? 'Reset Zoom'}
+                        title={text.resetZoom}
+                        aria-label={text.resetZoom}
                         onClick={() => {
                             onZoomReset();
                             refreshDisplayZoom();
@@ -241,17 +270,15 @@ export const CanvasControls: React.FC<CanvasControlsProps> = ({
                     </button>
                     <button
                         type='button'
-                        title={labels?.zoomIn ?? 'Zoom In'}
-                        aria-label={labels?.zoomIn ?? 'Zoom In'}
+                        title={text.zoomIn}
+                        aria-label={text.zoomIn}
                         className='canvas-controls-icon-btn cratis:flex cratis:items-center cratis:justify-center cratis:w-9 cratis:h-9 cratis:rounded-lg cratis:cursor-pointer cratis:select-none'
                         onClick={() => {
                             onZoomIn();
                             refreshDisplayZoom();
                         }}
                     >
-                        {icons?.zoomIn ?? (
-                            <FaPlus className='cratis:text-base' aria-hidden='true' />
-                        )}
+                        {resolveIcon(icons, 'zoomIn')}
                     </button>
 
                     {/* Help - only where there is something to explain; a button that does nothing is worse than none. */}
@@ -260,17 +287,12 @@ export const CanvasControls: React.FC<CanvasControlsProps> = ({
                             <span className='canvas-controls-separator' />
                             <button
                                 type='button'
-                                title={helpTitle ?? labels?.help ?? 'Help'}
-                                aria-label={helpTitle ?? labels?.help ?? 'Help'}
+                                title={text.help}
+                                aria-label={text.help}
                                 className='canvas-controls-icon-btn cratis:flex cratis:items-center cratis:justify-center cratis:w-9 cratis:h-9 cratis:rounded-lg cratis:cursor-pointer cratis:select-none'
                                 onClick={onHelp}
                             >
-                                {icons?.help ?? (
-                                    <FaCircleQuestion
-                                        className='cratis:text-base'
-                                        aria-hidden='true'
-                                    />
-                                )}
+                                {resolveIcon(icons, 'help')}
                             </button>
                         </>
                     )}
