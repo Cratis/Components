@@ -51,6 +51,7 @@ import {
     mkdirSync,
     existsSync,
     readFileSync,
+    realpathSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -851,7 +852,8 @@ function main() {
     runRealCheck();
 }
 
-const isMainModule = process.argv[1] === fileURLToPath(import.meta.url);
+// Compare real paths so a symlinked entry path (for example /var -> /private/var) is still recognized.
+const isMainModule = process.argv[1] !== undefined && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
 if (isMainModule) {
     main();
 }

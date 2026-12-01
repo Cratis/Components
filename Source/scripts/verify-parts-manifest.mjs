@@ -1,7 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
@@ -207,5 +207,6 @@ function main() {
     );
 }
 
-const isMainModule = process.argv[1] === fileURLToPath(import.meta.url);
+// Compare real paths so a symlinked entry path (for example /var -> /private/var) is still recognized.
+const isMainModule = process.argv[1] !== undefined && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
 if (isMainModule) main();
