@@ -91,7 +91,9 @@ function readFlags(node: SchemaNode, type: PropertyType, requiredFlag: Pick<Prop
     };
 }
 
-function schemaPropertyToProperty(name: string, value: JsonSchemaProperty, required: ReadonlySet<string>): Property {
+type SchemaPropertyEntry = [string, JsonSchemaProperty];
+
+function schemaPropertyToProperty([name, value]: SchemaPropertyEntry, required: ReadonlySet<string>): Property {
     const node = value as unknown as SchemaNode;
     const type = schemaPropertyType(node);
     const concept = node[CONCEPT_KEYWORD];
@@ -108,8 +110,7 @@ function schemaPropertyToProperty(name: string, value: JsonSchemaProperty, requi
             name,
             type,
             ...flags,
-            children: Object.entries(container.properties).map(([childName, child]) =>
-                schemaPropertyToProperty(childName, child, childRequired)),
+            children: Object.entries(container.properties).map(child => schemaPropertyToProperty(child, childRequired)),
         });
     }
 
@@ -130,13 +131,13 @@ function schemaPropertyToProperty(name: string, value: JsonSchemaProperty, requi
 export function jsonSchemaToProperties(schema: JsonSchema | undefined): Property[] {
     if (!schema?.properties) return [];
     const required = new Set(schema.required ?? []);
-    return Object.entries(schema.properties).map(([name, value]) => schemaPropertyToProperty(name, value, required));
+    return Object.entries(schema.properties).map(entry => schemaPropertyToProperty(entry, required));
 }
 
 // ── Property[] → JsonSchema ─────────────────────────────────────────
 
-function itemSchema(property: Property, type: string, extra: SchemaNode = {}): SchemaNode {
-    return { ...property.itemSchemaKeywords, type, ...extra, ...property.itemVendorKeywords };
+function itemSchema(property: Property, node: SchemaNode): SchemaNode {
+    return { ...property.itemSchemaKeywords, ...node, ...property.itemVendorKeywords };
 }
 
 function childrenSchema(property: Property): SchemaNode {
@@ -150,9 +151,9 @@ const schemaForType: Readonly<Partial<Record<PropertyType, (property: Property) 
     [PropertyType.Time]: () => ({ type: 'string', format: 'time' }),
     [PropertyType.UniqueIdentifier]: () => ({ type: 'string', format: 'uuid' }),
     [PropertyType.Object]: property => ({ type: 'object', ...childrenSchema(property) }),
-    [PropertyType.StringArray]: property => ({ type: 'array', items: itemSchema(property, 'string') }),
-    [PropertyType.NumberArray]: property => ({ type: 'array', items: itemSchema(property, 'number') }),
-    [PropertyType.ObjectArray]: property => ({ type: 'array', items: itemSchema(property, 'object', childrenSchema(property)) }),
+    [PropertyType.StringArray]: property => ({ type: 'array', items: itemSchema(property, { type: 'string' }) }),
+    [PropertyType.NumberArray]: property => ({ type: 'array', items: itemSchema(property, { type: 'number' }) }),
+    [PropertyType.ObjectArray]: property => ({ type: 'array', items: itemSchema(property, { type: 'object', ...childrenSchema(property) }) }),
 };
 
 function primitiveSchema(property: Property): SchemaNode {
@@ -202,7 +203,14 @@ export function propertiesToJsonSchema(properties: Property[], base: JsonSchema 
 
 // ── Pure tree edits ─────────────────────────────────────────────────
 
-function newProperty(siblings: Property[], type: PropertyType, existingCount: number, concept?: string): Property {
+interface NewPropertyRequest {
+    readonly siblings: Property[];
+    readonly type: PropertyType;
+    readonly existingCount: number;
+    readonly concept?: string;
+}
+
+function newProperty({ siblings, type, existingCount, concept }: NewPropertyRequest): Property {
     const base = isComplex(type) ? 'nested' : 'property';
     const name = concept ? uniquePropertyName(siblings, conceptPropertyName(concept)) : `${base}${existingCount + 1}`;
 
@@ -224,7 +232,7 @@ function newProperty(siblings: Property[], type: PropertyType, existingCount: nu
  * @returns The new tree.
  */
 export function addProperty(properties: Property[], type: PropertyType, existingCount: number, concept?: string): Property[] {
-    return [...properties, newProperty(properties, type, existingCount, concept)];
+    return [...properties, newProperty({ siblings: properties, type, existingCount, concept })];
 }
 
 /**
@@ -244,7 +252,7 @@ export function addChildProperty(
     concept?: string,
 ): Property[] {
     const siblings = findPropertyById(properties, parentId)?.children ?? [];
-    const child = newProperty(siblings, type, existingCount, concept);
+    const child = newProperty({ siblings, type, existingCount, concept });
     const insert = (level: Property[]): Property[] => level.map(property => {
         if (property.id === parentId) return copySchemaKeywordOrder(property, { ...property, children: [...(property.children ?? []), child] });
         return property.children ? copySchemaKeywordOrder(property, { ...property, children: insert(property.children) }) : property;
@@ -282,11 +290,12 @@ export function renameProperty(properties: Property[], targetId: string, newName
     return updateProperty(properties, targetId, property => copySchemaKeywordOrder(property, { ...property, name: newName }));
 }
 
-function retypedProperty(property: Property, newType: PropertyType, concept?: string): Property {
+function retypedProperty(property: Property, retype: Pick<Property, 'type' | 'concept'>): Property {
+    const newType = retype.type;
     const next: SchemaOrderedProperty = copySchemaKeywordOrder(property, {
         ...property,
         type: newType,
-        concept,
+        concept: retype.concept,
         children: isComplex(newType) ? (property.children ?? []) : undefined,
     });
     if (property.type !== newType) {
@@ -313,7 +322,7 @@ function retypedProperty(property: Property, newType: PropertyType, concept?: st
  * @returns The new tree.
  */
 export function changePropertyType(properties: Property[], targetId: string, newType: PropertyType, concept?: string): Property[] {
-    return updateProperty(properties, targetId, property => retypedProperty(property, newType, concept));
+    return updateProperty(properties, targetId, property => retypedProperty(property, { type: newType, concept }));
 }
 
 /**
