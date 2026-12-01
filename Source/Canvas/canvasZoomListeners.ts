@@ -24,6 +24,9 @@ export interface CanvasZoomListenerOptions {
 const isFinitePoint = (x: unknown, y: unknown): boolean =>
     typeof x === 'number' && typeof y === 'number' && Number.isFinite(x) && Number.isFinite(y);
 
+/** Whether a wheel event is a zoom gesture: Ctrl/Cmd+wheel, which is also how browsers report a trackpad pinch. */
+const isZoomWheel = (event: WheelEvent): boolean => event.ctrlKey || event.metaKey;
+
 /**
  * Wires wheel pan, Ctrl/Cmd+wheel zoom (a trackpad pinch in Chrome/Firefox/Edge, and Safari's
  * synthesized equivalent) and Safari/iPadOS gesture events to the canvas camera, and cancels the
@@ -76,21 +79,20 @@ export const attachCanvasZoomListeners = ({
     // handle; this canvas neither zooms nor pans for it.
     const claimedElsewhere = (event: Event) => isClaimedByAnotherSurface(event.target, container);
 
+    // A plain scroll landing over a scrollable overlay (a chat's message list and similar)
+    // scrolls that content instead of panning the board. A zoom gesture (ctrl/cmd) always wins.
+    const scrollsOverlayContent = (event: WheelEvent) =>
+        !isZoomWheel(event) && isWithinScrollableContent(event.target, container);
+
     const handleWheel = (event: WheelEvent) => {
         if (claimedElsewhere(event)) return;
-        // A plain scroll landing over a scrollable overlay (a chat's message list and similar)
-        // scrolls that content instead of panning the board. A zoom gesture (ctrl/cmd) always wins.
-        if (
-            !(event.ctrlKey || event.metaKey) &&
-            isWithinScrollableContent(event.target, container)
-        )
-            return;
+        if (scrollsOverlayContent(event)) return;
 
         event.preventDefault();
         cancelMomentum();
 
         const rect = container.getBoundingClientRect();
-        if (event.ctrlKey || event.metaKey) {
+        if (isZoomWheel(event)) {
             zoomTowards(
                 event.clientX - rect.left,
                 event.clientY - rect.top,
@@ -137,10 +139,7 @@ export const attachCanvasZoomListeners = ({
         event.target instanceof Node && container.contains(event.target);
     const handleWindowWheel = (event: WheelEvent) => {
         if (claimedElsewhere(event)) return;
-        if (
-            (event.ctrlKey || event.metaKey) &&
-            isWithinCanvas({ x: event.clientX, y: event.clientY })
-        ) {
+        if (isZoomWheel(event) && isWithinCanvas({ x: event.clientX, y: event.clientY })) {
             event.preventDefault();
         }
     };
