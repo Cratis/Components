@@ -93,9 +93,20 @@ export function useCloseOnAnchorEscape({
     }, [isOpen, anchorRef, onClose]);
 }
 
+/** True when the focused element is the panel or inside it. */
+function holdsFocus(panel: HTMLDivElement): boolean {
+    return panel.contains(document.activeElement);
+}
+
+/** True for a React Escape key press that nobody else has handled. */
+function isUnhandledPanelEscape(event: ReactKeyboardEvent<HTMLElement>): boolean {
+    return event.key === 'Escape' && !event.defaultPrevented && !event.nativeEvent.isComposing;
+}
+
 /** Moves focus into an open panel unless focus is already inside it. */
 export function focusPanelUnlessFocused(isOpen: boolean, panel: HTMLDivElement | null) {
-    if (isOpen && panel && !panel.contains(document.activeElement)) {
+    if (!isOpen || !panel) return;
+    if (!holdsFocus(panel)) {
         panel.focus();
     }
 }
@@ -106,7 +117,7 @@ export function closeOnPanelEscape(
     onClose: () => void,
     anchorRef: RefObject<HTMLButtonElement | null>,
 ) {
-    if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing) return;
+    if (!isUnhandledPanelEscape(event)) return;
     event.preventDefault();
     event.stopPropagation();
     onClose();
