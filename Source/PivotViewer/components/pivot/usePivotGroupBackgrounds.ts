@@ -58,27 +58,35 @@ const alphaFadeFor = (groupsContainer: PIXI.Container, viewMode: ViewMode): Alph
     target: viewMode === 'grouped' ? 1 : 0,
 });
 
-/** Eases the container alpha from start to target over the fade duration, one animation frame at a time. */
+/**
+ * Eases the container alpha from start to target over the fade duration, one animation frame at a time.
+ * @returns A function that cancels the fade.
+ */
 const animateAlpha = (groupsContainer: PIXI.Container, app: PIXI.Application, { start, target }: AlphaFade) => {
     const t0 = performance.now();
+    let frame = 0;
     const step = () => {
         const u = Math.min(1, (performance.now() - t0) / FADE_DURATION);
         const eased = u * (2 - u);
         groupsContainer.alpha = start + (target - start) * eased;
         renderStage(app);
-        if (u < 1) requestAnimationFrame(step);
+        if (u < 1) frame = requestAnimationFrame(step);
     };
-    requestAnimationFrame(step);
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
 };
 
-/** Fades the groups container towards the alpha of the view mode, snapping when it is already close. */
+/**
+ * Fades the groups container towards the alpha of the view mode, snapping when it is already close.
+ * @returns A function that cancels the running fade, if any.
+ */
 const fadeGroupsContainer = (groupsContainer: PIXI.Container, app: PIXI.Application, viewMode: ViewMode) => {
     const fade = alphaFadeFor(groupsContainer, viewMode);
     if (Math.abs(fade.start - fade.target) < 0.01) {
         groupsContainer.alpha = fade.target;
-        return;
+        return undefined;
     }
-    animateAlpha(groupsContainer, app, fade);
+    return animateAlpha(groupsContainer, app, fade);
 };
 
 /**
@@ -136,6 +144,6 @@ export const usePivotGroupBackgrounds = <TItem extends object>({
         const gc = groupsContainerRef.current;
         const app = appRef.current;
         if (!gc || !app) return;
-        fadeGroupsContainer(gc, app, viewMode);
+        return fadeGroupsContainer(gc, app, viewMode);
     }, [viewMode, appRef, groupsContainerRef]);
 };
