@@ -108,6 +108,35 @@ export interface CanvasControlsProps {
     disableGlass?: boolean;
 }
 
+// A host that overlays part of the canvas (a side panel, a drawer) publishes how far it reaches in
+// through --canvas-viewport-left/right, and the bar steps aside by the inset at its own edge. A host
+// that already moves the canvas out of the way turns this off, or the bar would move twice.
+function controlBarPosition(placement: CanvasControlsProps['placement'], followViewportInsets: boolean): { alignClass: string; style: React.CSSProperties } {
+    const edge = placement === 'bottom-right' ? 'right' : 'left';
+    const inset = followViewportInsets ? `calc(1rem + var(--canvas-viewport-${edge}, 0px))` : '1rem';
+    const transition = `${edge} 0.25s cubic-bezier(0.4, 0, 0.2, 1)`;
+    return edge === 'right'
+        ? { alignClass: 'cratis:items-end', style: { right: inset, transition } }
+        : { alignClass: 'cratis:items-start', style: { left: inset, transition } };
+}
+
+// Poll the live zoom for the readout — only this small component re-renders, never the canvas.
+function useZoomReadout(getZoom: () => number): readonly [number, () => void] {
+    const [displayZoom, setDisplayZoom] = useState(getZoom);
+
+    useEffect(() => {
+        const timer = setInterval(() => {
+            setDisplayZoom((previous) => {
+                const current = getZoom();
+                return current === previous ? previous : current;
+            });
+        }, ZOOM_READOUT_POLL_MS);
+        return () => clearInterval(timer);
+    }, [getZoom]);
+
+    return [displayZoom, () => setDisplayZoom(getZoom())];
+}
+
 /** Zoom, minimap, and optional help controls for a {@link Canvas}. */
 export const CanvasControls: React.FC<CanvasControlsProps> = ({
     getZoom,
@@ -131,45 +160,14 @@ export const CanvasControls: React.FC<CanvasControlsProps> = ({
     disableGlass = false,
 }) => {
     const [minimapOpen, setMinimapOpen] = useState(false);
-    const [displayZoom, setDisplayZoom] = useState(getZoom);
-    const alignClass = placement === 'bottom-right' ? 'cratis:items-end' : 'cratis:items-start';
-
-    // A host that overlays part of the canvas (a side panel, a drawer) publishes how far it reaches in
-    // through --canvas-viewport-left/right, and the bar steps aside by the inset at its own edge. A host
-    // that already moves the canvas out of the way turns this off, or the bar would move twice.
-    const alignStyle: React.CSSProperties =
-        placement === 'bottom-right'
-            ? {
-                  right: followViewportInsets
-                      ? 'calc(1rem + var(--canvas-viewport-right, 0px))'
-                      : '1rem',
-                  transition: 'right 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
-              }
-            : {
-                  left: followViewportInsets
-                      ? 'calc(1rem + var(--canvas-viewport-left, 0px))'
-                      : '1rem',
-                  transition: 'left 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
-              };
-
-    // Poll the live zoom for the readout — only this small component re-renders, never the canvas.
-    useEffect(() => {
-        const timer = setInterval(() => {
-            setDisplayZoom((previous) => {
-                const current = getZoom();
-                return current === previous ? previous : current;
-            });
-        }, ZOOM_READOUT_POLL_MS);
-        return () => clearInterval(timer);
-    }, [getZoom]);
-
-    const refreshDisplayZoom = () => setDisplayZoom(getZoom());
+    const [displayZoom, refreshDisplayZoom] = useZoomReadout(getZoom);
+    const { alignClass, style } = controlBarPosition(placement, followViewportInsets);
     const usesPlainSurface = disableGlass || !glassSurface;
 
     return (
         <div
             className={`cratis:absolute cratis:bottom-4 ${alignClass} cratis:z-10 cratis:flex cratis:flex-col cratis:gap-2`}
-            style={alignStyle}
+            style={style}
             onPointerDown={(e) => e.stopPropagation()}
         >
             {/* Minimap panel — pops up above the bar */}
