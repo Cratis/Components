@@ -3,13 +3,7 @@
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import {
-    mkdtempSync,
-    mkdirSync,
-    rmSync,
-    symlinkSync,
-    writeFileSync,
-} from 'node:fs';
+import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -322,7 +316,9 @@ const sbomExpectation = {
 };
 
 const tarBlocks = (entryName, value, { type = '0', linkName = '', prefix = '' } = {}) => {
-    const contents = Buffer.from(typeof value === 'string' ? value : JSON.stringify(value));
+    const contents = Buffer.from(
+        typeof value === 'string' ? value : JSON.stringify(value),
+    );
     const header = createTarHeader(entryName, contents);
     header[156] = type.charCodeAt(0);
     if (linkName) header.write(linkName, 157, 100, 'utf8');
@@ -353,7 +349,10 @@ test('validateSafeFilename accepts plain names and names the description on fail
     for (const bad of ['', '.', '..', '-a', 'a/b', 'a\\b', 'a b', undefined, 5]) {
         assert.throws(
             () => validateSafeFilename(bad, 'thing'),
-            new RegExp(`^Error: Unsafe thing '${String(bad).replace(/[\\.]/gu, '\\$&')}'\\.$`, 'u'),
+            new RegExp(
+                `^Error: Unsafe thing '${String(bad).replace(/[\\.]/gu, '\\$&')}'\\.$`,
+                'u',
+            ),
         );
     }
     assert.throws(() => validateSafeFilename('../x'), /Unsafe filename '\.\.\/x'/);
@@ -361,12 +360,18 @@ test('validateSafeFilename accepts plain names and names the description on fail
 
 test('packageArtifactStem builds a stem and rejects unsafe names and versions', () => {
     assert.equal(packageArtifactStem('@cratis/example', '1.2.3'), 'cratis-example-1.2.3');
-    assert.equal(packageArtifactStem('@cratis/example', '1.2.3-rc.1'), 'cratis-example-1.2.3-rc.1');
+    assert.equal(
+        packageArtifactStem('@cratis/example', '1.2.3-rc.1'),
+        'cratis-example-1.2.3-rc.1',
+    );
     for (const bad of ['example', '@cratis', '@cratis/a/b', undefined, '@cratis/a b']) {
         assert.throws(() => packageArtifactStem(bad, '1.2.3'), /Unsafe package name/);
     }
     for (const bad of ['1.2', 'v1.2.3', undefined, '1.2.3+build']) {
-        assert.throws(() => packageArtifactStem('@cratis/a', bad), /Unsafe package version/);
+        assert.throws(
+            () => packageArtifactStem('@cratis/a', bad),
+            /Unsafe package version/,
+        );
     }
 });
 
@@ -374,10 +379,16 @@ test('selectReleasePackages rejects malformed compatibility metadata', () => {
     const entry = (name) => ({ name, version: '1.0.0' });
     const cases = [
         [{}, /must define gaScope\.publicPackages/],
-        [{ gaScope: { publicPackages: [] }, packages: [] }, /must define gaScope\.publicPackages/],
+        [
+            { gaScope: { publicPackages: [] }, packages: [] },
+            /must define gaScope\.publicPackages/,
+        ],
         [{ gaScope: { publicPackages: ['@c/a'] } }, /must define package entries/],
         [
-            { gaScope: { publicPackages: ['@c/a'] }, packages: [entry('@c/a'), entry('@c/a')] },
+            {
+                gaScope: { publicPackages: ['@c/a'] },
+                packages: [entry('@c/a'), entry('@c/a')],
+            },
             /invalid or duplicate package entry '@c\/a'/,
         ],
         [
@@ -420,7 +431,9 @@ test('computeFileHashes and assertFileHashes agree for matching content', () => 
 test('readPackedPackageJson reads manifests through prefix, long-name and PAX headers', () => {
     withTemporaryDirectory((directory) => {
         const archivePath = path.join(directory, 'a.tgz');
-        writeTarball(archivePath, [...tarBlocks('package.json', manifestJson, { prefix: 'package' })]);
+        writeTarball(archivePath, [
+            ...tarBlocks('package.json', manifestJson, { prefix: 'package' }),
+        ]);
         assert.deepEqual(readPackedPackageJson(archivePath), manifestJson);
 
         writeTarball(archivePath, [
@@ -466,7 +479,12 @@ test('readPackedPackageJson rejects structurally invalid archives', () => {
         const manifestEntry = () => tarBlocks('package/package.json', manifestJson);
         const cases = [
             ['no end marker', [...manifestEntry()], { end: false }, /no end marker/],
-            ['missing manifest', [...tarBlocks('package/index.js', 'x')], {}, /missing package\/package\.json/],
+            [
+                'missing manifest',
+                [...tarBlocks('package/index.js', 'x')],
+                {},
+                /missing package\/package\.json/,
+            ],
             [
                 'duplicate manifest',
                 [...manifestEntry(), ...manifestEntry()],
@@ -487,7 +505,10 @@ test('readPackedPackageJson rejects structurally invalid archives', () => {
             ],
             [
                 'unsafe link target',
-                [...tarBlocks('package/link', '', { type: '2', linkName: '../etc' }), ...manifestEntry()],
+                [
+                    ...tarBlocks('package/link', '', { type: '2', linkName: '../etc' }),
+                    ...manifestEntry(),
+                ],
                 {},
                 /Unsafe archive path '\.\.\/etc'/,
             ],
@@ -505,11 +526,17 @@ test('readPackedPackageJson rejects corrupt headers and entries beyond the archi
         const corrupt = tarBlocks('package/package.json', manifestJson);
         corrupt[0][0] ^= 0x01;
         writeTarball(archivePath, corrupt);
-        assert.throws(() => readPackedPackageJson(archivePath), /Invalid tar header checksum/);
+        assert.throws(
+            () => readPackedPackageJson(archivePath),
+            /Invalid tar header checksum/,
+        );
 
         const truncated = tarBlocks('package/package.json', manifestJson);
         writeTarball(archivePath, [truncated[0]], { end: false });
-        assert.throws(() => readPackedPackageJson(archivePath), /Tar entry exceeds archive bounds/);
+        assert.throws(
+            () => readPackedPackageJson(archivePath),
+            /Tar entry exceeds archive bounds/,
+        );
 
         const badSize = tarBlocks('package/package.json', manifestJson);
         badSize[0].write('zzzzzzzzzzz\0', 124, 12, 'ascii');
@@ -525,7 +552,10 @@ test('readPackedPackageJson rejects corrupt headers and entries beyond the archi
         const sum = [...binarySize[0]].reduce((value, byte) => value + byte, 0);
         binarySize[0].write(`${sum.toString(8).padStart(6, '0')}\0 `, 148, 8, 'ascii');
         writeTarball(archivePath, binarySize);
-        assert.throws(() => readPackedPackageJson(archivePath), /Unsupported binary tar entry size/);
+        assert.throws(
+            () => readPackedPackageJson(archivePath),
+            /Unsupported binary tar entry size/,
+        );
     });
 });
 
@@ -533,7 +563,10 @@ test('readPackedPackageJson rejects non-gzip input and an oversized compressed a
     withTemporaryDirectory((directory) => {
         const archivePath = path.join(directory, 'a.tgz');
         writeFileSync(archivePath, 'not gzip');
-        assert.throws(() => readPackedPackageJson(archivePath), /incorrect header check|Z_DATA_ERROR|unknown compression/iu);
+        assert.throws(
+            () => readPackedPackageJson(archivePath),
+            /incorrect header check|Z_DATA_ERROR|unknown compression/iu,
+        );
         writeFileSync(archivePath, Buffer.alloc(32 * 1024 * 1024 + 1));
         assert.throws(() => readPackedPackageJson(archivePath), /compressed size limit/);
     });
@@ -544,7 +577,10 @@ test('readPackedPackageJson rejects unsafe archive paths of every kind', () => {
         const archivePath = path.join(directory, 'a.tgz');
         for (const bad of ['/abs/file', 'package//x', 'package/./x', 'C:/x', 'a\\b']) {
             writeTarball(archivePath, tarBlocks(bad, 'x'));
-            assert.throws(() => readPackedPackageJson(archivePath), /Unsafe archive path/);
+            assert.throws(
+                () => readPackedPackageJson(archivePath),
+                /Unsafe archive path/,
+            );
         }
     });
 });
@@ -582,19 +618,40 @@ test('validateSbom accepts a bound SBOM and rejects structural defects', () => {
     };
     const cases = [
         [{ bomFormat: 'x' }, /CycloneDX JSON specification version 1\.6/],
-        [mutate((s) => (s.specVersion = '1.5')), /CycloneDX JSON specification version 1\.6/],
+        [
+            mutate((s) => (s.specVersion = '1.5')),
+            /CycloneDX JSON specification version 1\.6/,
+        ],
         [mutate((s) => (s.metadata.component.type = 'application')), /must be a library/],
         [mutate((s) => delete s.metadata), /must be a library/],
-        [mutate((s) => (s.metadata.component.version = '9')), /root component is not '@cratis\/example@1\.2\.3'/],
+        [
+            mutate((s) => (s.metadata.component.version = '9')),
+            /root component is not '@cratis\/example@1\.2\.3'/,
+        ],
         [mutate((s) => (s.dependencies = {})), /dependencies must be an array/],
         [mutate((s) => (s.components = {})), /components must be an array when present/],
-        [mutate((s) => s.components.push({ 'bom-ref': '@cratis/example@1.2.3' })), /unique non-empty bom-ref/],
+        [
+            mutate((s) => s.components.push({ 'bom-ref': '@cratis/example@1.2.3' })),
+            /unique non-empty bom-ref/,
+        ],
         [mutate((s) => s.components.push({})), /unique non-empty bom-ref/],
-        [mutate((s) => s.dependencies.push({ ref: 'nope' })), /invalid dependency ref 'nope'/],
+        [
+            mutate((s) => s.dependencies.push({ ref: 'nope' })),
+            /invalid dependency ref 'nope'/,
+        ],
         [mutate((s) => s.dependencies.push({})), /invalid dependency ref '<missing>'/],
-        [mutate((s) => s.dependencies.push({ ref: '@cratis/example@1.2.3' })), /invalid dependency ref/],
-        [mutate((s) => (s.dependencies[0].dependsOn = ['nope'])), /invalid dependsOn reference/],
-        [mutate((s) => (s.dependencies[0].dependsOn = 'x')), /invalid dependsOn reference/],
+        [
+            mutate((s) => s.dependencies.push({ ref: '@cratis/example@1.2.3' })),
+            /invalid dependency ref/,
+        ],
+        [
+            mutate((s) => (s.dependencies[0].dependsOn = ['nope'])),
+            /invalid dependsOn reference/,
+        ],
+        [
+            mutate((s) => (s.dependencies[0].dependsOn = 'x')),
+            /invalid dependsOn reference/,
+        ],
         [
             mutate((s) => {
                 s.components.push({ 'bom-ref': 'd' });
@@ -624,17 +681,32 @@ test('validateSbom rejects invalid archive binding details', () => {
         return [sbom, expected];
     };
     const cases = [
-        [...mutate(() => {}, { ...sbomExpectation, tarball: '../x' }), /Unsafe SBOM archive filename/],
-        [...mutate(() => {}, { ...sbomExpectation, commit: 'zz' }), /exactly 40 hexadecimal/],
-        [...mutate(() => {}, { ...sbomExpectation, sha512: 'A'.repeat(128) }), /lowercase hexadecimal/],
+        [
+            ...mutate(() => {}, { ...sbomExpectation, tarball: '../x' }),
+            /Unsafe SBOM archive filename/,
+        ],
+        [
+            ...mutate(() => {}, { ...sbomExpectation, commit: 'zz' }),
+            /exactly 40 hexadecimal/,
+        ],
+        [
+            ...mutate(() => {}, { ...sbomExpectation, sha512: 'A'.repeat(128) }),
+            /lowercase hexadecimal/,
+        ],
         [...mutate((c) => (c.hashes = [])), /missing hashes/],
         [...mutate((c) => (c.hashes = {})), /missing hashes/],
         [
             ...mutate((c) => c.hashes.push({ alg: 'SHA-512', content: 'a' })),
             /invalid or duplicate hash/,
         ],
-        [...mutate((c) => c.hashes.push({ alg: 'SHA-1', content: 'zz' })), /invalid or duplicate hash/],
-        [...mutate((c) => (c.hashes = [{ alg: 'SHA-256', content: 'ab' }])), /SHA-512 does not match/],
+        [
+            ...mutate((c) => c.hashes.push({ alg: 'SHA-1', content: 'zz' })),
+            /invalid or duplicate hash/,
+        ],
+        [
+            ...mutate((c) => (c.hashes = [{ alg: 'SHA-256', content: 'ab' }])),
+            /SHA-512 does not match/,
+        ],
         [...mutate((c) => delete c.properties), /missing archive-binding properties/],
         [
             ...mutate((c) => c.properties.push({ name: 'x', value: 1 })),
@@ -646,10 +718,19 @@ test('validateSbom rejects invalid archive binding details', () => {
         ],
         [
             ...mutate((c) => (c.properties[2].value = 'c'.repeat(40))),
-            new RegExp(`missing archive binding '${archiveBindingProperties.commit}'`, 'u'),
+            new RegExp(
+                `missing archive binding '${archiveBindingProperties.commit}'`,
+                'u',
+            ),
         ],
-        [...mutate((_, s) => (s.serialNumber = 'urn:uuid:1')), /must not contain a serial number or timestamp/],
-        [...mutate((_, s) => (s.metadata.timestamp = 'now')), /must not contain a serial number or timestamp/],
+        [
+            ...mutate((_, s) => (s.serialNumber = 'urn:uuid:1')),
+            /must not contain a serial number or timestamp/,
+        ],
+        [
+            ...mutate((_, s) => (s.metadata.timestamp = 'now')),
+            /must not contain a serial number or timestamp/,
+        ],
     ];
     for (const [sbom, expected, pattern] of cases) {
         assert.throws(() => validateSbom(sbom, expected), pattern);
@@ -660,7 +741,11 @@ test('validateSbom skips archive binding when not required', () => {
     const sbom = createBoundSbom();
     delete sbom.metadata.component.hashes;
     assert.doesNotThrow(() =>
-        validateSbom(sbom, { name: '@cratis/example', version: '1.2.3' }, { requireArchiveBinding: false }),
+        validateSbom(
+            sbom,
+            { name: '@cratis/example', version: '1.2.3' },
+            { requireArchiveBinding: false },
+        ),
     );
 });
 
@@ -670,7 +755,10 @@ test('bindSbomToArchive binds, sorts and strips volatile fields', () => {
     sbom.metadata.timestamp = 'now';
     sbom.metadata.component.group = '@cratis';
     sbom.metadata.component.name = 'example';
-    sbom.metadata.component.hashes = [{ alg: 'SHA-256', content: 'ab' }, { alg: 'SHA-512', content: 'c' }];
+    sbom.metadata.component.hashes = [
+        { alg: 'SHA-256', content: 'ab' },
+        { alg: 'SHA-512', content: 'c' },
+    ];
     sbom.metadata.component.properties = [{ name: 'zzz', value: '1' }];
     const bound = bindSbomToArchive(sbom, sbomExpectation);
     assert.equal(bound, sbom);
@@ -684,7 +772,9 @@ test('bindSbomToArchive binds, sorts and strips volatile fields', () => {
     ]);
     assert.deepEqual(
         sbom.metadata.component.properties.map(({ name }) => name),
-        [...Object.values(archiveBindingProperties), 'zzz'].sort((l, r) => l.localeCompare(r)),
+        [...Object.values(archiveBindingProperties), 'zzz'].sort((l, r) =>
+            l.localeCompare(r),
+        ),
     );
     assert.throws(() => bindSbomToArchive({}, sbomExpectation), /CycloneDX/);
 });
@@ -706,22 +796,45 @@ test('validateReleaseEvidenceIndex verifies indexed archives and SBOMs', () => {
             sbom: 'example.sbom.json',
             ...hashes,
         };
-        const index = { schemaVersion: 1, publicationEnabled: false, commit: 'b'.repeat(40), packages: [entry] };
+        const index = {
+            schemaVersion: 1,
+            publicationEnabled: false,
+            commit: 'b'.repeat(40),
+            packages: [entry],
+        };
         assert.doesNotThrow(() => validateReleaseEvidenceIndex(index, directory));
 
         const invalid = [
             [{ ...index, schemaVersion: 2 }, /schema 1 and declare publicationEnabled/],
-            [{ ...index, publicationEnabled: 'no' }, /schema 1 and declare publicationEnabled/],
+            [
+                { ...index, publicationEnabled: 'no' },
+                /schema 1 and declare publicationEnabled/,
+            ],
             [undefined, /schema 1 and declare publicationEnabled/],
             [{ ...index, commit: 'x' }, /exactly 40 hexadecimal/],
             [{ ...index, packages: [] }, /must contain packages/],
-            [{ ...index, packages: [{ ...entry, tarball: '../x' }] }, /Unsafe tarball filename/],
-            [{ ...index, packages: [{ ...entry, sbom: '../x' }] }, /Unsafe SBOM filename/],
-            [{ ...index, packages: [{ ...entry, sha256: '0'.repeat(64) }] }, /Archive hash mismatch/],
-            [{ ...index, packages: [{ ...entry, sbom: 'missing.json' }] }, /Could not read @cratis\/example SBOM: /],
+            [
+                { ...index, packages: [{ ...entry, tarball: '../x' }] },
+                /Unsafe tarball filename/,
+            ],
+            [
+                { ...index, packages: [{ ...entry, sbom: '../x' }] },
+                /Unsafe SBOM filename/,
+            ],
+            [
+                { ...index, packages: [{ ...entry, sha256: '0'.repeat(64) }] },
+                /Archive hash mismatch/,
+            ],
+            [
+                { ...index, packages: [{ ...entry, sbom: 'missing.json' }] },
+                /Could not read @cratis\/example SBOM: /,
+            ],
         ];
         for (const [candidate, pattern] of invalid) {
-            assert.throws(() => validateReleaseEvidenceIndex(candidate, directory), pattern);
+            assert.throws(
+                () => validateReleaseEvidenceIndex(candidate, directory),
+                pattern,
+            );
         }
     });
 });
