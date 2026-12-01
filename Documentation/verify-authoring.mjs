@@ -23,6 +23,38 @@ async function filesBelow(directory) {
     return files;
 }
 
+function nextFence(fence, marker) {
+    if (!fence) return { character: marker[0], length: marker.length };
+    return closesFence(fence, marker) ? undefined : fence;
+}
+
+function closesFence(fence, marker) {
+    return marker[0] === fence.character && marker.length >= fence.length;
+}
+
+function validateAside(location, line) {
+    const asideMatch = line.match(/^\s*:::(\w[\w-]*)/);
+    if (asideMatch && !validAsideVariants.has(asideMatch[1])) {
+        errors.push(`${location}: Unknown Starlight aside variant '${asideMatch[1]}'. Use note, tip, caution, or danger.`);
+    }
+}
+
+function validateMarkdownLine(location, line) {
+    if (/^\s*import\s+(?:.+\s+from\s+)?['"]/.test(line)) {
+        errors.push(`${location}: Imports require .mdx; in .md they render as visible prose.`);
+    }
+
+    const componentMatch = line.match(/^\s*<\/?([A-Z][A-Za-z0-9.]*)\b/);
+    if (componentMatch) {
+        errors.push(`${location}: <${componentMatch[1]}> requires .mdx; in .md it renders as an inert element.`);
+    }
+}
+
+function validateLine(location, line, isMarkdown) {
+    validateAside(location, line);
+    if (isMarkdown) validateMarkdownLine(location, line);
+}
+
 function validateContent(file, content) {
     const isMarkdown = path.extname(file).toLowerCase() === '.md';
     let fence;
@@ -30,31 +62,9 @@ function validateContent(file, content) {
     for (const [index, line] of content.split('\n').entries()) {
         const fenceMatch = line.match(/^\s*(`{3,}|~{3,})/);
         if (fenceMatch) {
-            const marker = fenceMatch[1];
-            if (!fence) {
-                fence = { character: marker[0], length: marker.length };
-            } else if (marker[0] === fence.character && marker.length >= fence.length) {
-                fence = undefined;
-            }
-            continue;
-        }
-
-        if (fence) continue;
-
-        const asideMatch = line.match(/^\s*:::(\w[\w-]*)/);
-        if (asideMatch && !validAsideVariants.has(asideMatch[1])) {
-            errors.push(`${relative(file)}:${index + 1}: Unknown Starlight aside variant '${asideMatch[1]}'. Use note, tip, caution, or danger.`);
-        }
-
-        if (isMarkdown && /^\s*import\s+(?:.+\s+from\s+)?['"]/.test(line)) {
-            errors.push(`${relative(file)}:${index + 1}: Imports require .mdx; in .md they render as visible prose.`);
-        }
-
-        if (isMarkdown) {
-            const componentMatch = line.match(/^\s*<\/?([A-Z][A-Za-z0-9.]*)\b/);
-            if (componentMatch) {
-                errors.push(`${relative(file)}:${index + 1}: <${componentMatch[1]}> requires .mdx; in .md it renders as an inert element.`);
-            }
+            fence = nextFence(fence, fenceMatch[1]);
+        } else if (!fence) {
+            validateLine(`${relative(file)}:${index + 1}`, line, isMarkdown);
         }
     }
 }
