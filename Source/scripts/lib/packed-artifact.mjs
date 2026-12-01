@@ -41,12 +41,13 @@ const parsePax = (buffer) => {
     let offset = 0;
     while (offset < buffer.length) {
         const separator = buffer.indexOf(0x20, offset);
-        if (separator < 0) break;
-        const length = Number.parseInt(
-            buffer.subarray(offset, separator).toString('ascii'),
-            10,
-        );
-        if (!Number.isFinite(length) || length <= 0) break;
+        const length =
+            separator < 0
+                ? Number.NaN
+                : Number.parseInt(buffer.subarray(offset, separator).toString('ascii'), 10);
+        if (!Number.isFinite(length) || length <= 0) {
+            throw new Error(`Malformed PAX header record at byte ${offset}.`);
+        }
         const record = buffer
             .subarray(separator + 1, offset + length - 1)
             .toString('utf8');
@@ -144,7 +145,8 @@ export function packArtifact(packageDir, scratchRoot) {
         timeout: 180_000,
     });
     if (result.status !== 0) {
-        throw new Error(`\`yarn pack\` failed:\n${result.stderr || result.stdout}`);
+        const output = result.error?.message ?? (result.stderr || result.stdout);
+        throw new Error(`\`yarn pack\` failed:\n${output}`);
     }
     if (!existsSync(tgzPath))
         throw new Error(`\`yarn pack\` did not produce ${tgzPath}.`);
