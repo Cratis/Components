@@ -55,6 +55,9 @@ const contentTypes = {
     '.woff2': 'font/woff2',
 };
 
+const escapesOutput = (relative) => relative === '..' || relative.startsWith(`..${path.sep}`);
+const isOutsideOutput = (relative) => escapesOutput(relative) || path.isAbsolute(relative);
+
 const resolveRequest = (requestUrl) => {
     const rawPathname = (requestUrl ?? '/').split(/[?#]/u, 1)[0];
     const decodedRawPathname = decodeURIComponent(rawPathname).replaceAll('\\', '/');
@@ -63,14 +66,7 @@ const resolveRequest = (requestUrl) => {
         new URL(requestUrl ?? '/', 'http://localhost').pathname,
     );
     const requested = path.resolve(outputRoot, `.${pathname}`);
-    const relative = path.relative(outputRoot, requested);
-    if (
-        relative === '..' ||
-        relative.startsWith(`..${path.sep}`) ||
-        path.isAbsolute(relative)
-    ) {
-        return undefined;
-    }
+    if (isOutsideOutput(path.relative(outputRoot, requested))) return undefined;
     if (existsSync(requested) && statSync(requested).isDirectory()) {
         return path.join(requested, 'index.html');
     }
@@ -125,49 +121,55 @@ try {
     const managerPath = refId => managerStoryPath(refId, storyId);
     const previewPath = refId => previewStoryPath(refId, storyId);
 
+    // An iframe.html is the renderer's preview, not a composed manager: its URL owns
+    // both the renderer and the story id, and it has no renderer selector.
+    const verifyDirectPreview = async (page, expectedRef) => {
+        await page.locator('#storybook-root > *').first().waitFor({ timeout: 30_000 });
+        const previewUrl = new URL(page.url());
+        if (previewUrl.searchParams.get('id') !== storyId ||
+            !previewUrl.pathname.endsWith(`/renderers/${expectedRef}/iframe.html`)) {
+            throw new Error(`Preview URL did not preserve '${expectedRef}' and '${storyId}'.`);
+        }
+    };
+
+    const verifyManagerPage = async (page, expectedRef) => {
+        const selector = page.locator(selectorQuery);
+        await selector.waitFor({ state: 'visible', timeout: 30_000 });
+        const options = await selector.locator('option').evaluateAll(elements => elements.map(option => ({
+            id: option.value,
+            label: option.textContent ?? '',
+        })));
+        verifyRendererOptions(options, inventory.adapters, rendererSnapshot);
+        await page.waitForFunction(
+            ({ selectorQuery, expectedRef, storyId }) => {
+                const select = document.querySelector(selectorQuery);
+                return select?.value === expectedRef && Array.from(document.querySelectorAll('iframe'))
+                    .some(frame => {
+                        const url = new URL(frame.src, location.href);
+                        return url.pathname.endsWith(`/renderers/${expectedRef}/iframe.html`) &&
+                            url.searchParams.get('id') === storyId;
+                    });
+            },
+            { selectorQuery, expectedRef, storyId },
+            { timeout: 30_000 },
+        );
+        const frame = page.frames().find(frame => {
+            const url = new URL(frame.url());
+            return url.pathname.endsWith(`/renderers/${expectedRef}/iframe.html`) &&
+                url.searchParams.get('id') === storyId;
+        });
+        if (!frame) throw new Error(`Preview iframe for '${expectedRef}' story '${storyId}' did not load.`);
+        await frame.locator('#storybook-root > *').first().waitFor({ timeout: 30_000 });
+    };
+
     const checkPage = async (label, urlPath, expectedRef, { directPreview = false } = {}) => {
         const page = await browser.newPage();
         const errors = [];
         page.on('pageerror', error => errors.push(error.message));
         try {
             await page.goto(`${baseUrl}${urlPath}`, { waitUntil: 'domcontentloaded' });
-            if (directPreview) {
-                // An iframe.html is the renderer's preview, not a composed manager: its URL owns
-                // both the renderer and the story id, and it has no renderer selector.
-                await page.locator('#storybook-root > *').first().waitFor({ timeout: 30_000 });
-                if (new URL(page.url()).searchParams.get('id') !== storyId ||
-                    !new URL(page.url()).pathname.endsWith(`/renderers/${expectedRef}/iframe.html`)) {
-                    throw new Error(`Preview URL did not preserve '${expectedRef}' and '${storyId}'.`);
-                }
-            } else {
-                const selector = page.locator(selectorQuery);
-                await selector.waitFor({ state: 'visible', timeout: 30_000 });
-                const options = await selector.locator('option').evaluateAll(elements => elements.map(option => ({
-                    id: option.value,
-                    label: option.textContent ?? '',
-                })));
-                verifyRendererOptions(options, inventory.adapters, rendererSnapshot);
-                await page.waitForFunction(
-                    ({ selectorQuery, expectedRef, storyId }) => {
-                        const select = document.querySelector(selectorQuery);
-                        return select?.value === expectedRef && Array.from(document.querySelectorAll('iframe'))
-                            .some(frame => {
-                                const url = new URL(frame.src, location.href);
-                                return url.pathname.endsWith(`/renderers/${expectedRef}/iframe.html`) &&
-                                    url.searchParams.get('id') === storyId;
-                            });
-                    },
-                    { selectorQuery, expectedRef, storyId },
-                    { timeout: 30_000 },
-                );
-                const frame = page.frames().find(frame => {
-                    const url = new URL(frame.url());
-                    return url.pathname.endsWith(`/renderers/${expectedRef}/iframe.html`) &&
-                        url.searchParams.get('id') === storyId;
-                });
-                if (!frame) throw new Error(`Preview iframe for '${expectedRef}' story '${storyId}' did not load.`);
-                await frame.locator('#storybook-root > *').first().waitFor({ timeout: 30_000 });
-            }
+            const verifyPage = directPreview ? verifyDirectPreview : verifyManagerPage;
+            await verifyPage(page, expectedRef);
             if (errors.length) throw new Error(`Page errors: ${errors.join(' | ')}`);
             console.log(`Verified ${label}: ${urlPath} -> ${expectedRef} / ${storyId}.`);
             return page;
