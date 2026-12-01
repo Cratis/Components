@@ -16,7 +16,7 @@
  * "external".
  */
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
 import {
@@ -185,13 +185,15 @@ function specifiersOf(file) {
     return moduleSpecifiers(sourceFile);
 }
 
-/** Resolves a relative specifier from `fromFile` to the emitted file it points at, if any. */
+const directoryIndexFiles = ['index.js', 'index.mjs', 'index.cjs', 'index.d.ts'];
+
+/** Resolves a relative specifier from `fromFile` to the emitted file it points at, if any. A directory resolves to its index file. */
 function resolveRelative(fromFile, specifier) {
     if (!specifier.startsWith('.')) return undefined;
     const target = path.resolve(path.dirname(fromFile), specifier);
-    if (existsSync(target) && !target.endsWith('/')) return target;
-    if (existsSync(`${target}`) && path.extname(target) !== '') return target;
-    return undefined;
+    if (!existsSync(target)) return undefined;
+    if (!statSync(target).isDirectory()) return target;
+    return directoryIndexFiles.map((index) => path.join(target, index)).find((index) => existsSync(index));
 }
 
 /** Queues the emitted file a relative `specifier` resolves to, unless it was already visited. */

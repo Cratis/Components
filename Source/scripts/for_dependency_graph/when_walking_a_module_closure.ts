@@ -63,6 +63,25 @@ describe('when walking a module closure', () => {
         });
     });
 
+    it('should resolve a relative import of a directory to its index file', () => {
+        const root = emitted({
+            'index.js': "import './Nested';\nimport './Types';",
+            'Nested/index.js': "import 'nested-external';",
+            'Types/index.d.ts': "import 'types-external';",
+        });
+
+        expect(closureOf(path.join(root, 'index.js'), root)).toEqual({
+            files: ['index.js', 'Types/index.d.ts', 'Nested/index.js'],
+            external: ['nested-external', 'types-external'],
+        });
+    });
+
+    it('should skip a relative import of a directory that has no index file', () => {
+        const root = emitted({ 'index.js': "import './Empty';", 'Empty/readme.txt': 'x' });
+
+        expect(closureOf(path.join(root, 'index.js'), root)).toEqual({ files: ['index.js'], external: [] });
+    });
+
     it('should report an absent entry as an empty closure', () => {
         const root = emitted({});
 
