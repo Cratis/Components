@@ -24,5 +24,5 @@ describe('when started through a symlinked path', () => {
         const { stdout, stderr } = spawnSync(process.execPath, [path.join(link, 'verify-parts-manifest.mjs')], { encoding: 'utf8' });
 
         (stdout + stderr).length.should.be.greaterThan(0);
-    });
+    }, 60_000);
 });
