@@ -331,7 +331,7 @@ function checkDestination(sourceFile, content, destination) {
         try {
             url = new URL(target);
         } catch {
-            failures.push(`${displayPath(sourceFile)}:${lineNumber} has invalid external URL \"${target}\"`);
+            failures.push(`${displayPath(sourceFile)}:${lineNumber} has invalid external URL "${target}"`);
             return;
         }
         if (isLocalhost(url.hostname)) {

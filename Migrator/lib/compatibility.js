@@ -207,6 +207,7 @@ function resolvePackageManifest(packageName, cwd) {
         throw new Error(
             `Could not resolve installed ${packageName} from '${path.resolve(cwd)}'. ` +
                 `Install a supported Components 3 or Components 4 package before running the codemod. ${detail}`,
+            { cause: error },
         );
     }
 }
@@ -216,6 +217,6 @@ function readJson(filePath, description) {
         return JSON.parse(readFileSync(filePath, 'utf8'));
     } catch (error) {
         const detail = error instanceof Error ? error.message : String(error);
-        throw new Error(`Could not read ${description}: ${detail}`);
+        throw new Error(`Could not read ${description}: ${detail}`, { cause: error });
     }
 }

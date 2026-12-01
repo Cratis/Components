@@ -1,3 +1,6 @@
+// Copyright (c) Cratis. All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the project root for full license information.
+
 const HOOK_IDENTIFIER = /^use[A-Z0-9]/;
 // Matches a `.use(...)` / `.useSuspense(...)` / `.useChangeStream(...)` member call — the
 // shape of a generated Arc query/command proxy hook — as well as bare `useX()` hooks.

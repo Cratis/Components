@@ -116,6 +116,7 @@ if (pixiTopology === 'absent') {
             if (!String(error).includes('pixi.js')) {
                 throw new Error(
                     `${spatial} failed for an unexpected reason: ${String(error)}`,
+                    { cause: error },
                 );
             }
         }

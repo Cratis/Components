@@ -1,3 +1,6 @@
+// Copyright (c) Cratis. All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the project root for full license information.
+
 // The identifiers a CommandForm child is recognized by, and the helpers that own each one.
 const MARKERS = {
     CommandFormField: { mark: 'markAsCommandFormField', predicate: 'isCommandFormField' },

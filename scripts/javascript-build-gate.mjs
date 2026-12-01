@@ -35,6 +35,7 @@ function requireCondition(condition, message) {
 const invalidSegments = new Set(['', '.', '..']);
 
 function validatePath(path) {
+    // eslint-disable-next-line no-control-regex -- NUL must be rejected in repository-relative paths
     if (/[\\\x00]/.test(path)) throw new GateError('Invalid repository-relative path');
     if (path.split('/').some(part => invalidSegments.has(part))) {
         throw new GateError('Invalid repository-relative path');

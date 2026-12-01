@@ -45,7 +45,7 @@ const readSnapshot = (snapshotPath, updateCommand) => {
     try {
         return readFileSync(snapshotPath, 'utf8');
     } catch (error) {
-        throw new Error(`Cannot read inventory ${snapshotPath}: ${describeError(error)}. Run ${updateCommand}.`);
+        throw new Error(`Cannot read inventory ${snapshotPath}: ${describeError(error)}. Run ${updateCommand}.`, { cause: error });
     }
 };
 
@@ -55,7 +55,7 @@ const validateGroups = committed => {
     try {
         normalizeInventory(committed);
     } catch (error) {
-        throw new Error(describeError(error).replace(/\.$/, ''));
+        throw new Error(describeError(error).replace(/\.$/, ''), { cause: error });
     }
 };
 
@@ -66,7 +66,7 @@ const parseSnapshot = (snapshotPath, committedBytes, updateCommand) => {
         validateGroups(committed);
         return committed;
     } catch (error) {
-        throw new Error(`Invalid inventory ${snapshotPath}: ${describeError(error)}. Run ${updateCommand}.`);
+        throw new Error(`Invalid inventory ${snapshotPath}: ${describeError(error)}. Run ${updateCommand}.`, { cause: error });
     }
 };
 
