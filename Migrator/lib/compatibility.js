@@ -109,7 +109,7 @@ function assertManifestHeader(manifest) {
 }
 
 function assertMigratorVersion(migratorRange, migratorVersion) {
-    if (!semver.validRange(migratorRange)) {
+    if (!isValidRange(migratorRange)) {
         throw new Error('Bundled compatibility manifest has an invalid migrator range.');
     }
     if (!isCanonicalVersion(migratorVersion)) {
@@ -123,9 +123,8 @@ function assertMigratorVersion(migratorRange, migratorVersion) {
 }
 
 function assertMigratorPackageEntry(manifest, migratorVersion) {
-    const packageEntry = manifest.packages?.find(
-        ({ name }) => name === migratorPackageName,
-    );
+    const packages = Array.isArray(manifest.packages) ? manifest.packages : [];
+    const packageEntry = packages.find((entry) => entry?.name === migratorPackageName);
     if (packageEntry?.version !== migratorVersion) {
         throw new Error(
             `Bundled compatibility manifest pins ${migratorPackageName} at ${packageEntry?.version ?? '<missing>'} but this package is ${migratorVersion}. ` +
@@ -135,7 +134,7 @@ function assertMigratorPackageEntry(manifest, migratorVersion) {
     }
     if (
         packageEntry.independentRelease !== false ||
-        !semver.satisfies(migratorVersion, packageEntry.releaseMajorRange ?? '')
+        !satisfiesValidRange(migratorVersion, packageEntry.releaseMajorRange)
     ) {
         throw new Error(
             'Bundled compatibility manifest has stale migrator package metadata.',
@@ -155,7 +154,7 @@ function hasExpectedSupportWindows(manifest) {
 }
 
 function windowsWithRole(windows, role) {
-    return windows.filter(({ migrationRole }) => migrationRole === role);
+    return windows.filter((window) => window?.migrationRole === role);
 }
 
 function hasOneSourceAndOneTarget(windows, sourceWindows, targetWindows) {
@@ -175,21 +174,26 @@ function hasExpectedComponentsRanges(manifest, sourceWindow, targetWindow) {
 
 function hasValidRanges(window) {
     return Boolean(
-        semver.validRange(window.components) &&
-        semver.validRange(migratorRangeOf(window)),
+        isValidRange(window?.components) && isValidRange(migratorRangeOf(window)),
     );
 }
 
 function migratorRangeOf(window) {
-    return typeof window.tooling === 'string' ? window.tooling : window.tooling?.migrator;
+    return typeof window?.tooling === 'string' ? window.tooling : window?.tooling?.migrator;
 }
 
 function satisfiesValidRange(version, range) {
-    return Boolean(semver.validRange(range) && semver.satisfies(version, range));
+    return Boolean(isValidRange(range) && semver.satisfies(version, range));
+}
+
+// An empty or non-string range is treated by semver as "any version"; a release contract
+// must never mean that.
+function isValidRange(range) {
+    return typeof range === 'string' && range.trim() !== '' && Boolean(semver.validRange(range));
 }
 
 function isCanonicalVersion(version) {
-    return semver.valid(version) === version;
+    return typeof version === 'string' && semver.valid(version) === version;
 }
 
 function resolvePackageManifest(packageName, cwd) {
