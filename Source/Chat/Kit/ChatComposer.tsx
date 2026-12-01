@@ -219,24 +219,66 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(
             [],
         );
 
-        // The selection just before the text changes — what typing, pasting or deleting replaces.
-        const selectionBeforeEdit = useRef<{ start: number; end: number } | null>(null);
+        // The selection a `beforeinput` announced — what the edit it announces replaces. It is
+        // kept only until the next `input` event; anything else that reads the draft discards it.
+        const announcedEdit = useRef<{
+            announcement: Event;
+            start: number;
+            end: number;
+        } | null>(null);
+        // The selection an `input` event replaced, usable only while that very event is handled.
+        const pairedEdit = useRef<{
+            input: Event;
+            replaced?: { start: number; end: number };
+        } | null>(null);
         useEffect(() => {
             const input = inputRef.current;
             if (!input) return;
-            const remember = () => {
-                selectionBeforeEdit.current = {
+            const announce = (event: Event) => {
+                announcedEdit.current = {
+                    announcement: event,
                     start: input.selectionStart,
                     end: input.selectionEnd,
                 };
             };
-            input.addEventListener('beforeinput', remember);
-            return () => input.removeEventListener('beforeinput', remember);
+            const pair = (event: Event) => {
+                const announced = announcedEdit.current;
+                announcedEdit.current = null;
+                // An announcement that was cancelled never led to this edit.
+                const replaced =
+                    announced && !announced.announcement.defaultPrevented
+                        ? { start: announced.start, end: announced.end }
+                        : undefined;
+                pairedEdit.current = { input: event, replaced };
+                // Writing the text that is already there — pasting a mention over itself — is not
+                // a change to React, so no change handler runs; the picks are settled here instead.
+                const text = input.value;
+                const caret = input.selectionStart ?? text.length;
+                setDraft((current) =>
+                    current.text === text
+                        ? {
+                              ...current,
+                              caret,
+                              picks: rebasePickedMentions(current.picks, text, text, caret, replaced),
+                          }
+                        : current,
+                );
+            };
+            input.addEventListener('beforeinput', announce);
+            input.addEventListener('input', pair);
+            return () => {
+                input.removeEventListener('beforeinput', announce);
+                input.removeEventListener('input', pair);
+            };
         }, []);
 
-        const readDraft = (element: HTMLTextAreaElement) => {
-            const replaced = selectionBeforeEdit.current ?? undefined;
-            selectionBeforeEdit.current = null;
+        const readDraft = (element: HTMLTextAreaElement, edit?: Event) => {
+            const paired = pairedEdit.current;
+            const replaced = edit && paired?.input === edit ? paired.replaced : undefined;
+            if (!edit) {
+                // Moving the caret is not the edit an announcement was waiting for.
+                announcedEdit.current = null;
+            }
             const text = element.value;
             // Only editing the text restarts the selection. Resetting on every key event would undo the
             // arrow-key navigation on the very next keyup.
@@ -244,10 +286,13 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(
                 setHighlightedIndex(0);
             }
             const caret = element.selectionStart ?? text.length;
+            const edited = edit !== undefined || text !== draft.text;
             setDraft({
                 text,
                 caret,
-                picks: rebasePickedMentions(draft.picks, draft.text, text, caret, replaced),
+                picks: edited
+                    ? rebasePickedMentions(draft.picks, draft.text, text, caret, replaced)
+                    : draft.picks,
             });
         };
 
@@ -360,7 +405,7 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(
                     ref={inputRef}
                     className='chat-composer__input'
                     value={draft.text}
-                    onChange={(event) => readDraft(event.target)}
+                    onChange={(event) => readDraft(event.target, event.nativeEvent)}
                     onKeyUp={(event) => readDraft(event.currentTarget)}
                     onClick={(event) => readDraft(event.currentTarget)}
                     onKeyDown={handleKeyDown}

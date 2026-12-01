@@ -65,18 +65,108 @@ const commonSuffix = (before: string, after: string, limit: number): number => {
     return length;
 };
 
+/** An edit of the draft: `[start, oldEnd)` of the old text replaced by `newLength` characters. */
+interface Edit {
+    start: number;
+    oldEnd: number;
+    newLength: number;
+}
+
+/** What an edit did to the draft, as seen from outside: the two texts and where the caret ended up. */
+interface Change {
+    before: string;
+    after: string;
+    caret: number;
+}
+
 /**
- * Moves picked mentions along with an edit of the draft, working out what was edited by comparing
- * the two texts. When the caret after the edit is known it anchors the edit — typing, deleting and
- * pasting all leave the caret at the end of what was written — which tells apart edits that the
- * texts alone cannot (deleting one of two identical mentions). Without it, a mention only survives
- * when the edit lands the same whichever end the comparison starts from.
+ * Where the edited part of the old text ended, given that the caret sits at the end of what was
+ * written — typing, deleting and pasting all leave it there, so everything after it is untouched.
+ * @returns The index in the old text, or undefined when the texts do not agree after the caret.
+ */
+const editedUpTo = ({ before, after, caret }: Change): number | undefined => {
+    if (caret < 0 || caret > after.length) return undefined;
+    const oldEnd = before.length - (after.length - caret);
+    return oldEnd >= 0 && before.slice(oldEnd) === after.slice(caret) ? oldEnd : undefined;
+};
+
+/** A selection is replaced as a whole, whatever is written over it. */
+const editOverSelection = (
+    { before, after, caret }: Change,
+    { start, end }: { start: number; end: number },
+    oldEnd: number,
+): Edit | undefined => {
+    const accountsForChange =
+        oldEnd === end && caret >= start && before.slice(0, start) === after.slice(0, start);
+    return accountsForChange ? { start, oldEnd, newLength: caret - start } : undefined;
+};
+
+/**
+ * A bare caret is where text is inserted, or where a deletion or a composition next to it ends,
+ * so the edit starts where the texts first differ. Deleting forward leaves the caret in place and
+ * ends further on instead.
+ */
+const editAtCaret = (
+    { before, after, caret }: Change,
+    position: number,
+    oldEnd: number,
+): Edit | undefined => {
+    const start = commonPrefix(before, after, Math.min(position, caret));
+    const deletesForward = caret === position && start === position && oldEnd > position;
+    return oldEnd === position || deletesForward
+        ? { start, oldEnd, newLength: caret - start }
+        : undefined;
+};
+
+const isWithin = (selection: { start: number; end: number }, length: number): boolean =>
+    selection.start >= 0 && selection.start <= selection.end && selection.end <= length;
+
+/**
+ * The exact edit, worked out from the selection that was in place just before it.
+ * @returns The edit, or undefined when the selection does not account for the change.
+ */
+const editOfSelection = (
+    change: Change,
+    replaced: { start: number; end: number },
+): Edit | undefined => {
+    const oldEnd = editedUpTo(change);
+    if (oldEnd === undefined || !isWithin(replaced, change.before.length)) return undefined;
+    return replaced.start === replaced.end
+        ? editAtCaret(change, replaced.start, oldEnd)
+        : editOverSelection(change, replaced, oldEnd);
+};
+
+/**
+ * The widest edit two texts allow when the selection it replaced is not known. Only where the
+ * edit ends can be told: at the caret when it is known, otherwise where the texts stop differing.
+ * Where it starts cannot — replacing a mention with text that spells it again reads exactly like
+ * typing after it — so the edit is taken to reach back to the start of the text.
+ */
+const widestEdit = (before: string, after: string, caret?: number): Edit => {
+    const oldEnd = caret === undefined ? undefined : editedUpTo({ before, after, caret });
+    if (oldEnd !== undefined) {
+        return { start: 0, oldEnd, newLength: after.length - (before.length - oldEnd) };
+    }
+    const shortest = Math.min(before.length, after.length);
+    const prefix = commonPrefix(before, after, shortest);
+    const suffix = commonSuffix(before, after, shortest - prefix);
+    return { start: 0, oldEnd: before.length - suffix, newLength: after.length - suffix };
+};
+
+/**
+ * Moves picked mentions along with an edit of the draft. Call it for edits only: an edit that
+ * writes the very text it replaces leaves the two texts identical and still drops what it touched.
+ *
+ * When the selection in place just before the edit is known and accounts for the change, the edit
+ * is exact: mentions before it stay, mentions after it shift, mentions it touches are dropped.
+ * Otherwise only mentions wholly after the edit are kept. A mention in front of it is dropped
+ * rather than kept, because the edit may have replaced it with text that reads the same, and a
+ * dropped mention falls back to being resolved by name instead of naming the wrong candidate.
  * @param picks The picked mentions of the text before the edit.
  * @param before The text before the edit.
  * @param after The text after the edit.
  * @param caret The caret position after the edit, when known.
- * @param replaced The selection the edit replaced, when known from before the edit. It is the
- * actual edited range, so replacing a mention with identical text still drops it.
+ * @param replaced The selection in place just before the edit, when known.
  * @returns The picked mentions positioned in the new text.
  */
 export const rebasePickedMentions = <TCandidate extends { name: string }>(
@@ -88,56 +178,12 @@ export const rebasePickedMentions = <TCandidate extends { name: string }>(
 ): PickedMention<TCandidate>[] => {
     if (picks.length === 0) return picks;
 
-    if (
-        replaced !== undefined &&
-        caret !== undefined &&
-        replaced.start <= replaced.end &&
-        replaced.end <= before.length &&
-        caret >= replaced.start &&
-        caret <= after.length &&
-        after.slice(0, replaced.start) === before.slice(0, replaced.start) &&
-        after.slice(caret) === before.slice(replaced.end)
-    ) {
-        return applyEditToPickedMentions(picks, replaced.start, replaced.end, caret - replaced.start);
-    }
-
-    if (before === after) return picks;
-
-    if (caret !== undefined && caret >= 0 && caret <= after.length) {
-        const oldEnd = before.length - (after.length - caret);
-        if (oldEnd >= 0 && before.slice(oldEnd) === after.slice(caret)) {
-            const start = commonPrefix(before, after, Math.min(oldEnd, caret));
-            return applyEditToPickedMentions(picks, start, oldEnd, caret - start);
-        }
-    }
-
-    const shortest = Math.min(before.length, after.length);
-    const prefixFirst = commonPrefix(before, after, shortest);
-    const suffixOfRest = commonSuffix(before, after, shortest - prefixFirst);
-    const fromStart = applyEditToPickedMentions(
-        picks,
-        prefixFirst,
-        before.length - suffixOfRest,
-        after.length - suffixOfRest - prefixFirst,
-    );
-
-    const suffixFirst = commonSuffix(before, after, shortest);
-    const prefixOfRest = commonPrefix(before, after, shortest - suffixFirst);
-    const fromEnd = applyEditToPickedMentions(
-        picks,
-        prefixOfRest,
-        before.length - suffixFirst,
-        after.length - suffixFirst - prefixOfRest,
-    );
-
-    return fromStart.filter((pick) =>
-        fromEnd.some(
-            (other) =>
-                other.candidate === pick.candidate &&
-                other.start === pick.start &&
-                other.end === pick.end,
-        ),
-    );
+    const exact =
+        replaced !== undefined && caret !== undefined
+            ? editOfSelection({ before, after, caret }, replaced)
+            : undefined;
+    const edit = exact ?? widestEdit(before, after, caret);
+    return applyEditToPickedMentions(picks, edit.start, edit.oldEnd, edit.newLength);
 };
 
 /** Whether a picked mention still reads as the mention it was picked as, bounded on both sides. */

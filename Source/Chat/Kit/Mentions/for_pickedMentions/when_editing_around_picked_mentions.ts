@@ -16,7 +16,10 @@ describe('when text is typed before a picked mention', () => {
 });
 
 describe('when text is typed after a picked mention', () => {
-    const [kept] = rebasePickedMentions([pick], 'hello @Alex ', 'hello @Alex there');
+    const [kept] = rebasePickedMentions([pick], 'hello @Alex ', 'hello @Alex there', 17, {
+        start: 12,
+        end: 12,
+    });
 
     it('should leave the mention where it is', () => {
         kept.start.should.equal(6);
@@ -80,6 +83,66 @@ describe('when a whole picked mention is selected and replaced by identical text
         9,
         { start: 0, end: 6 },
     );
+
+    it('should drop the mention', () => rebased.should.have.lengthOf(0));
+});
+
+describe('when a whole picked mention is selected and replaced by the very same text', () => {
+    const rebased = rebasePickedMentions(
+        [{ start: 0, end: 5, candidate: alex }],
+        '@Alex ',
+        '@Alex ',
+        5,
+        { start: 0, end: 5 },
+    );
+
+    it('should drop the mention', () => rebased.should.have.lengthOf(0));
+});
+
+describe.each([
+    ['longer text', '@Alex hi ', 9],
+    ['the very same text', '@Alex ', 6],
+])('when a whole picked mention is replaced by %s and the selection is not known', (_kind, after, caret) => {
+    const rebased = rebasePickedMentions(
+        [{ start: 0, end: 5, candidate: alex }],
+        '@Alex ',
+        after,
+        caret,
+    );
+
+    it('should drop the mention', () => rebased.should.have.lengthOf(0));
+});
+
+describe('when the selection is not known and a picked mention sits after the edit', () => {
+    const rebased = rebasePickedMentions([pick], 'hello @Alex ', 'oh hello @Alex ', 3);
+
+    it('should keep the mention, moved along with its text', () => {
+        rebased.should.have.lengthOf(1);
+        rebased[0].start.should.equal(9);
+    });
+});
+
+describe.each([
+    ['the character before the caret is deleted', 'hello @Alex hi', 'hello @Alex h', 13, 14],
+    ['the character after the caret is deleted', 'hello @Alex hi', 'hello @Alex i', 12, 12],
+    ['a composition before the caret is committed', 'hello @Alex ni', 'hello @Alex \u4F60', 13, 14],
+])('when %s after a picked mention', (_kind, before, after, caret, caretBefore) => {
+    const rebased = rebasePickedMentions([pick], before, after, caret, {
+        start: caretBefore,
+        end: caretBefore,
+    });
+
+    it('should leave the mention where it is', () => {
+        rebased.should.have.lengthOf(1);
+        rebased[0].start.should.equal(6);
+    });
+});
+
+describe('when the character before the caret is deleted out of a picked mention', () => {
+    const rebased = rebasePickedMentions([pick], 'hello @Alex', 'hello @Ale', 10, {
+        start: 11,
+        end: 11,
+    });
 
     it('should drop the mention', () => rebased.should.have.lengthOf(0));
 });
