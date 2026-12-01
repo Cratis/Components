@@ -157,7 +157,8 @@ const schemaForType: Readonly<Partial<Record<PropertyType, (property: Property) 
 };
 
 function primitiveSchema(property: Property): SchemaNode {
-    return schemaForType[property.type]?.(property) ?? { type: 'string' };
+    const schema = Object.hasOwn(schemaForType, property.type) ? schemaForType[property.type] : undefined;
+    return schema?.(property) ?? { type: 'string' };
 }
 
 function orderedPrimitiveSchema(property: SchemaOrderedProperty): SchemaNode {
@@ -182,7 +183,8 @@ function propertySchema(property: SchemaOrderedProperty): JsonSchemaProperty {
 function objectSchema(properties: Property[], requiredOrder?: readonly string[]): { properties: Record<string, JsonSchemaProperty>; required?: string[] } {
     const schemaProperties: Record<string, JsonSchemaProperty> = {};
     for (const property of properties) {
-        schemaProperties[property.name] = propertySchema(property);
+        // Define rather than assign, so a property named `__proto__` stays an own property instead of setting the prototype.
+        Object.defineProperty(schemaProperties, property.name, { value: propertySchema(property), enumerable: true, writable: true, configurable: true });
     }
     const required = requiredInOriginalOrder(properties.filter(property => property.isRequired === true).map(property => property.name), requiredOrder);
     return { properties: schemaProperties, ...(required.length > 0 ? { required } : {}) };
