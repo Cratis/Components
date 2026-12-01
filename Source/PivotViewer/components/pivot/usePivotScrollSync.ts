@@ -1,7 +1,8 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-import { useEffect } from 'react';
+import { useEffect, type RefObject } from 'react';
+import type * as PIXI from 'pixi.js';
 import { asReactMouseEvent } from './asReactMouseEvent';
 import type { CardSprite } from './constants';
 import {
@@ -10,6 +11,22 @@ import {
 } from './sprites';
 import { syncScrollSprites } from './syncScrollSprites';
 import type { PivotRenderContext } from './PivotRenderContext';
+
+interface ScrollSyncTargets {
+    pixiReady: boolean;
+    parentContainerRef: RefObject<HTMLDivElement | null> | undefined;
+    appRef: RefObject<PIXI.Application | null>;
+    rootRef: RefObject<PIXI.Container | null>;
+}
+
+/** The scroll container and Pixi application to sync, or null while Pixi or any of them is not ready. */
+const scrollSyncTargets = ({ pixiReady, parentContainerRef, appRef, rootRef }: ScrollSyncTargets) => {
+    if (!pixiReady) return null;
+    if (!parentContainerRef?.current) return null;
+    if (!appRef.current) return null;
+    if (!rootRef.current) return null;
+    return { container: parentContainerRef.current, app: appRef.current };
+};
 
 /**
  * Syncs the card sprites once per animation frame while the viewport scrolls, natively or
@@ -59,17 +76,10 @@ export const usePivotScrollSync = <TItem extends object>({
     // programmatic). This ensures `syncSpritesToViewport` runs on scroll and
     // creates/destroys sprites as the viewport moves.
     useEffect(() => {
-        if (
-            !pixiReady ||
-            !parentContainerRef ||
-            !parentContainerRef.current ||
-            !appRef.current ||
-            !rootRef.current
-        )
-            return;
+        const targets = scrollSyncTargets({ pixiReady, parentContainerRef, appRef, rootRef });
+        if (!targets) return;
 
-        const container = parentContainerRef.current;
-        const app = appRef.current;
+        const { container, app } = targets;
 
         // rAF-batched scroll handling: process scroll once per animation frame to avoid heavy synchronous work inside
         // the scroll event which causes jank and de-synchronisation between the

@@ -1,9 +1,85 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-import { useEffect } from 'react';
+import { useEffect, type RefObject } from 'react';
+import type * as PIXI from 'pixi.js';
 import { updateGroupBackgrounds as updateGroupBackgroundsExternal } from './groups';
 import type { PivotRenderContext } from './PivotRenderContext';
+import type { CardColors } from './constants';
+import type { GroupingResult, LayoutResult } from '../../engine/types';
+import type { ViewMode } from '../Toolbar';
+
+const FADE_DURATION = 200; // ms
+
+interface DrawRequest {
+    groupsContainerRef: RefObject<PIXI.Container | null>;
+    parentContainerRef: RefObject<HTMLDivElement | null>;
+    pixiReady: boolean;
+    grouping: GroupingResult;
+    layout: LayoutResult;
+    zoomLevel: number;
+    cardColorsRef: RefObject<CardColors>;
+    viewMode: ViewMode;
+    needsRenderRef: RefObject<boolean>;
+    appRef: RefObject<PIXI.Application | null>;
+}
+
+interface AlphaFade {
+    start: number;
+    target: number;
+}
+
+const renderStage = (app: PIXI.Application | null) => {
+    app?.renderer?.render(app.stage);
+};
+
+/** Draws the group backgrounds and renders the stage, when both containers exist and Pixi is ready. */
+const drawGroupBackgrounds = (request: DrawRequest) => {
+    const groupsContainer = request.groupsContainerRef.current;
+    const parentContainer = request.parentContainerRef.current;
+    if (!groupsContainer || !parentContainer) return;
+    if (!request.pixiReady) return;
+
+    updateGroupBackgroundsExternal(
+        groupsContainer,
+        parentContainer,
+        request.grouping,
+        request.layout,
+        request.zoomLevel,
+        request.cardColorsRef.current,
+        request.viewMode,
+    );
+    request.needsRenderRef.current = true;
+    renderStage(request.appRef.current);
+};
+
+const alphaFadeFor = (groupsContainer: PIXI.Container, viewMode: ViewMode): AlphaFade => ({
+    start: typeof groupsContainer.alpha === 'number' ? groupsContainer.alpha : 1,
+    target: viewMode === 'grouped' ? 1 : 0,
+});
+
+/** Eases the container alpha from start to target over the fade duration, one animation frame at a time. */
+const animateAlpha = (groupsContainer: PIXI.Container, app: PIXI.Application, { start, target }: AlphaFade) => {
+    const t0 = performance.now();
+    const step = () => {
+        const u = Math.min(1, (performance.now() - t0) / FADE_DURATION);
+        const eased = u * (2 - u);
+        groupsContainer.alpha = start + (target - start) * eased;
+        renderStage(app);
+        if (u < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+};
+
+/** Fades the groups container towards the alpha of the view mode, snapping when it is already close. */
+const fadeGroupsContainer = (groupsContainer: PIXI.Container, app: PIXI.Application, viewMode: ViewMode) => {
+    const fade = alphaFadeFor(groupsContainer, viewMode);
+    if (Math.abs(fade.start - fade.target) < 0.01) {
+        groupsContainer.alpha = fade.target;
+        return;
+    }
+    animateAlpha(groupsContainer, app, fade);
+};
 
 /**
  * Draws the group backgrounds when the layout, grouping or colors change, and fades them in and out
@@ -28,19 +104,18 @@ export const usePivotGroupBackgrounds = <TItem extends object>({
 
     // Update group backgrounds only when layout/grouping changes
     useEffect(() => {
-        if (!groupsContainerRef.current || !parentContainerRef.current || !pixiReady)
-            return;
-        updateGroupBackgroundsExternal(
-            groupsContainerRef.current,
-            parentContainerRef.current,
+        drawGroupBackgrounds({
+            groupsContainerRef,
+            parentContainerRef,
+            pixiReady,
             grouping,
             layout,
             zoomLevel,
-            cardColorsRef.current,
+            cardColorsRef,
             viewMode,
-        );
-        needsRenderRef.current = true;
-        appRef.current?.renderer?.render(appRef.current.stage);
+            needsRenderRef,
+            appRef,
+        });
     }, [
         grouping,
         layout,
@@ -61,21 +136,6 @@ export const usePivotGroupBackgrounds = <TItem extends object>({
         const gc = groupsContainerRef.current;
         const app = appRef.current;
         if (!gc || !app) return;
-        const target = viewMode === 'grouped' ? 1 : 0;
-        const start = typeof gc.alpha === 'number' ? gc.alpha : 1;
-        const duration = 200; // ms
-        if (Math.abs(start - target) < 0.01) {
-            gc.alpha = target;
-            return;
-        }
-        const t0 = performance.now();
-        const step = () => {
-            const u = Math.min(1, (performance.now() - t0) / duration);
-            const eased = u * (2 - u);
-            gc.alpha = start + (target - start) * eased;
-            app.renderer?.render(app.stage);
-            if (u < 1) requestAnimationFrame(step);
-        };
-        requestAnimationFrame(step);
+        fadeGroupsContainer(gc, app, viewMode);
     }, [viewMode, appRef, groupsContainerRef]);
 };
