@@ -17,7 +17,9 @@ export interface CanvasControlsLabels {
     toggleMinimap?: string;
     /** Tooltip for the zoom-out button. */
     zoomOut?: string;
-    /** Tooltip for the zoom-percentage button that resets zoom to 100%. */
+    /** Tooltip for the zoom-percentage button that resets zoom to 100%. Its accessible name is this
+     *  label followed by the visible percentage (for example "Reset Zoom, 100%"), so the name always
+     *  contains the button's visible text. */
     resetZoom?: string;
     /** Tooltip for the zoom-in button. */
     zoomIn?: string;
@@ -223,6 +225,7 @@ export const CanvasControls: React.FC<CanvasControlsProps> = ({
 }) => {
     const [minimapOpen, setMinimapOpen] = useState(false);
     const [displayZoom, refreshDisplayZoom] = useZoomReadout(getZoom);
+    const zoomPercent = Math.round(displayZoom * 100);
     const { alignClass, style } = controlBarPosition(placement, followViewportInsets);
     const text = resolveLabels(labels, helpTitle);
     const usesPlainSurface = disableGlass || !glassSurface;
@@ -271,14 +274,14 @@ export const CanvasControls: React.FC<CanvasControlsProps> = ({
                     <button
                         type='button'
                         title={text.resetZoom}
-                        aria-label={text.resetZoom}
+                        aria-label={`${text.resetZoom}, ${zoomPercent}%`}
                         onClick={() => {
                             onZoomReset();
                             refreshDisplayZoom();
                         }}
                         className='canvas-controls-zoom-btn cratis:flex cratis:items-center cratis:justify-center cratis:h-9 cratis:min-w-[3.25rem] cratis:px-1.5 cratis:rounded-lg cratis:text-xs cratis:font-semibold cratis:cursor-pointer cratis:select-none cratis:tabular-nums'
                     >
-                        {Math.round(displayZoom * 100)}%
+                        {zoomPercent}%
                     </button>
                     <ControlIconButton
                         label={text.zoomIn}

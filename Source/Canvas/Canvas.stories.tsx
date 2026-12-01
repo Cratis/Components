@@ -261,7 +261,7 @@ export const CameraInteractions: Story = {
         // The zoom controls: reset returns to 100% and keeps the pan; zoom in scales around the center.
         const panX = Number(camera().dataset.panX);
         const panY = Number(camera().dataset.panY);
-        canvas.getByRole('button', { name: 'Reset Zoom' }).click();
+        canvas.getByRole('button', { name: /^Reset Zoom/ }).click();
         await expectCamera(1, panX, panY);
         canvas.getByRole('button', { name: 'Zoom In' }).click();
         await expectCamera(1.2, 400 - (400 - panX) * 1.2, 300 - (300 - panY) * 1.2);

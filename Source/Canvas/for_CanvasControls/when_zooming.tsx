@@ -15,7 +15,8 @@ describe('when zooming with the controls', () => {
     let zoom: number;
     let requests: string[];
 
-    const button = (label: string) => container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+    // The reset button's name carries the live zoom percentage after the label, so match by prefix.
+    const button = (label: string) => container.querySelector<HTMLButtonElement>(`button[aria-label^="${label}"]`)!;
     const click = (label: string) => act(() => button(label).click());
 
     beforeEach(() => {

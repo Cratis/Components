@@ -9,7 +9,7 @@ describe('when rendering controls with default labels', () => {
     const html = renderControls({ getZoom: () => 1.5 });
 
     it('should_name_the_zoom_buttons', () => {
-        expect(html).to.contain('aria-label="Zoom Out"').and.contain('aria-label="Reset Zoom"').and.contain('aria-label="Zoom In"');
+        expect(html).to.contain('aria-label="Zoom Out"').and.contain('aria-label="Reset Zoom, 150%"').and.contain('aria-label="Zoom In"');
     });
 
     it('should_show_the_zoom_as_a_percentage', () => {

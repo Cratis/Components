@@ -13,7 +13,8 @@ describe('when rendering controls with custom labels', () => {
 
     it('should_name_every_button_from_the_labels', () => {
         for (const label of Object.values(labels)) {
-            expect(html).to.contain(`aria-label="${label}"`).and.contain(`title="${label}"`);
+            expect(html).to.contain(`title="${label}"`);
+            expect(html).to.contain(label === labels.resetZoom ? `aria-label="${label}, 100%"` : `aria-label="${label}"`);
         }
     });
 
