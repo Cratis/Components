@@ -57,41 +57,63 @@ const parsePax = (buffer) => {
     return values;
 };
 
+const blockSize = 512;
+const regularFileTypes = new Set(['\0', '0']);
+
+/** Header types that only describe the next entry: GNU long name, PAX extended and PAX global headers. */
+const extensionHeaders = new Map([
+    ['L', (pending, data) => ({ ...pending, longName: readNullTerminated(data) })],
+    ['x', (pending, data) => ({ ...pending, pax: parsePax(data) })],
+    ['g', (pending) => pending],
+]);
+
+const readRecord = (archive, header, dataStart) => {
+    const size = readOctal(header.subarray(124, 136));
+    return {
+        type: String.fromCharCode(header[156] || 0),
+        name: readNullTerminated(header.subarray(0, 100)),
+        prefix: readNullTerminated(header.subarray(345, 500)),
+        data: archive.subarray(dataStart, dataStart + size),
+        next: dataStart + Math.ceil(size / blockSize) * blockSize,
+    };
+};
+
+/** Yields each header record of an uncompressed archive until the first zero block or the end of the data. */
+function* tarRecords(archive) {
+    let offset = 0;
+    while (offset + blockSize <= archive.length) {
+        const header = archive.subarray(offset, offset + blockSize);
+        if (header.every((byte) => byte === 0)) return;
+        const record = readRecord(archive, header, offset + blockSize);
+        offset = record.next;
+        yield record;
+    }
+}
+
+const ustarName = ({ prefix, name }) => (prefix ? `${prefix}/${name}` : name);
+
+const entryNameOf = (record, pending) =>
+    pending.pax?.path ?? pending.longName ?? ustarName(record);
+
+const isStoredFile = (type, entryName) =>
+    regularFileTypes.has(type) && Boolean(entryName);
+
 /** Reads a gzip-compressed ustar/PAX archive without requiring a platform `tar` executable. */
 export function readTarEntries(archivePath) {
     const archive = gunzipSync(readFileSync(archivePath));
     const entries = new Map();
-    let offset = 0;
-    let longName;
-    let pax = {};
+    let pending = {};
 
-    while (offset + 512 <= archive.length) {
-        const header = archive.subarray(offset, offset + 512);
-        if (header.every((byte) => byte === 0)) break;
-
-        const size = readOctal(header.subarray(124, 136));
-        const type = String.fromCharCode(header[156] || 0);
-        const name = readNullTerminated(header.subarray(0, 100));
-        const prefix = readNullTerminated(header.subarray(345, 500));
-        const dataStart = offset + 512;
-        const data = archive.subarray(dataStart, dataStart + size);
-        offset = dataStart + Math.ceil(size / 512) * 512;
-
-        if (type === 'L') {
-            longName = readNullTerminated(data);
+    for (const record of tarRecords(archive)) {
+        const extension = extensionHeaders.get(record.type);
+        if (extension) {
+            pending = extension(pending, record.data);
             continue;
         }
-        if (type === 'x') {
-            pax = parsePax(data);
-            continue;
-        }
-        if (type === 'g') continue;
-
-        const entryName = pax.path ?? longName ?? (prefix ? `${prefix}/${name}` : name);
-        longName = undefined;
-        pax = {};
-        if ((type === '\0' || type === '0') && entryName) {
-            entries.set(entryName, Buffer.from(data));
+        const entryName = entryNameOf(record, pending);
+        pending = {};
+        if (isStoredFile(record.type, entryName)) {
+            entries.set(entryName, Buffer.from(record.data));
         }
     }
     return entries;
@@ -138,6 +160,38 @@ const linkInstalledEntry = (source, destination, directoryEntry) => {
     symlinkSync(source, destination, directoryEntry.isDirectory() ? 'dir' : 'file');
 };
 
+/** Top-level entries never borrowed: the packed artifact replaces the scope, and fixtures need no binaries. */
+const ownedTopLevelEntries = new Set(['@cratis', '.bin']);
+
+const isExcludedScope = (name, excludeScoped) =>
+    name.startsWith('@') && excludeScoped.has(name);
+
+const isBorrowedTopLevel = (name, excludeTopLevel, excludeScoped) =>
+    !ownedTopLevelEntries.has(name) &&
+    !isExcludedScope(name, excludeScoped) &&
+    !excludeTopLevel.has(name);
+
+const installedNodeModules = (monorepoRoot) => {
+    const rootNodeModules = path.join(monorepoRoot, 'node_modules');
+    if (!existsSync(rootNodeModules)) {
+        throw new Error(
+            `${rootNodeModules} does not exist. Run \`yarn install\` at the repo root first.`,
+        );
+    }
+    return rootNodeModules;
+};
+
+const linkInstalledEntries = (sourceDir, destinationDir, isBorrowed) => {
+    for (const entry of readdirSync(sourceDir, { withFileTypes: true })) {
+        if (!isBorrowed(entry.name)) continue;
+        linkInstalledEntry(
+            path.join(sourceDir, entry.name),
+            path.join(destinationDir, entry.name),
+            entry,
+        );
+    }
+};
+
 /**
  * Builds a scratch `node_modules` for a consumer fixture: the packed artifact extracted
  * for real under `@cratis/components`, every other already-installed monorepo dependency
@@ -162,35 +216,18 @@ export function buildScratchNodeModules({
     const scratchNodeModules = path.join(scratchRoot, 'node_modules');
     mkdirSync(scratchNodeModules, { recursive: true });
 
-    const rootNodeModules = path.join(monorepoRoot, 'node_modules');
-    if (!existsSync(rootNodeModules)) {
-        throw new Error(
-            `${rootNodeModules} does not exist. Run \`yarn install\` at the repo root first.`,
-        );
-    }
-
-    for (const entry of readdirSync(rootNodeModules, { withFileTypes: true })) {
-        if (entry.name === '@cratis' || entry.name === '.bin') continue;
-        if (entry.name.startsWith('@') && excludeScoped.has(entry.name)) continue;
-        if (excludeTopLevel.has(entry.name)) continue;
-        linkInstalledEntry(
-            path.join(rootNodeModules, entry.name),
-            path.join(scratchNodeModules, entry.name),
-            entry,
-        );
-    }
+    const rootNodeModules = installedNodeModules(monorepoRoot);
+    linkInstalledEntries(rootNodeModules, scratchNodeModules, (name) =>
+        isBorrowedTopLevel(name, excludeTopLevel, excludeScoped),
+    );
 
     const scratchCratisScope = path.join(scratchNodeModules, '@cratis');
     mkdirSync(scratchCratisScope, { recursive: true });
-    const rootCratisScope = path.join(rootNodeModules, '@cratis');
-    for (const entry of readdirSync(rootCratisScope, { withFileTypes: true })) {
-        if (entry.name === 'components') continue; // overridden below with the packed artifact.
-        linkInstalledEntry(
-            path.join(rootCratisScope, entry.name),
-            path.join(scratchCratisScope, entry.name),
-            entry,
-        );
-    }
+    linkInstalledEntries(
+        path.join(rootNodeModules, '@cratis'),
+        scratchCratisScope,
+        (name) => name !== 'components', // overridden below with the packed artifact.
+    );
 
     const packedComponentsDir = path.join(scratchCratisScope, 'components');
     mkdirSync(packedComponentsDir, { recursive: true });
