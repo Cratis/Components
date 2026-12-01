@@ -1,0 +1,18 @@
+{
+    "extends": "../tsconfig.json",
+    "compilerOptions": {
+        "composite": false,
+        "incremental": false,
+        "declaration": false,
+        "declarationMap": false,
+        "sourceMap": false,
+        "noEmit": true,
+        "skipLibCheck": true,
+        "rootDir": "..",
+        "allowJs": true,
+        "checkJs": false,
+        "types": ["node", "vitest/globals"]
+    },
+    "include": ["./**/for_*/**/*.ts", "./**/for_*/**/*.tsx", "global.d.ts"],
+    "exclude": ["dist", "node_modules", "../node_modules", "storybook-static"]
+}
