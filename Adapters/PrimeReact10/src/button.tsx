@@ -160,7 +160,6 @@ const primeAppearance = (appearance: ResolvedButtonAppearance) => ({
     text: appearance.variant === 'ghost',
     link: appearance.variant === 'link',
     outlined: appearance.variant === 'outline',
-    severity: primeSeverity(appearance.severity),
     rounded: appearance.shape === 'pill',
 });
 
@@ -203,6 +202,7 @@ export const PrimeButtonSlot = forwardRef<HTMLButtonElement, ButtonProps>(
                 disabled={state.disabled}
                 loading={state.loading}
                 {...primeAppearance(appearance)}
+                severity={primeSeverity(appearance.severity)}
                 size={primeSize(size)}
                 className={classNames(
                     'cratis-primereact10-button',
