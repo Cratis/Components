@@ -159,6 +159,12 @@ Transform command values before execution. `onBeforeExecute` receives the curren
 
 It runs only after the user clicks confirm, so it cannot make an invalid form valid. Seed required values through `initialValues`, as described in [Initialize command values](index.md#initialize-command-values). If the callback returns nothing, `CommandDialog` keeps the current values and logs a warning.
 
+If the form values change while an async `onBeforeExecute` is still pending, its result is discarded: nothing is written back and the command does not run, so the newer values are never overwritten. The user confirms again to submit them.
+
+## Submitting Through `formRef`
+
+`formRef.current.execute()` submits the same way the confirm button does. It runs `onBeforeExecute` and `confirmBeforeExecute`, shares the dialog's busy state and submission lock, invokes the result callbacks, and closes the dialog on success. The promise resolves with the command result. It rejects when the command did not run: a submission or a dismissal is already in progress, or the confirmation was declined. `StepperCommandDialog` behaves the same.
+
 ## Custom Inputs
 
 When dialog content is not built from `CommandForm` fields, keep the command instance synchronized with the custom input values. `CommandDialog` still uses command-form validity as the source of truth, and `isValid` is only an additional external gate.

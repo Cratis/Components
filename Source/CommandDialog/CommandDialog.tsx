@@ -9,8 +9,12 @@ import {
     CommandFormFieldWrapper,
     useCommandFormContext,
     useCommandInstance,
+    type CommandFormHandle,
     type CommandFormProps,
 } from '@cratis/arc.react/commands';
+import type { ICommandResult } from '@cratis/arc/commands';
+import { DialogFlightContext, useDialogFlight } from '../Dialogs/useDialogFlight';
+import { useRoutedFormHandle } from './useRoutedFormHandle';
 import type { BeforeExecuteCallback } from './applyBeforeExecute';
 import type { ConfirmBeforeExecute } from './confirmBeforeExecute';
 import { useCommandExecution } from './useCommandExecution';
@@ -97,9 +101,13 @@ const CommandDialogWrapper = <TCommand extends object, TResponse = object>({
     onBeforeExecute,
     confirmBeforeExecute,
     validationAnnouncement,
+    formRef,
+    innerFormRef,
     children,
     ...dialogProps
 }: Omit<DialogProps, 'isBusy' | 'refusalFeedback'> & {
+    formRef?: React.Ref<CommandFormHandle>;
+    innerFormRef?: React.RefObject<CommandFormHandle | null>;
     onSuccess?: CommandFormProps<TCommand, TResponse>['onSuccess'];
     onValidationFailure?: CommandFormProps<TCommand, TResponse>['onValidationFailure'];
     onFailed?: CommandFormProps<TCommand, TResponse>['onFailed'];
@@ -113,21 +121,24 @@ const CommandDialogWrapper = <TCommand extends object, TResponse = object>({
         setCommandValues,
         setCommandResult,
         isValid: isCommandFormValid,
+        commandVersion,
     } = useCommandFormContext<TCommand>();
     const commandInstance = useCommandInstance<TCommand>();
     const submission = useCommandExecution<TCommand, TResponse>(
-        commandInstance, setCommandValues, onBeforeExecute, confirmBeforeExecute, onException,
+        commandInstance, setCommandValues, onBeforeExecute, confirmBeforeExecute, onException, commandVersion,
     );
+    const flight = useDialogFlight();
 
     const bodyRef = React.useRef<HTMLDivElement>(null);
     const refusedValidation = React.useRef<CommandValidationResults>([]);
     const refusalFeedback = () =>
         validationRefusalFeedback(refusedValidation.current, bodyRef.current, validationAnnouncement);
 
-    const handleConfirm = async () => {
+    // The one submission every path runs: the confirm button through the dialog, and `formRef.execute()`.
+    const submit = async (): Promise<{ result?: ICommandResult<TResponse>; close: boolean }> => {
         refusedValidation.current = [];
         const result = await submission.run();
-        if (!result) return false;
+        if (!result) return { close: false };
 
         if (!result.isSuccess) {
             await onFailed?.(result);
@@ -140,20 +151,37 @@ const CommandDialogWrapper = <TCommand extends object, TResponse = object>({
                 refusedValidation.current = result.validationResults ?? [];
             }
             if (submission.isMounted()) setCommandResult(result);
-            return false;
+            return { result, close: false };
         }
 
         await onSuccess?.(result.response as TResponse);
         if (onConfirm) {
             const closeResult = await onConfirm();
-            return closeResult === true;
+            return { result, close: closeResult === true };
         }
         if (onClose) {
             const closeResult = await onClose(DialogResult.Ok);
-            return closeResult !== false;
+            return { result, close: closeResult !== false };
         }
-        return true;
+        return { result, close: true };
     };
+
+    const handleConfirm = async () => (await submit()).close;
+
+    // An imperative execution reserves the dialog exactly as the confirm button does, so it cannot run
+    // alongside a dismissal that is still being decided, and it closes the dialog on the same terms.
+    const executeThroughDialog = async () => {
+        const release = flight.begin('commit');
+        if (!release) return undefined;
+        try {
+            const { result, close } = await submit();
+            if (close) flight.close(DialogResult.Ok);
+            return result;
+        } finally {
+            release();
+        }
+    };
+    useRoutedFormHandle(formRef, innerFormRef, executeThroughDialog, submission.isSubmitting);
 
     const processChildren = (nodes: React.ReactNode): React.ReactNode => {
         return React.Children.map(nodes, (child) => {
@@ -190,19 +218,21 @@ const CommandDialogWrapper = <TCommand extends object, TResponse = object>({
     const isDialogValid = isValid !== false && isCommandFormValid;
 
     return (
-        <Dialog
-            {...dialogProps}
-            onClose={onClose}
-            onConfirm={handleConfirm}
-            isValid={isDialogValid}
-            isBusy={submission.isSubmitting}
-            isCommandDialog
-            refusalFeedback={refusalFeedback}
-        >
-            <div ref={bodyRef} style={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
-                {processedChildren}
-            </div>
-        </Dialog>
+        <DialogFlightContext.Provider value={flight}>
+            <Dialog
+                {...dialogProps}
+                onClose={onClose}
+                onConfirm={handleConfirm}
+                isValid={isDialogValid}
+                isBusy={submission.isSubmitting}
+                isCommandDialog
+                refusalFeedback={refusalFeedback}
+            >
+                <div ref={bodyRef} style={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
+                    {processedChildren}
+                </div>
+            </Dialog>
+        </DialogFlightContext.Provider>
     );
 };
 
@@ -357,6 +387,7 @@ const CommandDialogComponent = <TCommand extends object = object, TResponse = ob
         onBeforeExecute,
         confirmBeforeExecute,
         validationAnnouncement,
+        formRef,
         className,
         pt,
         ptOptions,
@@ -364,6 +395,9 @@ const CommandDialogComponent = <TCommand extends object = object, TResponse = ob
         children,
         ...commandFormProps
     } = props;
+    // The form keeps its own handle; the caller's `formRef` is published by the wrapper instead, with
+    // `execute` routed through the dialog's submission.
+    const innerFormRef = React.useRef<CommandFormHandle>(null);
 
     const dialogProps = {
         title,
@@ -400,7 +434,7 @@ const CommandDialogComponent = <TCommand extends object = object, TResponse = ob
     } satisfies ForwardedDialogProps;
 
     return (
-        <CommandForm<TCommand, TResponse> {...commandFormProps}>
+        <CommandForm<TCommand, TResponse> {...commandFormProps} formRef={innerFormRef}>
             <CommandOverlayContext.Provider value={commandFormProps.currentValues}>
                 <CommandDialogWrapper<TCommand, TResponse>
                     {...dialogProps}
@@ -412,6 +446,8 @@ const CommandDialogComponent = <TCommand extends object = object, TResponse = ob
                     onBeforeExecute={onBeforeExecute}
                     confirmBeforeExecute={confirmBeforeExecute}
                     validationAnnouncement={validationAnnouncement}
+                    formRef={formRef}
+                    innerFormRef={innerFormRef}
                 >
                     {children}
                 </CommandDialogWrapper>

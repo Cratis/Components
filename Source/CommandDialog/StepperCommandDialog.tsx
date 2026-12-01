@@ -2,13 +2,14 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 import React, { useState, type CSSProperties } from 'react';
-import { DialogResult, useDialogContext } from '@cratis/arc.react/dialogs';
+import { DialogResult } from '@cratis/arc.react/dialogs';
 import { Button } from '../Common/Button';
 import { useCratisComponentsConfig } from '../Common/CratisComponentsProvider';
 import {
     CommandForm,
     useCommandFormContext,
     useCommandInstance,
+    type CommandFormHandle,
     type CommandFormProps,
 } from '@cratis/arc.react/commands';
 import {
@@ -24,6 +25,9 @@ import { CommandStepperContent } from './CommandStepperContent';
 import type { BeforeExecuteCallback } from './applyBeforeExecute';
 import type { ConfirmBeforeExecute } from './confirmBeforeExecute';
 import { useCommandExecution } from './useCommandExecution';
+import { useRoutedFormHandle } from './useRoutedFormHandle';
+import { useDialogClose } from '../Dialogs/useDialogClose';
+import { DialogFlightContext, useDialogFlight } from '../Dialogs/useDialogFlight';
 import { getStepPanels } from './stepChildren';
 import { transitionStep } from './transitionStep';
 
@@ -156,6 +160,8 @@ type StepperCommandDialogWrapperProps<TCommand extends object, TResponse = objec
     dialogPt?: DialogProps['pt'];
     dialogPtOptions?: DialogProps['ptOptions'];
     dialogUnstyled?: boolean;
+    formRef?: React.Ref<CommandFormHandle>;
+    innerFormRef?: React.RefObject<CommandFormHandle | null>;
     children?: React.ReactNode;
 } & StepperCustomizationProps;
 
@@ -198,6 +204,8 @@ const StepperCommandDialogWrapper = <TCommand extends object, TResponse = object
     dialogPt,
     dialogPtOptions,
     dialogUnstyled,
+    formRef,
+    innerFormRef,
     children,
 }: StepperCommandDialogWrapperProps<TCommand, TResponse>) => {
     const { messages } = useCratisComponentsConfig();
@@ -213,26 +221,16 @@ const StepperCommandDialogWrapper = <TCommand extends object, TResponse = object
         setCommandResult,
         isValid: isCommandFormValid,
         getFieldError,
+        commandVersion,
     } = useCommandFormContext<TCommand>();
     const commandInstance = useCommandInstance<TCommand>();
     const submission = useCommandExecution<TCommand, TResponse>(
-        commandInstance, setCommandValues, onBeforeExecute, confirmBeforeExecute, onException,
+        commandInstance, setCommandValues, onBeforeExecute, confirmBeforeExecute, onException, commandVersion,
     );
     const isBusy = submission.isSubmitting;
     const [activeStep, setActiveStep] = useState(0);
     const [visitedSteps, setVisitedSteps] = useState<Set<number>>(new Set([0]));
     const [stepErrors, setStepErrors] = useState<boolean[]>([]);
-
-    // useDialogContext() is called unconditionally on every render — the try/catch only suppresses
-    // the exception when the dialog is used standalone (outside a provider). React's Rules of Hooks
-    // are not violated because the hook is always called; the try/catch never skips the call.
-    let contextCloseDialog: ((result: DialogResult) => void) | undefined;
-    try {
-        const context = useDialogContext();
-        contextCloseDialog = context?.closeDialog;
-    } catch {
-        contextCloseDialog = undefined;
-    }
 
     // Only the steps that actually render count. That count is not fixed: a conditional step
     // (`{condition && <StepperPanel/>}`) can disappear after the user has already advanced past
@@ -263,29 +261,11 @@ const StepperCommandDialogWrapper = <TCommand extends object, TResponse = object
     // caller's gate before closing through the dialog host. The header X and Escape are owned by
     // the outer Cratis Dialog instead, which runs the same `onCancel` / `onClose` callbacks; that
     // keeps one contract for the caller no matter which affordance was used.
-    const handleClose = async (result: DialogResult) => {
-        let shouldCloseThroughContext = true;
-
-        if (result === DialogResult.Ok || result === DialogResult.Yes) {
-            if (onConfirm) {
-                const closeResult = await onConfirm();
-                shouldCloseThroughContext = closeResult === true;
-            } else if (onClose) {
-                const closeResult = await onClose(result);
-                shouldCloseThroughContext = closeResult !== false;
-            }
-        } else if (onCancel) {
-            const closeResult = await onCancel();
-            shouldCloseThroughContext = closeResult === true;
-        } else if (onClose) {
-            const closeResult = await onClose(result);
-            shouldCloseThroughContext = closeResult !== false;
-        }
-
-        if (shouldCloseThroughContext) {
-            contextCloseDialog?.(result);
-        }
-    };
+    // A submission and a dismissal reserve the dialog against each other for as long as either is
+    // being decided, and a close that settles after its opening has ended is dropped. The outer
+    // Dialog shares the same in-flight state for the affordances it owns.
+    const flight = useDialogFlight();
+    const handleClose = useDialogClose({ onClose, onConfirm, onCancel }, () => undefined, flight);
 
     // Busy is set before anything is awaited, not just around execute(). `onBeforeExecute` may be
     // async, and from the moment Submit is pressed the dialog is committed to running the command -
@@ -295,9 +275,9 @@ const StepperCommandDialogWrapper = <TCommand extends object, TResponse = object
     // transform resolves, and the command executes anyway. The `finally` is what releases it, so the
     // flag is cleared on the failure paths and on a transform that throws just as it is on success.
     // Result callbacks run after the submission releases busy.
-    const handleSubmit = async () => {
+    const submit = async () => {
         const result = await submission.run();
-        if (!result) return;
+        if (!result) return undefined;
 
         if (!result.isSuccess) {
             await onFailed?.(result);
@@ -309,12 +289,26 @@ const StepperCommandDialogWrapper = <TCommand extends object, TResponse = object
                 await onValidationFailure?.(result.validationResults);
             }
             if (submission.isMounted()) setCommandResult(result);
-            return;
+            return result;
         }
 
         await onSuccess?.(result.response as TResponse);
         await handleClose(DialogResult.Ok);
+        return result;
     };
+
+    // The Submit button and `formRef.execute()` are one path: both reserve the dialog for the whole
+    // submission, so neither can run alongside a dismissal that is still being decided.
+    const handleSubmit = async () => {
+        const release = flight.begin('commit');
+        if (!release) return undefined;
+        try {
+            return await submit();
+        } finally {
+            release();
+        }
+    };
+    useRoutedFormHandle(formRef, innerFormRef, handleSubmit, isBusy);
 
     const footer = (
         <div
@@ -328,7 +322,7 @@ const StepperCommandDialogWrapper = <TCommand extends object, TResponse = object
             {showCancel && (
                 <Button
                     variant='outline'
-                    onClick={() => handleClose(DialogResult.Cancelled)}
+                    onClick={() => void handleClose(DialogResult.Cancelled)}
                     disabled={isBusy}
                     style={{ width: 'auto' }}
                 >
@@ -357,7 +351,7 @@ const StepperCommandDialogWrapper = <TCommand extends object, TResponse = object
             )}
             {isLastStep && isDialogValid && (
                 <Button
-                    onClick={handleSubmit}
+                    onClick={() => void handleSubmit()}
                     disabled={isBusy}
                     autoFocus
                     style={{ width: 'auto' }}
@@ -377,50 +371,52 @@ const StepperCommandDialogWrapper = <TCommand extends object, TResponse = object
     // governs all three affordances — the header close button, the backdrop click
     // and `closeOnEscape` — so withdrawing it withdraws every dismissal at once.
     return (
-        <Dialog
-            title={title}
-            headerActions={headerActions}
-            hideGlobalHeaderActions={hideGlobalHeaderActions}
-            sliceLocation={sliceLocation}
-            isCommandDialog
-            visible={visible}
-            width={width}
-            style={style}
-            contentStyle={contentStyle}
-            resizable={resizable}
-            dismissable={!isBusy}
-            buttons={footer}
-            onCancel={onCancel}
-            onClose={onClose}
-            className={dialogClassName}
-            pt={dialogPt}
-            ptOptions={dialogPtOptions}
-            unstyled={dialogUnstyled}
-        >
-            <CommandStepperContent
-                activeStep={currentStep}
-                visitedSteps={visitedSteps}
-                getFieldError={getFieldError}
-                onActiveStepChange={setActiveStep}
-                onVisitedStepsChange={setVisitedSteps}
-                onStepErrorsChange={setStepErrors}
-                showNavigation={false}
-                showSubmit={false}
-                isSubmitting={confirmBeforeExecute !== undefined && isBusy}
-                disableFieldsWhileSubmitting={confirmBeforeExecute !== undefined}
-                linear={linear}
-                orientation={orientation}
-                headerPosition={headerPosition}
-                start={start}
-                end={end}
-                onChangeStep={onChangeStep}
-                pt={pt}
-                ptOptions={ptOptions}
-                unstyled={unstyled}
+        <DialogFlightContext.Provider value={flight}>
+            <Dialog
+                title={title}
+                headerActions={headerActions}
+                hideGlobalHeaderActions={hideGlobalHeaderActions}
+                sliceLocation={sliceLocation}
+                isCommandDialog
+                visible={visible}
+                width={width}
+                style={style}
+                contentStyle={contentStyle}
+                resizable={resizable}
+                dismissable={!isBusy}
+                buttons={footer}
+                onCancel={onCancel}
+                onClose={onClose}
+                className={dialogClassName}
+                pt={dialogPt}
+                ptOptions={dialogPtOptions}
+                unstyled={dialogUnstyled}
             >
-                {children}
-            </CommandStepperContent>
-        </Dialog>
+                <CommandStepperContent
+                    activeStep={currentStep}
+                    visitedSteps={visitedSteps}
+                    getFieldError={getFieldError}
+                    onActiveStepChange={setActiveStep}
+                    onVisitedStepsChange={setVisitedSteps}
+                    onStepErrorsChange={setStepErrors}
+                    showNavigation={false}
+                    showSubmit={false}
+                    isSubmitting={confirmBeforeExecute !== undefined && isBusy}
+                    disableFieldsWhileSubmitting={confirmBeforeExecute !== undefined}
+                    linear={linear}
+                    orientation={orientation}
+                    headerPosition={headerPosition}
+                    start={start}
+                    end={end}
+                    onChangeStep={onChangeStep}
+                    pt={pt}
+                    ptOptions={ptOptions}
+                    unstyled={unstyled}
+                >
+                    {children}
+                </CommandStepperContent>
+            </Dialog>
+        </DialogFlightContext.Provider>
     );
 };
 
@@ -549,12 +545,16 @@ const StepperCommandDialogComponent = <
         dialogPt,
         dialogPtOptions,
         dialogUnstyled,
+        formRef,
         children,
         ...commandFormProps
     } = props;
+    // The form keeps its own handle; the caller's `formRef` is published by the wrapper instead, with
+    // `execute` routed through the dialog's submission.
+    const innerFormRef = React.useRef<CommandFormHandle>(null);
 
     return (
-        <CommandForm<TCommand, TResponse> {...commandFormProps}>
+        <CommandForm<TCommand, TResponse> {...commandFormProps} formRef={innerFormRef}>
             <StepperCommandDialogWrapper<TCommand, TResponse>
                 title={title}
                 headerActions={headerActions}
@@ -594,6 +594,8 @@ const StepperCommandDialogComponent = <
                 dialogPt={dialogPt}
                 dialogPtOptions={dialogPtOptions}
                 dialogUnstyled={dialogUnstyled}
+                formRef={formRef}
+                innerFormRef={innerFormRef}
             >
                 {children}
             </StepperCommandDialogWrapper>

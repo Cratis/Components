@@ -185,12 +185,13 @@ const CommandStepperWrapper = <TCommand extends object, TResponse = object>({
         isValid: isCommandFormValid,
         setCommandValues,
         setCommandResult,
+        commandVersion,
     } = useCommandFormContext<TCommand>();
     const commandInstance = useCommandInstance<TCommand>();
     const [activeStep, setActiveStep] = useState(0);
     const [visitedSteps, setVisitedSteps] = useState<Set<number>>(new Set([0]));
     const submission = useCommandExecution<TCommand, TResponse>(
-        commandInstance, setCommandValues, onBeforeExecute, confirmBeforeExecute, onException,
+        commandInstance, setCommandValues, onBeforeExecute, confirmBeforeExecute, onException, commandVersion,
     );
 
     const handleSubmit = async () => {
