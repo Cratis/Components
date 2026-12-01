@@ -597,6 +597,21 @@ tsRuleTester.run('no-hooks-in-view-model', noHooksInViewModel, {
         'class Helper { render() { const x = useState(0); return x; } }',
         // An injectable view model with only injected collaborators.
         '@injectable class BazViewModel { constructor(private readonly svc) {} load() { return this.svc.get(); } }',
+        // Names that only start like a hook, and computed members, are not hooks.
+        'class FooViewModel { run() { use(); useful(); user(); this.useful(); this.used(); this[useState](); } }',
+        // Constructing is not calling a hook.
+        'class FooViewModel { run() { return [new useThing(), new Items.use()]; } }',
+        // A nested class is a different subject, even inside a view model method.
+        'class FooViewModel { make() { return class Inner { run() { useState(0); } }; } }',
+        'class FooViewModel { make() { class Inner { run() { useState(0); } } return Inner; } }',
+        // Only the class body is walked, not its heritage clause.
+        'class FooViewModel extends useBase() { }',
+        // A class only becomes a view model by its name ending, an injectable decorator, or registration.
+        'class FooViewModels { run() { useState(0); } }',
+        'class ViewModelHelper { run() { useState(0); } }',
+        '@observable class Foo { run() { useState(0); } }',
+        '@di.injectable() class Foo { run() { useState(0); } }',
+        'class Vm { run() { useState(0); } } const C = withViewModel(views.Vm, () => null);',
     ],
     invalid: [
         {
@@ -613,6 +628,38 @@ tsRuleTester.run('no-hooks-in-view-model', noHooksInViewModel, {
             // A class registered via withViewModel, even without the naming/decorator signals.
             code: 'class Vm { method() { useIdentity(); } } const C = withViewModel(Vm, () => null);',
             errors: [{ messageId: 'noHook', data: { name: 'useIdentity' } }],
+        },
+        {
+            // Registration later in the file, through a member call, still marks the class.
+            code: 'const C = Arc.withViewModel(Vm, () => null); class Vm { method() { useIdentity(); } }',
+            errors: [{ messageId: 'noHook', data: { name: 'useIdentity' } }],
+        },
+        {
+            // A called injectable decorator and a named class expression are view models too.
+            code: 'const Foo = @injectable() class Foo { method() { return useMemo(() => 1, []); } };',
+            errors: [{ messageId: 'noHook', data: { name: 'useMemo' } }],
+        },
+        {
+            // Every hook call in fields, getters, constructors and nested functions is reported at the call.
+            code: 'class FooViewModel {\n    value = useState(0);\n    get x() { return Query.useSuspense(); }\n    constructor() { this.y = () => Stream.useChangeStream(); }\n}',
+            errors: [
+                { messageId: 'noHook', data: { name: 'useState' }, line: 2, column: 13, endLine: 2, endColumn: 24 },
+                { messageId: 'noHook', data: { name: '.useSuspense' }, line: 3, column: 22, endLine: 3, endColumn: 41 },
+                { messageId: 'noHook', data: { name: '.useChangeStream' }, line: 4, column: 36, endLine: 4, endColumn: 60 },
+            ],
+        },
+        {
+            // A view model nested in another is reported once, as its own subject.
+            code: 'class FooViewModel { run() { class InnerViewModel { go() { useThing(); } } return InnerViewModel; } }',
+            errors: [{ messageId: 'noHook', data: { name: 'useThing' } }],
+        },
+        {
+            // A bare .use() member call and a digit after use are hooks.
+            code: 'class BarViewModel { run() { Items.use(); use3d(); } }',
+            errors: [
+                { messageId: 'noHook', data: { name: '.use' } },
+                { messageId: 'noHook', data: { name: 'use3d' } },
+            ],
         },
     ],
 });
