@@ -24,65 +24,89 @@ import {
     isKernelReactSpecifier,
 } from '../../../ESLint/lib/kernelBoundary.js';
 
+/** The string-literal text of `literal`, or `undefined` when it is absent or not a string literal. */
+const stringLiteralText = (literal) =>
+    literal && ts.isStringLiteralLike(literal) ? literal.text : undefined;
+
+const isStaticModuleDeclaration = (node) =>
+    ts.isImportDeclaration(node) || ts.isExportDeclaration(node);
+
+const isImportKeywordCall = (node) =>
+    ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword;
+
+/** `import … from '…'` / `export … from '…'` / `import '…'`. */
+const staticSpecifier = (node) =>
+    isStaticModuleDeclaration(node) ? stringLiteralText(node.moduleSpecifier) : undefined;
+
+/** `import('…')` with exactly one argument. */
+const dynamicImportSpecifier = (node) =>
+    isImportKeywordCall(node) && node.arguments.length === 1
+        ? stringLiteralText(node.arguments[0])
+        : undefined;
+
+/** `import('…')` in a type position. */
+const importTypeSpecifier = (node) =>
+    ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)
+        ? stringLiteralText(node.argument.literal)
+        : undefined;
+
+/** The module specifier `node` itself names, if any (an empty specifier is still a specifier). */
+const ownModuleSpecifier = (node) =>
+    staticSpecifier(node) ?? dynamicImportSpecifier(node) ?? importTypeSpecifier(node);
+
 /** Module-specifier string literals from every import/export/dynamic-import/import-type form. */
 export function moduleSpecifiers(sourceFile) {
     const specifiers = [];
     const visit = (node) => {
-        if (
-            (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
-            node.moduleSpecifier &&
-            ts.isStringLiteralLike(node.moduleSpecifier)
-        ) {
-            specifiers.push(node.moduleSpecifier.text);
-        } else if (
-            ts.isCallExpression(node) &&
-            node.expression.kind === ts.SyntaxKind.ImportKeyword &&
-            node.arguments.length === 1 &&
-            ts.isStringLiteralLike(node.arguments[0])
-        ) {
-            specifiers.push(node.arguments[0].text);
-        } else if (
-            ts.isImportTypeNode(node) &&
-            ts.isLiteralTypeNode(node.argument) &&
-            ts.isStringLiteralLike(node.argument.literal)
-        ) {
-            specifiers.push(node.argument.literal.text);
-        }
+        const specifier = ownModuleSpecifier(node);
+        if (specifier !== undefined) specifiers.push(specifier);
         ts.forEachChild(node, visit);
     };
     visit(sourceFile);
     return specifiers;
 }
 
+/** Parents whose `name` slot declares or accesses a member rather than referencing a global. */
+const namedParentGuards = [
+    ts.isPropertyAccessExpression,
+    ts.isPropertyAssignment,
+    ts.isMethodDeclaration,
+    ts.isPropertyDeclaration,
+    ts.isVariableDeclaration,
+    ts.isParameter,
+    ts.isFunctionDeclaration,
+    ts.isClassDeclaration,
+];
+
+/** Parents that bind an imported or exported name rather than referencing a global. */
+const importExportBindingGuards = [
+    ts.isImportClause,
+    ts.isImportSpecifier,
+    ts.isNamespaceImport,
+    ts.isExportSpecifier,
+];
+
+const isNameOf = (parent, node) =>
+    parent.name === node && namedParentGuards.some((guard) => guard(parent));
+
+const isImportOrExportBinding = (parent) =>
+    importExportBindingGuards.some((guard) => guard(parent));
+
+/** True when identifier `node` reads a value (needs parent pointers; without them nothing is a reference). */
+function isReference(node) {
+    const parent = node.parent;
+    if (!parent) return false;
+    return !isNameOf(parent, node) && !isImportOrExportBinding(parent);
+}
+
 /** Browser DOM global references in one emitted runtime or declaration source file. */
 export function browserRuntimeReferences(sourceFile) {
     const forbidden = new Set(browserDomGlobals);
     const references = new Set();
-
-    const isReference = (node) => {
-        const parent = node.parent;
-        if (!parent) return false;
-        if (ts.isPropertyAccessExpression(parent) && parent.name === node) return false;
-        if (ts.isPropertyAssignment(parent) && parent.name === node) return false;
-        if (ts.isMethodDeclaration(parent) && parent.name === node) return false;
-        if (ts.isPropertyDeclaration(parent) && parent.name === node) return false;
-        if (ts.isVariableDeclaration(parent) && parent.name === node) return false;
-        if (ts.isParameter(parent) && parent.name === node) return false;
-        if (ts.isFunctionDeclaration(parent) && parent.name === node) return false;
-        if (ts.isClassDeclaration(parent) && parent.name === node) return false;
-        if (
-            ts.isImportClause(parent) ||
-            ts.isImportSpecifier(parent) ||
-            ts.isNamespaceImport(parent) ||
-            ts.isExportSpecifier(parent)
-        ) {
-            return false;
-        }
-        return true;
-    };
+    const isForbiddenIdentifier = (node) => ts.isIdentifier(node) && forbidden.has(node.text);
 
     const visit = (node) => {
-        if (ts.isIdentifier(node) && forbidden.has(node.text) && isReference(node)) {
+        if (isForbiddenIdentifier(node) && isReference(node)) {
             references.add(node.text);
         }
         ts.forEachChild(node, visit);
@@ -170,6 +194,20 @@ function resolveRelative(fromFile, specifier) {
     return undefined;
 }
 
+/** Queues the emitted file a relative `specifier` resolves to, unless it was already visited. */
+function enqueueRelative(file, specifier, walk) {
+    const resolved = resolveRelative(file, specifier);
+    if (resolved && !walk.files.has(resolved)) walk.queue.push(resolved);
+}
+
+/** Queues every relative specifier of `file` (in source order) and records every bare one as external. */
+function followSpecifiers(file, walk) {
+    for (const specifier of specifiersOf(file)) {
+        if (specifier.startsWith('.')) enqueueRelative(file, specifier, walk);
+        else walk.external.add(specifier);
+    }
+}
+
 /**
  * Walks the transitive closure of relative specifiers starting at `entryFile`.
  *
@@ -179,23 +217,14 @@ function resolveRelative(fromFile, specifier) {
  *          non-relative (bare) specifier reached anywhere in the closure.
  */
 export function closureOf(entryFile, root) {
-    const files = new Set();
-    const external = new Set();
-    const queue = [entryFile];
+    const walk = { files: new Set(), external: new Set(), queue: [entryFile] };
+    const { files, external, queue } = walk;
 
     while (queue.length > 0) {
         const file = queue.pop();
-        if (files.has(file)) continue;
-        if (!existsSync(file)) continue;
-        files.add(file);
-
-        for (const specifier of specifiersOf(file)) {
-            if (specifier.startsWith('.')) {
-                const resolved = resolveRelative(file, specifier);
-                if (resolved && !files.has(resolved)) queue.push(resolved);
-            } else {
-                external.add(specifier);
-            }
+        if (!files.has(file) && existsSync(file)) {
+            files.add(file);
+            followSpecifiers(file, walk);
         }
     }
 
