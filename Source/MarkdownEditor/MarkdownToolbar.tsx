@@ -1,7 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-import { Fragment, useRef, useState, type KeyboardEvent } from 'react';
+import { Fragment, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { classNames } from '../ClassNames/classNames';
 import type { MarkdownFormat } from './MarkdownFormat';
 import type { MarkdownEditorLabels } from './MarkdownEditorLabels';
@@ -36,6 +36,74 @@ const shortcutFor = (format: MarkdownFormat) => {
 
 const navigationKeys = new Set(['ArrowLeft', 'ArrowRight', 'Home', 'End']);
 
+type ToolbarParts = Pick<MarkdownEditorParts, 'toolbar' | 'format'>;
+
+/** What every format button renders from. */
+interface FormatButtonContext {
+    parts: ToolbarParts | undefined;
+    labels: Required<MarkdownEditorLabels>;
+    disabled: boolean;
+    current: number;
+    buttonsRef: RefObject<(HTMLButtonElement | null)[]>;
+    setFocusIndex: (index: number) => void;
+    onFormat: (format: MarkdownFormat) => void;
+}
+
+/** The index a navigation key moves focus to, or undefined when the key does not navigate. */
+const navigationTarget = (key: string, current: number, count: number) => {
+    if (!navigationKeys.has(key) || count === 0) return undefined;
+    if (key === 'Home') return 0;
+    if (key === 'End') return count - 1;
+    return (current + (key === 'ArrowRight' ? 1 : -1) + count) % count;
+};
+
+/** Where each group's buttons start in the flat list of buttons. */
+const groupOffsets = (formats: MarkdownToolbarProps['formats']) =>
+    formats.map((_, groupIndex) =>
+        formats.slice(0, groupIndex).reduce((total, group) => total + group.length, 0),
+    );
+
+const renderFormatButton = (format: MarkdownFormat, index: number, context: FormatButtonContext) => {
+    const { parts, labels, disabled, current, buttonsRef, setFocusIndex, onFormat } = context;
+    return (
+        <button
+            key={format}
+            {...parts?.format}
+            ref={element => {
+                buttonsRef.current[index] = element;
+            }}
+            type='button'
+            className={classNames('cratis-markdown-editor__format', parts?.format?.className)}
+            data-cratis-part='format'
+            data-disabled={disabled || undefined}
+            disabled={disabled}
+            tabIndex={index === current ? 0 : -1}
+            aria-label={labels[format]}
+            aria-keyshortcuts={shortcutFor(format)}
+            title={labels[format]}
+            onMouseDown={event => event.preventDefault()}
+            onFocus={() => setFocusIndex(index)}
+            onClick={() => onFormat(format)}
+        >
+            <span className='cratis-markdown-editor__format-icon' aria-hidden='true'>
+                {formatIcons[format]}
+            </span>
+        </button>
+    );
+};
+
+const renderFormatGroup = (
+    group: readonly MarkdownFormat[],
+    groupIndex: number,
+    offset: number,
+    context: FormatButtonContext,
+) => (
+    <Fragment key={group.join('-')}>
+        {groupIndex > 0 && <span className='cratis-markdown-editor__separator' aria-hidden='true' />}
+        {group.map((format, formatIndex) => renderFormatButton(format, offset + formatIndex, context))}
+    </Fragment>
+);
+
 /**
  * The formatting toolbar above the writing area. One Tab stop: the arrow keys, Home and End move
  * between the buttons, as the ARIA toolbar pattern describes. A button press never takes focus from
@@ -44,26 +112,20 @@ const navigationKeys = new Set(['ArrowLeft', 'ArrowRight', 'Home', 'End']);
 export const MarkdownToolbar = ({ formats, labels, disabled, onFormat, parts }: MarkdownToolbarProps) => {
     const flat = formats.flat();
     const [focusIndex, setFocusIndex] = useState(0);
-    const buttons = useRef<(HTMLButtonElement | null)[]>([]);
+    const buttonsRef = useRef<(HTMLButtonElement | null)[]>([]);
     const current = Math.min(focusIndex, Math.max(flat.length - 1, 0));
 
     const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
         parts?.toolbar?.onKeyDown?.(event);
-        if (!navigationKeys.has(event.key) || flat.length === 0) return;
+        const next = navigationTarget(event.key, current, flat.length);
+        if (next === undefined) return;
         event.preventDefault();
-        const next =
-            event.key === 'Home'
-                ? 0
-                : event.key === 'End'
-                  ? flat.length - 1
-                  : (current + (event.key === 'ArrowRight' ? 1 : -1) + flat.length) % flat.length;
         setFocusIndex(next);
-        buttons.current[next]?.focus();
+        buttonsRef.current[next]?.focus();
     };
 
-    const offsets = formats.map((_, groupIndex) =>
-        formats.slice(0, groupIndex).reduce((total, group) => total + group.length, 0),
-    );
+    const offsets = groupOffsets(formats);
+    const context: FormatButtonContext = { parts, labels, disabled, current, buttonsRef, setFocusIndex, onFormat };
 
     return (
         <div
@@ -74,39 +136,7 @@ export const MarkdownToolbar = ({ formats, labels, disabled, onFormat, parts }: 
             data-cratis-part='toolbar'
             onKeyDown={onKeyDown}
         >
-            {formats.map((group, groupIndex) => (
-                <Fragment key={group.join('-')}>
-                    {groupIndex > 0 && <span className='cratis-markdown-editor__separator' aria-hidden='true' />}
-                    {group.map((format, formatIndex) => {
-                        const index = offsets[groupIndex] + formatIndex;
-                        return (
-                            <button
-                                key={format}
-                                {...parts?.format}
-                                ref={element => {
-                                    buttons.current[index] = element;
-                                }}
-                                type='button'
-                                className={classNames('cratis-markdown-editor__format', parts?.format?.className)}
-                                data-cratis-part='format'
-                                data-disabled={disabled || undefined}
-                                disabled={disabled}
-                                tabIndex={index === current ? 0 : -1}
-                                aria-label={labels[format]}
-                                aria-keyshortcuts={shortcutFor(format)}
-                                title={labels[format]}
-                                onMouseDown={event => event.preventDefault()}
-                                onFocus={() => setFocusIndex(index)}
-                                onClick={() => onFormat(format)}
-                            >
-                                <span className='cratis-markdown-editor__format-icon' aria-hidden='true'>
-                                    {formatIcons[format]}
-                                </span>
-                            </button>
-                        );
-                    })}
-                </Fragment>
-            ))}
+            {formats.map((group, groupIndex) => renderFormatGroup(group, groupIndex, offsets[groupIndex], context))}
         </div>
     );
 };
