@@ -60,6 +60,12 @@ import { CratisComponentsProvider } from '@cratis/components';
 import * as Canvas from '@cratis/components/Canvas';
 ```
 
+Import attributes (`with { type: 'module' }`, or the older `assert { … }` form) are kept on
+every statement a rewritten import or re-export produces. Comments *inside* a rewritten
+statement — between `import` and `from`, or among its specifiers — are not preserved, because
+a specifier's comment has no unambiguous home once the statement is split; comments before and
+after the statement are untouched.
+
 Running the codemod again on its own output is a no-op — it only ever matches an import or
 named re-export whose module specifier is exactly `@cratis/components` (or the `--package`
 override), so an already-migrated subpath import or re-export is never revisited.

@@ -266,20 +266,48 @@ const cases = [
         ],
     },
     {
-        name: 'rewrites an import with attributes',
+        name: 'keeps import attributes on a rewritten import',
         input: [
             "import { Canvas } from '@cratis/components' with { type: 'module' };",
             '',
         ],
         output: [
-            "import * as Canvas from '@cratis/components/Canvas';",
+            "import * as Canvas from '@cratis/components/Canvas' with { type: 'module' };",
             '',
         ],
         diagnostics: [
         ],
     },
     {
-        name: 'rewrites a multi-line import and keeps surrounding comments',
+        name: 'keeps the legacy assert form of import attributes on every split import',
+        input: [
+            "import { CratisComponentsProvider, Canvas, Dialogs } from '@cratis/components' assert { type: 'json' };",
+            '',
+        ],
+        output: [
+            "import { CratisComponentsProvider } from '@cratis/components' assert { type: 'json' };",
+            "import * as Canvas from '@cratis/components/Canvas' assert { type: 'json' };",
+            "import * as Dialogs from '@cratis/components/Dialogs' assert { type: 'json' };",
+            '',
+        ],
+        diagnostics: [
+        ],
+    },
+    {
+        name: 'keeps export attributes on a rewritten re-export',
+        input: [
+            "export { Canvas } from '@cratis/components' with { type: 'module' };",
+            '',
+        ],
+        output: [
+            "export * as Canvas from '@cratis/components/Canvas' with { type: 'module' };",
+            '',
+        ],
+        diagnostics: [
+        ],
+    },
+    {
+        name: 'drops comments inside a rewritten import but keeps surrounding comments',
         input: [
             '/* header */',
             'import {',
