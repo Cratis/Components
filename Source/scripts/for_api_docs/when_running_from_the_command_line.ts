@@ -48,7 +48,9 @@ const widgetPackage = (source: string) => packageWith({
     'Widget/index.ts': source,
 });
 
-describe('when running from the command line', () => {
+// Each spec starts the script in a new Node process that compiles the fixture (and, unless skipped,
+// runs the self-tests), which takes several seconds on a loaded CI runner.
+describe('when running from the command line', { timeout: 30_000 }, () => {
     afterEach(() => {
         for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
     });
