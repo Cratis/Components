@@ -65,6 +65,65 @@ export const typeInto = async (textarea: HTMLTextAreaElement, value: string) => 
 };
 
 /**
+ * An edit of a textarea as a browser carries it out.
+ */
+export interface Edit {
+    /** The selection in place when the edit starts — what it replaces. */
+    select: [start: number, end: number];
+
+    /** The text the textarea holds once the edit is done. */
+    value: string;
+
+    /** Where the edit leaves the caret. */
+    caret: number;
+
+    /** Whether a `beforeinput` announces the edit while the selection is still in place. Defaults to true. */
+    announced?: boolean;
+}
+
+/**
+ * Edits a textarea the way a browser does: an optional `beforeinput` while the selection is still
+ * in place, then the new value and caret, then an `input` event. Writing the value the textarea
+ * already holds is reported like any other edit, as a paste of identical text is.
+ * @param textarea - The textarea to edit.
+ * @param change - The edit to carry out.
+ */
+export const edit = async (textarea: HTMLTextAreaElement, change: Edit) => {
+    const setter = Object.getOwnPropertyDescriptor(
+        HTMLTextAreaElement.prototype,
+        'value',
+    )!.set!;
+    await act(async () => {
+        textarea.setSelectionRange(change.select[0], change.select[1]);
+        if (change.announced ?? true) {
+            textarea.dispatchEvent(new Event('beforeinput', { bubbles: true, cancelable: true }));
+        }
+        setter.call(textarea, change.value);
+        textarea.setSelectionRange(change.caret, change.caret);
+        textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+};
+
+/**
+ * Attempts an edit that something around the textarea cancels: the `beforeinput` is dispatched
+ * with the selection in place and cancelled on its way up, so no `input` event follows.
+ * @param textarea - The textarea the edit was aimed at.
+ * @param select - The selection in place when the edit was attempted.
+ */
+export const attemptCancelledEdit = async (
+    textarea: HTMLTextAreaElement,
+    select: [start: number, end: number],
+) => {
+    const cancel = (event: Event) => event.preventDefault();
+    document.addEventListener('beforeinput', cancel);
+    await act(async () => {
+        textarea.setSelectionRange(select[0], select[1]);
+        textarea.dispatchEvent(new Event('beforeinput', { bubbles: true, cancelable: true }));
+    });
+    document.removeEventListener('beforeinput', cancel);
+};
+
+/**
  * Clicks an element.
  * @param element - The element to click.
  */

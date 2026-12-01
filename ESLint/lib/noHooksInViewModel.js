@@ -7,11 +7,12 @@ const HOOK_IDENTIFIER = /^use[A-Z0-9]/;
 const HOOK_MEMBER = /^use([A-Z0-9]|$)/;
 
 // `@injectable` and `@di.injectable` both name `injectable`.
+const isStaticIdentifierMember = (node) =>
+    node.type === 'MemberExpression' && !node.computed && node.property?.type === 'Identifier';
+
 const nameOfDecorator = (node) => {
     if (node?.type === 'Identifier') return node.name;
-    if (node?.type === 'MemberExpression' && !node.computed && node.property?.type === 'Identifier') {
-        return node.property.name;
-    }
+    if (node && isStaticIdentifierMember(node)) return node.property.name;
     return undefined;
 };
 
@@ -75,12 +76,15 @@ const isViewModelName = (name, registeredViewModels) =>
     /ViewModel$/.test(name) || registeredViewModels.has(name);
 
 // The variable an anonymous class expression is assigned to (`const FooViewModel = class { }`).
+const isDeclaratorInitializer = (node) => {
+    const parent = node.parent;
+    return parent?.type === 'VariableDeclarator' && parent.init === node;
+};
+
 const assignedName = (classNode) => {
-    const parent = classNode.parent;
-    if (classNode.type === 'ClassExpression' && parent?.type === 'VariableDeclarator' && parent.init === classNode) {
-        return parent.id?.type === 'Identifier' ? parent.id.name : undefined;
-    }
-    return undefined;
+    if (classNode.type !== 'ClassExpression' || !isDeclaratorInitializer(classNode)) return undefined;
+    const id = classNode.parent.id;
+    return id?.type === 'Identifier' ? id.name : undefined;
 };
 
 // A view model is named `*ViewModel`, decorated with `@injectable`, or registered via `withViewModel`.

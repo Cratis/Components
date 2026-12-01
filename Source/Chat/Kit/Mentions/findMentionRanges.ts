@@ -1,7 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-import { closesMention } from './mentionBoundary';
+import { isBoundedAsMention } from './mentionBoundary';
 
 /**
  * Where in a text a mention of a known candidate sits.
@@ -17,10 +17,6 @@ export interface MentionRange<TCandidate extends { name: string }> {
     /** Who is mentioned. */
     candidate: TCandidate;
 }
-
-/** Whether the character before the `@` lets it open a mention — a mention starts a word. */
-const opensMention = (character: string | undefined): boolean =>
-    character === undefined || /\s/.test(character);
 
 /**
  * Finds where a text mentions any of the given candidates, written as plain `@Name`. Matching is
@@ -49,11 +45,7 @@ export const findMentionRanges = <TCandidate extends { name: string }>(
         let index = lowered.indexOf(token);
         while (index >= 0) {
             const end = index + token.length;
-            if (
-                opensMention(index === 0 ? undefined : text[index - 1]) &&
-                closesMention(text[end]) &&
-                !overlapsExisting(index, end)
-            ) {
+            if (isBoundedAsMention(text, index, end) && !overlapsExisting(index, end)) {
                 ranges.push({ start: index, end, candidate });
             }
             index = lowered.indexOf(token, index + 1);
