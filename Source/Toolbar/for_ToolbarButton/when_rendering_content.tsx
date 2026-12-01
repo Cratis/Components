@@ -14,12 +14,15 @@ vi.mock('../../Common/Tooltip', () => ({
 const iconPart = 'data-cratis-part="icon"';
 const textPart = 'class="toolbar-button__text';
 const titlePart = 'class="toolbar-button__label';
+const textTileLayout = 'cratis:min-w-[4rem]';
+const iconTileLayout = 'cratis:w-10 cratis:h-10';
+const emptyButton = 'data-cratis-component="ToolbarButton"></button>';
 
 describe.each([
-    ['text and an icon', { text: '120%', icon: 'zoom-icon' }, [textPart, '120%'], [iconPart, titlePart]],
-    ['empty text and an icon', { text: '', icon: 'zoom-icon' }, [iconPart], [textPart, titlePart]],
-    ['an empty icon class and no text', { icon: '' }, [], [iconPart, textPart, titlePart]],
-    ['no icon and no text', {}, [], [iconPart, textPart, titlePart]],
+    ['text and an icon', { text: '120%', icon: 'zoom-icon' }, [textPart, '120%', textTileLayout], [iconPart, titlePart, iconTileLayout]],
+    ['empty text and an icon', { text: '', icon: 'zoom-icon' }, [iconPart, iconTileLayout], [textPart, titlePart, textTileLayout]],
+    ['an empty icon class and no text', { icon: '' }, [iconTileLayout, emptyButton], [iconPart, textPart, titlePart, textTileLayout]],
+    ['no icon and no text', {}, [iconTileLayout, emptyButton], [iconPart, textPart, titlePart, textTileLayout]],
 ] as const)('when rendering a ToolbarButton with %s', (_description, props: Partial<ToolbarButtonProps>, present, absent) => {
     let html: string;
 

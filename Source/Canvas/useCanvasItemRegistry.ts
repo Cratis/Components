@@ -6,6 +6,28 @@ import type { MinimapItem } from './CanvasMinimap';
 import type { CanvasItemRegistryContextValue } from './CanvasItemRegistryContextValue';
 import type { CanvasItemRegistryEntry } from './CanvasItemRegistryEntry';
 
+/** Whether a registration repeats the bounds and anonymity already registered, so it changes nothing. */
+const hasSameRegistration = (existing: CanvasItemRegistryEntry, entry: CanvasItemRegistryEntry) =>
+    existing.x === entry.x &&
+    existing.y === entry.y &&
+    existing.width === entry.width &&
+    existing.height === entry.height &&
+    existing.anonymous === entry.anonymous;
+
+/** The minimap items for every registered entry, in registration order. */
+const toMinimapItems = (registry: ReadonlyMap<string, CanvasItemRegistryEntry>): MinimapItem[] => {
+    const result: MinimapItem[] = [];
+    registry.forEach((entry) => {
+        result.push({
+            x: entry.x,
+            y: entry.y,
+            width: entry.width,
+            height: entry.height,
+        });
+    });
+    return result;
+};
+
 /**
  * The registry CanvasItem children publish their measured bounds to, with the minimap items
  * derived from it.
@@ -34,15 +56,7 @@ export const useCanvasItemRegistry = () => {
     const registerItem = useCallback(
         (id: string, entry: CanvasItemRegistryEntry) => {
             const existing = itemRegistryRef.current.get(id);
-            if (
-                existing &&
-                existing.x === entry.x &&
-                existing.y === entry.y &&
-                existing.width === entry.width &&
-                existing.height === entry.height &&
-                existing.anonymous === entry.anonymous
-            )
-                return;
+            if (existing && hasSameRegistration(existing, entry)) return;
             itemRegistryRef.current.set(id, entry);
             notifyRegistryChanged();
         },
@@ -81,16 +95,7 @@ export const useCanvasItemRegistry = () => {
 
     const autoMinimapItems = useMemo((): MinimapItem[] => {
         void itemRegistryVersion; // subscribe to registry changes
-        const result: MinimapItem[] = [];
-        itemRegistryRef.current.forEach((entry) => {
-            result.push({
-                x: entry.x,
-                y: entry.y,
-                width: entry.width,
-                height: entry.height,
-            });
-        });
-        return result;
+        return toMinimapItems(itemRegistryRef.current);
     }, [itemRegistryVersion]);
 
     return { itemRegistryRef, registryContextValue, autoMinimapItems };
