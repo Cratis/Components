@@ -6,6 +6,9 @@ import semver from 'semver';
 
 const boundaryNames = ['minimum', 'current'];
 
+const orEmpty = (value) => value ?? {};
+const upstreamOf = (manifest) => manifest.cratis?.upstream ?? {};
+
 export const readJson = (filePath) => {
     try {
         return JSON.parse(readFileSync(filePath, 'utf8'));
@@ -52,34 +55,40 @@ const assertSatisfies = (name, version, range, context) => {
     }
 };
 
-const validateManifestClaims = (manifest, fixture, coreManifest) => {
-    const context = `${fixture.adapterKey}/${fixture.boundary}`;
-    const candidateVersions = {
-        ...fixture.peers,
-        [coreManifest.name]: coreManifest.version,
-    };
-
+const validateManifestTarget = (manifest, fixture, context) => {
     if (manifest.name !== fixture.adapter.workspace) {
         throw new Error(
             `${context} targets ${fixture.adapter.workspace}, but its manifest is ${manifest.name}.`,
         );
     }
+};
 
-    for (const [name, range] of Object.entries(manifest.peerDependencies ?? {})) {
-        const version = candidateVersions[name];
-        if (!version)
-            throw new Error(`${context} does not pin required adapter peer '${name}'.`);
-        assertSatisfies(name, version, range, context);
+const validatePinnedPeer = ({ name, range, candidateVersions, context }) => {
+    const version = candidateVersions[name];
+    if (!version)
+        throw new Error(`${context} does not pin required adapter peer '${name}'.`);
+    assertSatisfies(name, version, range, context);
+};
 
-        if (name !== coreManifest.name && manifest.cratis?.upstream?.[name] !== range) {
-            throw new Error(
-                `${manifest.name} upstream claim for ${name} must exactly match peer range '${range}'.`,
-            );
-        }
+const validateUpstreamMatchesPeer = (manifest, name, range) => {
+    if (upstreamOf(manifest)[name] !== range) {
+        throw new Error(
+            `${manifest.name} upstream claim for ${name} must exactly match peer range '${range}'.`,
+        );
     }
+};
 
-    for (const name of Object.keys(manifest.cratis?.upstream ?? {})) {
-        if (!(name in (manifest.peerDependencies ?? {}))) {
+const validatePeerClaim = (claim, coreName) => {
+    validatePinnedPeer(claim);
+    if (claim.name !== coreName) {
+        validateUpstreamMatchesPeer(claim.manifest, claim.name, claim.range);
+    }
+};
+
+const validateUpstreamClaimsArePeers = (manifest) => {
+    const peers = manifest.peerDependencies ?? {};
+    for (const name of Object.keys(upstreamOf(manifest))) {
+        if (!(name in peers)) {
             throw new Error(
                 `${manifest.name} upstream claim '${name}' is not a declared peer.`,
             );
@@ -87,9 +96,26 @@ const validateManifestClaims = (manifest, fixture, coreManifest) => {
     }
 };
 
+const validateManifestClaims = (manifest, fixture, coreManifest) => {
+    const context = `${fixture.adapterKey}/${fixture.boundary}`;
+    const candidateVersions = {
+        ...fixture.peers,
+        [coreManifest.name]: coreManifest.version,
+    };
+
+    validateManifestTarget(manifest, fixture, context);
+    for (const [name, range] of Object.entries(orEmpty(manifest.peerDependencies))) {
+        validatePeerClaim(
+            { manifest, name, range, candidateVersions, context },
+            coreManifest.name,
+        );
+    }
+    validateUpstreamClaimsArePeers(manifest);
+};
+
 const validateCorePeers = (coreManifest, fixture) => {
     const optionalPeers = coreManifest.peerDependenciesMeta ?? {};
-    for (const [name, range] of Object.entries(coreManifest.peerDependencies ?? {})) {
+    for (const [name, range] of Object.entries(orEmpty(coreManifest.peerDependencies))) {
         if (optionalPeers[name]?.optional) continue;
         const version = fixture.peers[name];
         if (!version) {
@@ -107,7 +133,7 @@ const validateCorePeers = (coreManifest, fixture) => {
 };
 
 const validateMinimumBoundary = (manifest, fixture) => {
-    for (const [name, range] of Object.entries(manifest.peerDependencies ?? {})) {
+    for (const [name, range] of Object.entries(orEmpty(manifest.peerDependencies))) {
         if (name === '@cratis/components') continue;
         const declaredMinimum = semver.minVersion(range)?.version;
         const pinnedMinimum = fixture.peers[name];
@@ -130,57 +156,74 @@ const validateAlignedPackages = (fixture) => {
     }
 };
 
-export const validateMatrix = (matrix, manifests) => {
-    if (matrix.schemaVersion !== 1)
-        throw new Error('Unsupported renderer adapter matrix schema.');
-    const coreManifest = manifests['@cratis/components'];
-    if (!coreManifest)
-        throw new Error('The Core package manifest is required for matrix validation.');
+const validateVersionProbe = (adapterKey, manifest, packageName, specifier) => {
+    if (!(packageName in upstreamOf(manifest))) {
+        throw new Error(
+            `${adapterKey} version probe names non-upstream package '${packageName}'.`,
+        );
+    }
+    if (typeof specifier !== 'string' || specifier.length === 0) {
+        throw new Error(`${adapterKey} version probe for ${packageName} is empty.`);
+    }
+};
 
+const validateBoundary = (matrix, adapterKey, boundary, manifests) => {
+    const adapter = matrix.adapters[adapterKey];
+    const manifest = manifests[adapter.workspace];
+    const coreManifest = manifests['@cratis/components'];
+    assertExactVersions(
+        orEmpty(adapter.boundaries?.[boundary]),
+        `${adapterKey}/${boundary}`,
+    );
+    const fixture = createFixture(matrix, adapterKey, boundary);
+    validateAlignedPackages(fixture);
+    validateManifestClaims(manifest, fixture, coreManifest);
+    validateCorePeers(coreManifest, fixture);
+    if (boundary === 'minimum') validateMinimumBoundary(manifest, fixture);
+};
+
+const validateAdapter = (matrix, adapterKey, manifests) => {
+    const adapter = matrix.adapters[adapterKey];
+    const manifest = manifests[adapter.workspace];
+    if (!manifest) throw new Error(`Manifest for ${adapter.workspace} is required.`);
+    const probes = Object.entries(orEmpty(adapter.versionProbeSpecifiers));
+    for (const [packageName, specifier] of probes) {
+        validateVersionProbe(adapterKey, manifest, packageName, specifier);
+    }
+    for (const boundary of boundaryNames) {
+        validateBoundary(matrix, adapterKey, boundary, manifests);
+    }
+};
+
+const validateSharedPeers = (matrix) => {
     assertExactVersions(matrix.sharedPeers, 'shared peers');
     for (const boundary of boundaryNames) {
         assertExactVersions(
-            matrix.boundaryPeers?.[boundary] ?? {},
+            orEmpty(matrix.boundaryPeers?.[boundary]),
             `${boundary} boundary peers`,
         );
     }
+};
 
-    for (const [adapterKey, adapter] of Object.entries(matrix.adapters ?? {})) {
-        const manifest = manifests[adapter.workspace];
-        if (!manifest) throw new Error(`Manifest for ${adapter.workspace} is required.`);
-        for (const [packageName, specifier] of Object.entries(
-            adapter.versionProbeSpecifiers ?? {},
-        )) {
-            if (!(packageName in (manifest.cratis?.upstream ?? {}))) {
-                throw new Error(
-                    `${adapterKey} version probe names non-upstream package '${packageName}'.`,
-                );
-            }
-            if (typeof specifier !== 'string' || specifier.length === 0) {
-                throw new Error(
-                    `${adapterKey} version probe for ${packageName} is empty.`,
-                );
-            }
-        }
-
-        for (const boundary of boundaryNames) {
-            assertExactVersions(
-                adapter.boundaries?.[boundary] ?? {},
-                `${adapterKey}/${boundary}`,
-            );
-            const fixture = createFixture(matrix, adapterKey, boundary);
-            validateAlignedPackages(fixture);
-            validateManifestClaims(manifest, fixture, coreManifest);
-            validateCorePeers(coreManifest, fixture);
-            if (boundary === 'minimum') validateMinimumBoundary(manifest, fixture);
-        }
-    }
-
+const validatePnpOmissionAdapters = (matrix) => {
     for (const omission of matrix.confirmedYarnPnpManifestOmissions ?? []) {
         if (omission.adapter && !matrix.adapters[omission.adapter]) {
             throw new Error(`PnP omission names unknown adapter '${omission.adapter}'.`);
         }
     }
+};
+
+export const validateMatrix = (matrix, manifests) => {
+    if (matrix.schemaVersion !== 1)
+        throw new Error('Unsupported renderer adapter matrix schema.');
+    if (!manifests['@cratis/components'])
+        throw new Error('The Core package manifest is required for matrix validation.');
+
+    validateSharedPeers(matrix);
+    for (const adapterKey of Object.keys(orEmpty(matrix.adapters))) {
+        validateAdapter(matrix, adapterKey, manifests);
+    }
+    validatePnpOmissionAdapters(matrix);
 };
 
 export const yarnPackageExtensions = (matrix, fixture) => {

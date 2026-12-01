@@ -22,25 +22,27 @@ function validateEntry(entry, version) {
     }
 }
 
+function packWorkspace(directory, version, { name, location }) {
+    console.log(`Packing workspace '${name}' as ${version}`);
+    const result = spawnSync('npm', ['pack', '--json', '--pack-destination', directory], {
+        cwd: location,
+        stdio: ['ignore', 'pipe', 'inherit'],
+        encoding: 'utf8',
+        maxBuffer: 16 * 1024 * 1024,
+    });
+    if (result.status !== 0) {
+        throw new Error(`Error packing workspace '${name}'. ${npmFailure(result).message}`);
+    }
+    const { filename, integrity, version: packedVersion } = parseNpmPackResult(result.stdout, name);
+    const entry = { name, version: packedVersion, file: filename, integrity };
+    validateEntry(entry, version);
+    return entry;
+}
+
 export function packRelease(directory, version, workspaces) {
     if (workspaces.length === 0) throw new Error('There are no public workspaces to package.');
     mkdirSync(directory, { recursive: true });
-    const manifest = workspaces.map(({ name, location }) => {
-        console.log(`Packing workspace '${name}' as ${version}`);
-        const result = spawnSync('npm', ['pack', '--json', '--pack-destination', directory], {
-            cwd: location,
-            stdio: ['ignore', 'pipe', 'inherit'],
-            encoding: 'utf8',
-            maxBuffer: 16 * 1024 * 1024,
-        });
-        if (result.status !== 0) {
-            throw new Error(`Error packing workspace '${name}'. ${npmFailure(result).message}`);
-        }
-        const { filename, integrity, version: packedVersion } = parseNpmPackResult(result.stdout, name);
-        const entry = { name, version: packedVersion, file: filename, integrity };
-        validateEntry(entry, version);
-        return entry;
-    });
+    const manifest = workspaces.map((workspace) => packWorkspace(directory, version, workspace));
     writeFileSync(path.join(directory, manifestName), `${JSON.stringify(manifest, null, 4)}\n`, { flag: 'wx' });
 }
 
@@ -53,6 +55,16 @@ export function decidePublication(expectedIntegrity, lookup) {
     throw new Error(`Registry lookup failed (${lookup.reason}).`);
 }
 
+const classifyRegistryResponse = async (response, { name, version }) => {
+    if (response.status === 404) return { status: 'missing' };
+    if (!response.ok) return { status: 'error', reason: `HTTP ${response.status}` };
+    const details = await response.json();
+    if (details?.name !== name || details.version !== version) {
+        return { status: 'error', reason: 'unexpected package metadata' };
+    }
+    return { status: 'published', integrity: details.dist?.integrity };
+};
+
 export async function lookupRelease({ name, version }, request = fetch) {
     // A version-specific request avoids treating an existing version without dist.integrity as absent.
     const encodedName = name.replace('/', '%2f');
@@ -61,16 +73,18 @@ export async function lookupRelease({ name, version }, request = fetch) {
             redirect: 'error',
             signal: AbortSignal.timeout(30_000),
         });
-        if (response.status === 404) return { status: 'missing' };
-        if (!response.ok) return { status: 'error', reason: `HTTP ${response.status}` };
-        const details = await response.json();
-        if (details?.name !== name || details.version !== version) {
-            return { status: 'error', reason: 'unexpected package metadata' };
-        }
-        return { status: 'published', integrity: details.dist?.integrity };
+        return await classifyRegistryResponse(response, { name, version });
     } catch {
         return { status: 'error', reason: 'unable to read the registry response' };
     }
+}
+
+function assertUniqueEntry(entry, names, files) {
+    if (names.has(entry.name) || files.has(entry.file)) {
+        throw new Error('Release manifest contains a duplicate package or tarball.');
+    }
+    names.add(entry.name);
+    files.add(entry.file);
 }
 
 async function readRelease(directory, version) {
@@ -80,11 +94,7 @@ async function readRelease(directory, version) {
     const files = new Set();
     for (const entry of manifest) {
         validateEntry(entry, version);
-        if (names.has(entry.name) || files.has(entry.file)) {
-            throw new Error('Release manifest contains a duplicate package or tarball.');
-        }
-        names.add(entry.name);
-        files.add(entry.file);
+        assertUniqueEntry(entry, names, files);
         await verifyTarball(directory, entry);
     }
     return manifest;
@@ -111,18 +121,21 @@ function publishTarball(file) {
     if (result.status !== 0) throw npmFailure(result);
 }
 
+async function publishEntry(directory, entry, { lookup, publish }) {
+    const decision = decidePublication(entry.integrity, await lookup(entry));
+    if (decision === 'skip') {
+        console.log(`Skipping '${entry.name}@${entry.version}': the registry already has the same artifact.`);
+        return;
+    }
+    console.log(`Publishing workspace '${entry.name}' as ${entry.version}`);
+    await publish(path.resolve(directory, entry.file));
+}
+
 export async function publishRelease(directory, version, { lookup = lookupRelease, publish = publishTarball } = {}) {
     const manifest = await readRelease(directory, version);
     for (const entry of manifest) {
-        const spec = `${entry.name}@${entry.version}`;
         try {
-            const decision = decidePublication(entry.integrity, await lookup(entry));
-            if (decision === 'skip') {
-                console.log(`Skipping '${spec}': the registry already has the same artifact.`);
-                continue;
-            }
-            console.log(`Publishing workspace '${entry.name}' as ${entry.version}`);
-            await publish(path.resolve(directory, entry.file));
+            await publishEntry(directory, entry, { lookup, publish });
         } catch (error) {
             throw new Error(`Error publishing workspace '${entry.name}' at ${entry.version}. Publication stopped. ${error.message}`);
         }

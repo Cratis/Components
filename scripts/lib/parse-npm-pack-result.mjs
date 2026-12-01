@@ -13,26 +13,29 @@ const parseJson = (output) => {
     throw new Error('npm pack did not produce a parseable JSON result.');
 };
 
+const isNonEmptyString = (value) => typeof value === 'string' && value.length > 0;
+
+// npm 12 keys results by package name; earlier versions return an array.
+const extractPackages = (parsed) => {
+    if (Array.isArray(parsed)) return parsed;
+    return parsed && typeof parsed === 'object' ? Object.values(parsed) : [];
+};
+
+const packedMetadataChecks = [
+    (packed, expectedName) => packed?.name === expectedName,
+    (packed) => isNonEmptyString(packed.filename),
+    (packed) => Array.isArray(packed.files),
+    (packed) => packed.files.every((file) => isNonEmptyString(file?.path)),
+];
+
 export const parseNpmPackResult = (output, expectedName) => {
-    const parsed = parseJson(output);
-    // npm 12 keys results by package name; earlier versions return an array.
-    const packages = Array.isArray(parsed)
-        ? parsed
-        : parsed && typeof parsed === 'object'
-            ? Object.values(parsed)
-            : [];
+    const packages = extractPackages(parseJson(output));
     if (packages.length !== 1) {
         throw new Error(`npm pack must return exactly one package for '${expectedName}'.`);
     }
 
     const [packed] = packages;
-    if (
-        packed?.name !== expectedName ||
-        typeof packed.filename !== 'string' ||
-        packed.filename.length === 0 ||
-        !Array.isArray(packed.files) ||
-        !packed.files.every((file) => typeof file?.path === 'string' && file.path.length > 0)
-    ) {
+    if (!packedMetadataChecks.every((check) => check(packed, expectedName))) {
         throw new Error(`npm pack returned invalid package metadata for '${expectedName}'.`);
     }
     return packed;
