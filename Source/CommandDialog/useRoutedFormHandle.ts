@@ -50,6 +50,32 @@ const customFieldErrorFailure = <TResponse>(errors: Record<string, string> = {})
     return results.length > 0 ? CommandResult.validationFailed(results) as unknown as ICommandResult<TResponse> : undefined;
 };
 
+/** Reports the custom field errors, as the form's own handle does, when there are any. */
+const refuseCustomFieldErrors = async <TResponse>({ customFieldErrors, onFailed, onValidationFailure }: RoutedSubmission<TResponse>) => {
+    const failure = customFieldErrorFailure<TResponse>(customFieldErrors);
+    if (!failure) return undefined;
+    await onFailed?.(failure);
+    await onValidationFailure?.(failure.validationResults);
+    return failure;
+};
+
+const executeRouted = async <TResponse>(
+    latest: RefObject<RoutedSubmission<TResponse>>,
+    executingRef: RefObject<boolean>,
+): Promise<ICommandResult<TResponse>> => {
+    if (executingRef.current || latest.current.isRunning()) return notRun<TResponse>();
+    executingRef.current = true;
+    try {
+        const failure = await refuseCustomFieldErrors(latest.current);
+        if (failure) return failure;
+        const result = await latest.current.submit();
+        if (result?.isSuccess) latest.current.publishResult(result);
+        return result ?? notRun<TResponse>();
+    } finally {
+        executingRef.current = false;
+    }
+};
+
 /**
  * Publishes the caller's `formRef` with `execute` routed through the dialog's own submission - the
  * transform, the confirmation and the in-flight lock the confirm button uses - instead of the form's
@@ -77,24 +103,7 @@ export const useRoutedFormHandle = <TResponse>(
     const executingRef = useRef(false);
 
     useImperativeHandle(formRef, () => ({
-        execute: async () => {
-            if (executingRef.current || latest.current.isRunning()) return notRun<TResponse>();
-            executingRef.current = true;
-            try {
-                const { customFieldErrors, onFailed, onValidationFailure } = latest.current;
-                const failure = customFieldErrorFailure<TResponse>(customFieldErrors);
-                if (failure) {
-                    await onFailed?.(failure);
-                    await onValidationFailure?.(failure.validationResults);
-                    return failure;
-                }
-                const result = await latest.current.submit();
-                if (result?.isSuccess) latest.current.publishResult(result);
-                return result ?? notRun<TResponse>();
-            } finally {
-                executingRef.current = false;
-            }
-        },
+        execute: () => executeRouted(latest, executingRef),
         get isExecuting() { return latest.current.isSubmitting || (innerRef?.current?.isExecuting ?? false); },
         get isValid() { return innerRef?.current?.isValid ?? false; },
         get isAuthorized() { return innerRef?.current?.isAuthorized ?? true; },
