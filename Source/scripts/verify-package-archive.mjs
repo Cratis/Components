@@ -311,11 +311,12 @@ const declarationBlocks = styles.match(/\{/gu)?.length ?? 0;
 // Measured when tabs, toggles, tags and breadcrumbs gained a forced-colors focus outline: raw 254040 (518 bytes over), one more declaration block. Raw and blocks move by the overage; gzip holds.
 // Measured when the Designsystemet bridge gained the secondary-button and Arc error mappings and the column sort buttons a forced-colors border and focus outline: raw 254357 (317 bytes over), two more declaration blocks. Raw and blocks move by the overage; gzip holds.
 // Measured when opt-in DataTable mobile cards joined: raw 256010 (1653 bytes over), 14 more declaration blocks. Raw and blocks move by the overage; gzip holds.
+// Measured when Canvas regions and notes became keyboard-focusable with a visible focus outline: raw 256272 (262 bytes over), two more declaration blocks. Raw and blocks move by the overage; gzip holds.
 // Never group a :has() selector with others: a browser without :has() drops the whole list.
 const styleBudget = {
-    rawBytes: 256010,
+    rawBytes: 256272,
     gzipBytes: 38 * 1024,
-    declarationBlocks: 1405,
+    declarationBlocks: 1407,
 };
 const exceeded = [
     styleBytes > styleBudget.rawBytes &&

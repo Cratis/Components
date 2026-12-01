@@ -55,6 +55,8 @@ const labels: CanvasControlsLabels = {
 <Canvas showMinimap controlsLabels={labels} onHelp={() => console.log('help')} />;
 ```
 
+The reset-zoom button shows the current zoom percentage, so its accessible name is the label followed by that percentage (for example `Reset Zoom, 100%`) and always contains the visible text; its tooltip stays the plain label.
+
 Fields left unset keep their literal English default. Components ships no i18n mechanism of its own, so a localized application passes translated strings through `controlsLabels`. For the help button, `helpTitle` takes priority over `labels.help`. The help button renders only when `onHelp` is set, and the minimap toggle only when `showMinimap` is true.
 
 ## `icons` — using your own icon set

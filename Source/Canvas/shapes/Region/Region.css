@@ -26,6 +26,11 @@
     cursor: grabbing;
 }
 
+.canvas-region:focus-visible {
+    outline: var(--cratis-focus-outline);
+    outline-offset: var(--cratis-focus-outline-offset);
+}
+
 .canvas-region--selected {
     border-color: rgba(100, 150, 240, 0.9);
 }
