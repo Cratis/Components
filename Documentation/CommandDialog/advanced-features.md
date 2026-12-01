@@ -163,7 +163,37 @@ If the form values change while an async `onBeforeExecute` is still pending, its
 
 ## Submitting Through `formRef`
 
-`formRef.current.execute()` submits the same way the confirm button does. It runs `onBeforeExecute` and `confirmBeforeExecute`, shares the dialog's busy state and submission lock, invokes the result callbacks, and closes the dialog on success. The promise resolves with the command result. It rejects when the command did not run: a submission or a dismissal is already in progress, or the confirmation was declined. `StepperCommandDialog` behaves the same.
+`formRef.current.execute()` runs the dialog's own submission, the one the confirm button runs. `StepperCommandDialog` behaves the same.
+
+A call that submits:
+
+- Runs `onBeforeExecute`, then `confirmBeforeExecute`, then the command.
+- Shares the dialog's busy state with the confirm button.
+- Invokes the result callbacks: `onSuccess` on success, and `onFailed`, `onException`, `onUnauthorized` and `onValidationFailure` as they apply to a failed result.
+- Closes the dialog with `DialogResult.Ok` on success, on the same terms as the confirm button: `onConfirm` or `onClose` can still keep it open.
+
+Because a successful `execute()` already closes the dialog, do not call `closeDialog` yourself afterwards. The dialog has closed with `DialogResult.Ok` and no response value by then, so a value passed to a second `closeDialog` call is lost.
+
+The promise resolves with the command result whenever the command ran, whether it succeeded or failed. It also resolves, with a result whose `isSuccess` is `false`, when the command did not run:
+
+| Situation | Resolved result | Callbacks |
+| --- | --- | --- |
+| A custom field error is set (`setCustomFieldError`, or a message returned from `onFieldValidate`) | `isValid` is `false`; `validationResults` holds one error per field with a message | `onFailed`, then `onValidationFailure` |
+| `confirmBeforeExecute` did not return `true` | `isValid` and `isAuthorized` are `true`, `hasExceptions` is `false`, no validation results | None |
+| The values changed while an async `onBeforeExecute` or the confirmation was pending | Same as above | None |
+| A submission is already running, from the confirm button or from an earlier `execute()` that has not settled, including its result callbacks | Same as above | None |
+| A cancel or close is still being decided | Same as above | None |
+
+Always check `isSuccess` on the resolved result before treating the call as a completed submission.
+
+The promise rejects only on a real error: the command, `onBeforeExecute` or a result callback throws. An error thrown by `confirmBeforeExecute` does not reject; it is reported through `onException`, or logged when there is none, and the call resolves as a submission that was not confirmed.
+
+```tsx
+const result = await formRef.current.execute();
+if (result.isSuccess) {
+    // The dialog has closed with DialogResult.Ok.
+}
+```
 
 ## Custom Inputs
 
