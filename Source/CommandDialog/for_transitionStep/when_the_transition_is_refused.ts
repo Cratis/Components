@@ -10,7 +10,6 @@ describe.each([
     ['the target is the current step', { index: 1 }],
     ['a linear stepper is navigated from its header', { index: 0, linear: true, fromHeader: true }],
     ['moving forward from an invalid step', { index: 2, isCurrentStepInvalid: true }],
-    ['there is no active step handler', { index: 2, onActiveStepChange: undefined }],
 ] as const)('when the transition is refused because %s', (_description, overrides) => {
     let context: ReturnType<typeof a_step_transition>;
 
@@ -22,4 +21,17 @@ describe.each([
     it('should not change the active step', () => context.onActiveStepChange.mock.calls.length.should.equal(0));
     it('should not change the visited steps', () => context.onVisitedStepsChange.mock.calls.length.should.equal(0));
     it('should not report a step change', () => context.onChangeStep.mock.calls.length.should.equal(0));
+});
+
+describe('when the transition is refused because there is no active step handler', () => {
+    let context: ReturnType<typeof a_step_transition>;
+
+    beforeEach(() => {
+        context = a_step_transition({ onActiveStepChange: undefined });
+        transitionStep(context.transition);
+    });
+
+    it('should not change the visited steps', () => context.onVisitedStepsChange.mock.calls.length.should.equal(0));
+    it('should not report a step change', () => context.onChangeStep.mock.calls.length.should.equal(0));
+    it('should leave the visited steps as they were', () => [...context.visitedSteps].should.deep.equal([0]));
 });
