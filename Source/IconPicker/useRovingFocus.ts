@@ -9,6 +9,58 @@ const itemAttribute = 'data-roving-index';
 const isRightToLeft = (element: HTMLElement) =>
     getComputedStyle(element).direction === 'rtl' || element.closest('[dir="rtl"]') !== null;
 
+const hasModifier = (event: KeyboardEvent<HTMLElement>) => event.altKey || event.ctrlKey || event.metaKey;
+
+/** Where a key press happens: the item's index, the row length, the item count and the key that moves forward. */
+interface RovingPosition {
+    index: number;
+    step: number;
+    count: number;
+    forward: string;
+}
+
+/** Right and Left name visual directions, so which one moves forward depends on the layout. */
+const horizontalMove = (key: string) => ({ index, forward }: RovingPosition) => (key === forward ? index + 1 : index - 1);
+
+/** Up and Down move a whole row, and only when there are rows. */
+const verticalMove = (rows: number) => ({ index, step }: RovingPosition) => (step > 0 ? index + rows * step : undefined);
+
+/** The item each key moves focus to, or undefined when the key does not move focus. */
+const keyMoves = new Map<string, (position: RovingPosition) => number | undefined>([
+    ['ArrowRight', horizontalMove('ArrowRight')],
+    ['ArrowLeft', horizontalMove('ArrowLeft')],
+    ['ArrowDown', verticalMove(1)],
+    ['ArrowUp', verticalMove(-1)],
+    ['Home', () => 0],
+    ['End', ({ count }) => count - 1],
+]);
+
+/** The index of the roving item an event happened in, or undefined when it happened outside the container's items. */
+const rovingIndexOf = (target: HTMLElement, container: HTMLElement | null) => {
+    const current = target.closest<HTMLElement>(`[${itemAttribute}]`);
+    if (!current || !container?.contains(current)) return undefined;
+    return Number(current.getAttribute(itemAttribute));
+};
+
+/** The item a key press moves focus to, or undefined when the press is left to the browser. */
+const nextRovingIndex = (event: KeyboardEvent<HTMLElement>, container: HTMLElement | null, columns: number, count: number) => {
+    if (hasModifier(event)) return undefined;
+    const index = rovingIndexOf(event.target as HTMLElement, container);
+    if (index === undefined || !container) return undefined;
+    const step = columns > 0 ? columns : 0;
+    // Right and Left name visual directions, so they swap places in a right-to-left layout.
+    const forward = isRightToLeft(container) ? 'ArrowLeft' : 'ArrowRight';
+    return keyMoves.get(event.key)?.({ index, step, count, forward });
+};
+
+const isWithinItems = (index: number, count: number) => index >= 0 && index < count;
+
+const isPastLastItem = (focusedIndex: number | undefined, count: number) => focusedIndex !== undefined && focusedIndex >= count;
+
+/** The tab stop falls back to the preferred item when the focused one is no longer in the list. */
+const resolveTabStop = (focusedIndex: number | undefined, count: number, preferredIndex: number) =>
+    focusedIndex !== undefined && focusedIndex < count ? focusedIndex : Math.min(Math.max(preferredIndex, 0), Math.max(count - 1, 0));
+
 /** What {@link useRovingFocus} hands to the container and each item. */
 export interface RovingFocus {
     /** The container the items live in. */
@@ -42,11 +94,10 @@ export const useRovingFocus = (count: number, columns: number, preferredIndex = 
     const containerRef = useRef<HTMLDivElement | null>(null);
     const [focusedIndex, setFocusedIndex] = useState<number | undefined>();
 
-    // The tab stop falls back to the preferred item when the focused one is no longer in the list.
-    const tabStop = focusedIndex !== undefined && focusedIndex < count ? focusedIndex : Math.min(Math.max(preferredIndex, 0), Math.max(count - 1, 0));
+    const tabStop = resolveTabStop(focusedIndex, count, preferredIndex);
 
     useEffect(() => {
-        if (focusedIndex !== undefined && focusedIndex >= count) setFocusedIndex(undefined);
+        if (isPastLastItem(focusedIndex, count)) setFocusedIndex(undefined);
     }, [count, focusedIndex]);
 
     const focusItem = (index: number) => {
@@ -57,37 +108,10 @@ export const useRovingFocus = (count: number, columns: number, preferredIndex = 
     };
 
     const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-        if (event.altKey || event.ctrlKey || event.metaKey) return;
-        const current = (event.target as HTMLElement).closest<HTMLElement>(`[${itemAttribute}]`);
-        if (!current || !containerRef.current?.contains(current)) return;
-        const index = Number(current.getAttribute(itemAttribute));
-        const step = columns > 0 ? columns : 0;
-        // Right and Left name visual directions, so they swap places in a right-to-left layout.
-        const forward = isRightToLeft(containerRef.current) ? 'ArrowLeft' : 'ArrowRight';
-        let next: number | undefined;
-        switch (event.key) {
-            case 'ArrowRight':
-            case 'ArrowLeft':
-                next = event.key === forward ? index + 1 : index - 1;
-                break;
-            case 'ArrowDown':
-                if (step > 0) next = index + step;
-                break;
-            case 'ArrowUp':
-                if (step > 0) next = index - step;
-                break;
-            case 'Home':
-                next = 0;
-                break;
-            case 'End':
-                next = count - 1;
-                break;
-            default:
-                return;
-        }
+        const next = nextRovingIndex(event, containerRef.current, columns, count);
         if (next === undefined) return;
         event.preventDefault();
-        if (next >= 0 && next < count) focusItem(next);
+        if (isWithinItems(next, count)) focusItem(next);
     };
 
     return {
