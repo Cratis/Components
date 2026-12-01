@@ -120,6 +120,15 @@ function controlBarPosition(placement: CanvasControlsProps['placement'], followV
         : { alignClass: 'cratis:items-start', style: { left: inset, transition } };
 }
 
+// The content marker is only set when the glass surface exists: with the plain pill nothing refracts
+// this subtree, and the marker would make every zoom-label update trigger a whole-page content-layer capture.
+function glassAttributes(usesPlainSurface: boolean, contentCaptureAttribute: string | undefined): Record<string, string> {
+    return {
+        className: `canvas-controls-glass${usesPlainSurface ? ' canvas-controls-glass--plain' : ''}`,
+        ...(!usesPlainSurface && contentCaptureAttribute ? { [contentCaptureAttribute]: 'true' } : {}),
+    };
+}
+
 // Poll the live zoom for the readout — only this small component re-renders, never the canvas.
 function useZoomReadout(getZoom: () => number): readonly [number, () => void] {
     const [displayZoom, setDisplayZoom] = useState(getZoom);
@@ -182,16 +191,8 @@ export const CanvasControls: React.FC<CanvasControlsProps> = ({
             )}
 
             {/* Control bar - on a glass surface like every other toolbar (a cheap backdrop-filter pill on
-                large boards, where a full-scene glass capture would stall interaction). The content marker
-                is only set when the glass surface exists: with the plain pill nothing refracts this
-                subtree, and the marker would make every zoom-label update trigger a whole-page
-                content-layer capture. */}
-            <div
-                className={`canvas-controls-glass${usesPlainSurface ? ' canvas-controls-glass--plain' : ''}`}
-                {...(!usesPlainSurface && contentCaptureAttribute
-                    ? { [contentCaptureAttribute]: 'true' }
-                    : {})}
-            >
+                large boards, where a full-scene glass capture would stall interaction). */}
+            <div {...glassAttributes(usesPlainSurface, contentCaptureAttribute)}>
                 {!usesPlainSurface && glassSurface}
                 <div className='canvas-controls-bar cratis:inline-flex cratis:flex-row cratis:items-center cratis:gap-1 cratis:px-2 cratis:py-1.5 cratis:rounded-2xl'>
                     {showMinimapToggle && (
