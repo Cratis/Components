@@ -44,19 +44,24 @@ const identifier = (): string => Math.random().toString(36).slice(2, 10) + Math.
 
 // ── JsonSchema → Property[] ─────────────────────────────────────────
 
-function vendorKeywords(node: SchemaNode, isProperty: boolean): Readonly<Record<string, unknown>> | undefined {
-    const entries = Object.entries(node).filter(([name, value]) => {
-        if (!name.startsWith('x-')) return false;
-        if (!isProperty) return true;
-        return name !== CONCEPT_KEYWORD && name !== KEY_KEYWORD && !(name === GENERATED_KEYWORD && value === true);
-    });
+type SchemaEntry = [string, unknown];
+
+const isVendorEntry = ([name]: SchemaEntry): boolean => name.startsWith('x-');
+
+const isUnmodeledVendorEntry = (entry: SchemaEntry): boolean => {
+    const [name, value] = entry;
+    return isVendorEntry(entry) && name !== CONCEPT_KEYWORD && name !== KEY_KEYWORD && !(name === GENERATED_KEYWORD && value === true);
+};
+
+function vendorKeywords(node: SchemaNode, include: (entry: SchemaEntry) => boolean = isVendorEntry): Readonly<Record<string, unknown>> | undefined {
+    const entries = Object.entries(node).filter(include);
     return entries.length > 0 ? Object.fromEntries(entries) : undefined;
 }
 
 function readItemKeywords(node: SchemaNode, type: PropertyType): Partial<SchemaOrderedProperty> {
     if (node.type !== 'array' || !isNode(node.items)) return {};
     const items = node.items;
-    const keywords = vendorKeywords(items, false);
+    const keywords = vendorKeywords(items);
     const standard = standardItemKeywords(items, type);
     return {
         [itemSchemaKeywordOrder]: Object.keys(items),
@@ -70,8 +75,8 @@ function requiredOrder(node: SchemaNode, type: PropertyType): Partial<SchemaOrde
     return order ? { [schemaRequiredOrder]: order } : {};
 }
 
-function readFlags(node: SchemaNode, type: PropertyType, isRequired: boolean): Partial<SchemaOrderedProperty> {
-    const keywords = vendorKeywords(node, true);
+function readFlags(node: SchemaNode, type: PropertyType, requiredFlag: Pick<Property, 'isRequired'>): Partial<SchemaOrderedProperty> {
+    const keywords = vendorKeywords(node, isUnmodeledVendorEntry);
     const standard = standardPropertyKeywords(node, type);
     return {
         [schemaKeywordOrder]: Object.keys(node),
@@ -81,7 +86,7 @@ function readFlags(node: SchemaNode, type: PropertyType, isRequired: boolean): P
         ...(keywords ? { vendorKeywords: keywords } : {}),
         ...(standard ? { schemaKeywords: standard } : {}),
         ...(node[GENERATED_KEYWORD] === true ? { isGenerated: true } : {}),
-        ...(isRequired ? { isRequired: true } : {}),
+        ...requiredFlag,
         ...(node[KEY_KEYWORD] === true ? { isKey: true } : {}),
     };
 }
@@ -90,7 +95,7 @@ function schemaPropertyToProperty(name: string, value: JsonSchemaProperty, requi
     const node = value as unknown as SchemaNode;
     const type = schemaPropertyType(node);
     const concept = node[CONCEPT_KEYWORD];
-    const flags = readFlags(node, type, required.has(name));
+    const flags = readFlags(node, type, required.has(name) ? { isRequired: true } : {});
 
     const container = (type === PropertyType.Object ? node : type === PropertyType.ObjectArray ? node.items : undefined) as
         | { properties?: Record<string, JsonSchemaProperty>; required?: string[] }
