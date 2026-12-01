@@ -91,17 +91,21 @@ describe('when reading tar entries', () => {
             ['package/after.js', 'after'],
         ]));
 
-    it.each([
-        ['a record without a value', `${paxRecord('comment', 'x')}5 xx\n${paxRecord('path', 'package/pax.js')}`, 'package/pax.js'],
-        ['an unreadable length', `abc ${paxRecord('path', 'package/pax.js')}`, 'package/header.js'],
-        ['a zero length', `0 path=package/pax.js\n${paxRecord('path', 'package/pax.js')}`, 'package/header.js'],
-        ['no length separator', 'path=package/pax.js', 'package/header.js'],
-    ])('should parse PAX records up to %s', (_, pax, name) => {
+    it('should skip a PAX record without a value', () =>
         entriesOf([
+            { name: 'PaxHeader', type: 'x', content: `${paxRecord('comment', 'x')}5 xx\n${paxRecord('path', 'package/pax.js')}` },
+            { name: 'package/header.js', content: 'content' },
+        ]).should.deep.equal([['package/pax.js', 'content']]));
+
+    it.each([
+        ['an unreadable length', `abc ${paxRecord('path', 'package/pax.js')}`],
+        ['a zero length', `0 path=package/pax.js\n${paxRecord('path', 'package/pax.js')}`],
+        ['no length separator', 'path=package/pax.js'],
+    ])('should refuse a PAX header with %s', (_, pax) =>
+        (() => entriesOf([
             { name: 'PaxHeader', type: 'x', content: pax },
             { name: 'package/header.js', content: 'content' },
-        ]).should.deep.equal([[name, 'content']]);
-    });
+        ])).should.throw(/Malformed PAX header record at byte \d+/));
 
     it('should keep the last content of a repeated name at its first position', () =>
         entriesOf([

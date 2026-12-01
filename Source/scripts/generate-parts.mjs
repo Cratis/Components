@@ -2,7 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 import { fileURLToPath } from 'node:url';
-import { writeFileSync } from 'node:fs';
+import { realpathSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 /**
@@ -1659,7 +1659,8 @@ export function generateParts() {
     return outputPath;
 }
 
-const isMainModule = process.argv[1] === fileURLToPath(import.meta.url);
+// Compare real paths so a symlinked entry path (for example /var -> /private/var) is still recognized.
+const isMainModule = process.argv[1] !== undefined && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
 if (isMainModule) {
     const generatedPath = generateParts();
     const componentCount = Object.keys(partDefinitions).length;

@@ -51,6 +51,7 @@ import {
     mkdirSync,
     existsSync,
     readFileSync,
+    realpathSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -146,13 +147,18 @@ const isModuleLike = (symbol) =>
 const moduleSourceFileOf = (symbol) =>
     isModuleLike(symbol) ? symbol.declarations?.find(ts.isSourceFile) : undefined;
 
-/** Resolves an export symbol through any chain of aliases to its real declaration. */
+/**
+ * Resolves an export symbol through any chain of aliases to its real declaration. Aliases are
+ * followed one step at a time because `checker.getAliasedSymbol` gives up (returning the
+ * unknown symbol) on a namespace import cycle between two barrels, which would hide
+ * every member behind it.
+ */
 function resolveAlias(checker, symbol) {
     let current = symbol;
     const seen = new Set();
     while ((current.flags & ts.SymbolFlags.Alias) !== 0 && !seen.has(current)) {
         seen.add(current);
-        current = checker.getAliasedSymbol(current);
+        current = checker.getImmediateAliasedSymbol(current) ?? checker.getAliasedSymbol(current);
     }
     return current;
 }
@@ -269,12 +275,23 @@ const ownPublicClassMembersOf = (checker, target) =>
 const ownEnumMembersOf = (checker, target) =>
     ownNamedMembersOf(checker, target, ts.isEnumDeclaration, (member) => [member.name]);
 
+/** Members of a type alias whose type is an object literal (`type X = { a: string }`). */
+function ownTypeLiteralMembersOf(checker, target) {
+    const members = [];
+    const seen = new Set();
+    for (const declaration of target.declarations ?? []) {
+        if (!ts.isTypeAliasDeclaration(declaration) || !ts.isTypeLiteralNode(declaration.type)) continue;
+        for (const member of declaration.type.members) addNamedSymbol(checker, member.name, members, seen);
+    }
+    return members;
+}
+
 function membersRequiringDocs(checker, target) {
-    if (
-        (target.flags & ts.SymbolFlags.Interface) !== 0 ||
-        (target.flags & ts.SymbolFlags.TypeAlias) !== 0
-    ) {
+    if ((target.flags & ts.SymbolFlags.Interface) !== 0) {
         return ownMembersOf(target);
+    }
+    if ((target.flags & ts.SymbolFlags.TypeAlias) !== 0) {
+        return ownTypeLiteralMembersOf(checker, target);
     }
     if ((target.flags & ts.SymbolFlags.Class) !== 0) {
         return ownPublicClassMembersOf(checker, target);
@@ -677,7 +694,8 @@ function selfTestUnreachableLocalExportIsIgnored() {
     const dir = makeFixture({
         'tsconfig.json': FIXTURE_TSCONFIG,
         'Widget/index.ts':
-            "/** Props for the Widget. */\nexport interface WidgetProps {\n    /** The label. */\n    label: string;\n}\nexport { formatLabel } from './internal';\n",
+            "/** Props for the Widget. */\nexport interface WidgetProps {\n    /** The label. */\n    label: string;\n}\nexport { formatLabel } from './format';\n",
+        'Widget/format.ts': '/** Formats a label. */\nexport const formatLabel = (label: string): string => label;\n',
         'Widget/internal.ts':
             '// No barrel re-exports this - relative-import-only helper.\nexport const helperNeverReExported = (x: string): string => x;\n',
     });
@@ -851,7 +869,8 @@ function main() {
     runRealCheck();
 }
 
-const isMainModule = process.argv[1] === fileURLToPath(import.meta.url);
+// Compare real paths so a symlinked entry path (for example /var -> /private/var) is still recognized.
+const isMainModule = process.argv[1] !== undefined && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
 if (isMainModule) {
     main();
 }

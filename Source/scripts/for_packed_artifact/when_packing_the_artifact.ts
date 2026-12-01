@@ -65,9 +65,9 @@ describe('when packing the artifact', () => {
         failureOf(() => packArtifact(packageDir, scratchRoot)).should.equal('`yarn pack` failed:\nprogress');
     });
 
-    it('should report undefined output when yarn cannot be started', () => {
+    it('should report why yarn could not be started', () => {
         process.env.PATH = path.join(directory, 'empty');
-        failureOf(() => packArtifact(packageDir, scratchRoot)).should.equal('`yarn pack` failed:\nundefined');
+        failureOf(() => packArtifact(packageDir, scratchRoot)).should.match(/^`yarn pack` failed:\n.*ENOENT/);
     });
 
     it('should fail when yarn pack succeeds without writing the tarball', () => {

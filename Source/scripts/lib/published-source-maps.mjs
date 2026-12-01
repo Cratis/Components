@@ -147,6 +147,7 @@ export function assertMappedToken(
 ) {
     const { generated, map } = mapFor(entries, entry);
     const line = generated.split('\n')[generatedLine - 1];
+    assert.ok(line !== undefined, `${entry} has no line ${generatedLine}`);
     const column = line.indexOf(token);
     assert.ok(column >= 0, `${entry}:${generatedLine} is missing ${token}`);
     const traceMap = new TraceMap(map);

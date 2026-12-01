@@ -61,7 +61,7 @@ describe('when finding missing docs', () => {
             ].join('\n'),
         }).should.deep.equal(['ListProps.tagged', 'hidden']));
 
-    it('should check type aliases but not their object literal members, functions and constants but skip default exports', () =>
+    it('should check type aliases and their object literal members, functions and constants but skip default exports', () =>
         symbolsMissingDocsIn({
             'Widget/index.ts': [
                 'export type Options = { size: number };',
@@ -73,7 +73,7 @@ describe('when finding missing docs', () => {
                 'export default function () {}',
                 '',
             ].join('\n'),
-        }).should.deep.equal(['Options', 'Size', 'run', 'value']));
+        }).should.deep.equal(['Options', 'Options.size', 'Size', 'run', 'value']));
 
     it('should check public class members and parameter properties but not private, protected or constructors', () =>
         symbolsMissingDocsIn({
@@ -166,11 +166,11 @@ describe('when finding missing docs', () => {
             'Widget/parts.ts': 'export const part = 1;\n',
         }).map(({ symbol }) => symbol).should.deep.equal(['First.part']));
 
-    it('should not reach into namespaces that re-export each other in a cycle', () =>
+    it('should check members behind namespaces that re-export each other in a cycle, once', () =>
         symbolsMissingDocsIn({
             'Widget/index.ts': 'import * as B from \'./b\';\nexport { B };\nexport const a = 1;\n',
             'Widget/b.ts': 'import * as A from \'./index\';\nexport { A };\nexport const b = 1;\n',
-        }).should.deep.equal(['a']));
+        }).should.deep.equal(['B.b', 'a']));
 
     it('should visit each reachable declaration once, with the name path and export reaching it', () => {
         const root = fixture({

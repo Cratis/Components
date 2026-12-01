@@ -82,6 +82,18 @@ describe('when running from the command line', () => {
             ].join('\n'),
         }));
 
+    it('should still run when started through a symlinked path', () => {
+        const root = widgetPackage('export interface WidgetProps {\n    label: string;\n}\n');
+        const link = `${root}-link`;
+        symlinkSync(root, link);
+        roots.push(link);
+
+        const result = run(link, '--skip-self-test');
+
+        result.status!.should.equal(1);
+        result.stderr.should.contain('2 public API doc gap(s) found:');
+    });
+
     it('should fail before checking docs when an exports entry has no source barrel', () =>
         run(packageWith({
             'package.json': manifest({ './Widget': subpath('Widget'), './Other': subpath('Other') }),
