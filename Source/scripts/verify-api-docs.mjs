@@ -409,11 +409,19 @@ function docGapsOf(checker, root, target, { namePaths, subpaths }) {
 
     const gaps = [];
     if (!hasDocComment(checker, target)) {
-        gaps.push(gapAt(target, symbol, 'missing TSDoc comment on the exported declaration'));
+        gaps.push(
+            gapAt(target, symbol, 'missing TSDoc comment on the exported declaration'),
+        );
     }
     for (const member of membersRequiringDocs(checker, target)) {
         if (hasDocComment(checker, member)) continue;
-        gaps.push(gapAt(member, `${symbol}.${member.name}`, 'missing TSDoc comment on the member'));
+        gaps.push(
+            gapAt(
+                member,
+                `${symbol}.${member.name}`,
+                'missing TSDoc comment on the member',
+            ),
+        );
     }
     return gaps;
 }
