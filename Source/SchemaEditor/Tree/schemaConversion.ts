@@ -44,19 +44,24 @@ const identifier = (): string => Math.random().toString(36).slice(2, 10) + Math.
 
 // ── JsonSchema → Property[] ─────────────────────────────────────────
 
-function vendorKeywords(node: SchemaNode, isProperty: boolean): Readonly<Record<string, unknown>> | undefined {
-    const entries = Object.entries(node).filter(([name, value]) => {
-        if (!name.startsWith('x-')) return false;
-        if (!isProperty) return true;
-        return name !== CONCEPT_KEYWORD && name !== KEY_KEYWORD && !(name === GENERATED_KEYWORD && value === true);
-    });
+type SchemaEntry = [string, unknown];
+
+const isVendorEntry = ([name]: SchemaEntry): boolean => name.startsWith('x-');
+
+const isUnmodeledVendorEntry = (entry: SchemaEntry): boolean => {
+    const [name, value] = entry;
+    return isVendorEntry(entry) && name !== CONCEPT_KEYWORD && name !== KEY_KEYWORD && !(name === GENERATED_KEYWORD && value === true);
+};
+
+function vendorKeywords(node: SchemaNode, include: (entry: SchemaEntry) => boolean = isVendorEntry): Readonly<Record<string, unknown>> | undefined {
+    const entries = Object.entries(node).filter(include);
     return entries.length > 0 ? Object.fromEntries(entries) : undefined;
 }
 
 function readItemKeywords(node: SchemaNode, type: PropertyType): Partial<SchemaOrderedProperty> {
     if (node.type !== 'array' || !isNode(node.items)) return {};
     const items = node.items;
-    const keywords = vendorKeywords(items, false);
+    const keywords = vendorKeywords(items);
     const standard = standardItemKeywords(items, type);
     return {
         [itemSchemaKeywordOrder]: Object.keys(items),
@@ -70,8 +75,8 @@ function requiredOrder(node: SchemaNode, type: PropertyType): Partial<SchemaOrde
     return order ? { [schemaRequiredOrder]: order } : {};
 }
 
-function readFlags(node: SchemaNode, type: PropertyType, isRequired: boolean): Partial<SchemaOrderedProperty> {
-    const keywords = vendorKeywords(node, true);
+function readFlags(node: SchemaNode, type: PropertyType, requiredFlag: Pick<Property, 'isRequired'>): Partial<SchemaOrderedProperty> {
+    const keywords = vendorKeywords(node, isUnmodeledVendorEntry);
     const standard = standardPropertyKeywords(node, type);
     return {
         [schemaKeywordOrder]: Object.keys(node),
@@ -81,16 +86,18 @@ function readFlags(node: SchemaNode, type: PropertyType, isRequired: boolean): P
         ...(keywords ? { vendorKeywords: keywords } : {}),
         ...(standard ? { schemaKeywords: standard } : {}),
         ...(node[GENERATED_KEYWORD] === true ? { isGenerated: true } : {}),
-        ...(isRequired ? { isRequired: true } : {}),
+        ...requiredFlag,
         ...(node[KEY_KEYWORD] === true ? { isKey: true } : {}),
     };
 }
 
-function schemaPropertyToProperty(name: string, value: JsonSchemaProperty, required: ReadonlySet<string>): Property {
+type SchemaPropertyEntry = [string, JsonSchemaProperty];
+
+function schemaPropertyToProperty([name, value]: SchemaPropertyEntry, required: ReadonlySet<string>): Property {
     const node = value as unknown as SchemaNode;
     const type = schemaPropertyType(node);
     const concept = node[CONCEPT_KEYWORD];
-    const flags = readFlags(node, type, required.has(name));
+    const flags = readFlags(node, type, required.has(name) ? { isRequired: true } : {});
 
     const container = (type === PropertyType.Object ? node : type === PropertyType.ObjectArray ? node.items : undefined) as
         | { properties?: Record<string, JsonSchemaProperty>; required?: string[] }
@@ -103,8 +110,7 @@ function schemaPropertyToProperty(name: string, value: JsonSchemaProperty, requi
             name,
             type,
             ...flags,
-            children: Object.entries(container.properties).map(([childName, child]) =>
-                schemaPropertyToProperty(childName, child, childRequired)),
+            children: Object.entries(container.properties).map(child => schemaPropertyToProperty(child, childRequired)),
         });
     }
 
@@ -125,38 +131,34 @@ function schemaPropertyToProperty(name: string, value: JsonSchemaProperty, requi
 export function jsonSchemaToProperties(schema: JsonSchema | undefined): Property[] {
     if (!schema?.properties) return [];
     const required = new Set(schema.required ?? []);
-    return Object.entries(schema.properties).map(([name, value]) => schemaPropertyToProperty(name, value, required));
+    return Object.entries(schema.properties).map(entry => schemaPropertyToProperty(entry, required));
 }
 
 // ── Property[] → JsonSchema ─────────────────────────────────────────
 
-function itemSchema(property: Property, type: string, extra: SchemaNode = {}): SchemaNode {
-    return { ...property.itemSchemaKeywords, type, ...extra, ...property.itemVendorKeywords };
+function itemSchema(property: Property, node: SchemaNode): SchemaNode {
+    return { ...property.itemSchemaKeywords, ...node, ...property.itemVendorKeywords };
 }
 
+function childrenSchema(property: Property): SchemaNode {
+    return objectSchema(property.children ?? [], (property as SchemaOrderedProperty)[schemaRequiredOrder]);
+}
+
+const schemaForType: Readonly<Partial<Record<PropertyType, (property: Property) => SchemaNode>>> = {
+    [PropertyType.Number]: () => ({ type: 'number' }),
+    [PropertyType.Boolean]: () => ({ type: 'boolean' }),
+    [PropertyType.Date]: () => ({ type: 'string', format: 'date' }),
+    [PropertyType.Time]: () => ({ type: 'string', format: 'time' }),
+    [PropertyType.UniqueIdentifier]: () => ({ type: 'string', format: 'uuid' }),
+    [PropertyType.Object]: property => ({ type: 'object', ...childrenSchema(property) }),
+    [PropertyType.StringArray]: property => ({ type: 'array', items: itemSchema(property, { type: 'string' }) }),
+    [PropertyType.NumberArray]: property => ({ type: 'array', items: itemSchema(property, { type: 'number' }) }),
+    [PropertyType.ObjectArray]: property => ({ type: 'array', items: itemSchema(property, { type: 'object', ...childrenSchema(property) }) }),
+};
+
 function primitiveSchema(property: Property): SchemaNode {
-    switch (property.type) {
-        case PropertyType.Number:
-            return { type: 'number' };
-        case PropertyType.Boolean:
-            return { type: 'boolean' };
-        case PropertyType.Date:
-            return { type: 'string', format: 'date' };
-        case PropertyType.Time:
-            return { type: 'string', format: 'time' };
-        case PropertyType.UniqueIdentifier:
-            return { type: 'string', format: 'uuid' };
-        case PropertyType.Object:
-            return { type: 'object', ...objectSchema(property.children ?? [], (property as SchemaOrderedProperty)[schemaRequiredOrder]) };
-        case PropertyType.StringArray:
-            return { type: 'array', items: itemSchema(property, 'string') };
-        case PropertyType.NumberArray:
-            return { type: 'array', items: itemSchema(property, 'number') };
-        case PropertyType.ObjectArray:
-            return { type: 'array', items: itemSchema(property, 'object', objectSchema(property.children ?? [], (property as SchemaOrderedProperty)[schemaRequiredOrder])) };
-        default:
-            return { type: 'string' };
-    }
+    const schema = Object.hasOwn(schemaForType, property.type) ? schemaForType[property.type] : undefined;
+    return schema?.(property) ?? { type: 'string' };
 }
 
 function orderedPrimitiveSchema(property: SchemaOrderedProperty): SchemaNode {
@@ -181,7 +183,8 @@ function propertySchema(property: SchemaOrderedProperty): JsonSchemaProperty {
 function objectSchema(properties: Property[], requiredOrder?: readonly string[]): { properties: Record<string, JsonSchemaProperty>; required?: string[] } {
     const schemaProperties: Record<string, JsonSchemaProperty> = {};
     for (const property of properties) {
-        schemaProperties[property.name] = propertySchema(property);
+        // Define rather than assign, so a property named `__proto__` stays an own property instead of setting the prototype.
+        Object.defineProperty(schemaProperties, property.name, { value: propertySchema(property), enumerable: true, writable: true, configurable: true });
     }
     const required = requiredInOriginalOrder(properties.filter(property => property.isRequired === true).map(property => property.name), requiredOrder);
     return { properties: schemaProperties, ...(required.length > 0 ? { required } : {}) };
@@ -202,7 +205,14 @@ export function propertiesToJsonSchema(properties: Property[], base: JsonSchema 
 
 // ── Pure tree edits ─────────────────────────────────────────────────
 
-function newProperty(siblings: Property[], type: PropertyType, existingCount: number, concept?: string): Property {
+interface NewPropertyRequest {
+    readonly siblings: Property[];
+    readonly type: PropertyType;
+    readonly existingCount: number;
+    readonly concept?: string;
+}
+
+function newProperty({ siblings, type, existingCount, concept }: NewPropertyRequest): Property {
     const base = isComplex(type) ? 'nested' : 'property';
     const name = concept ? uniquePropertyName(siblings, conceptPropertyName(concept)) : `${base}${existingCount + 1}`;
 
@@ -224,7 +234,7 @@ function newProperty(siblings: Property[], type: PropertyType, existingCount: nu
  * @returns The new tree.
  */
 export function addProperty(properties: Property[], type: PropertyType, existingCount: number, concept?: string): Property[] {
-    return [...properties, newProperty(properties, type, existingCount, concept)];
+    return [...properties, newProperty({ siblings: properties, type, existingCount, concept })];
 }
 
 /**
@@ -244,7 +254,7 @@ export function addChildProperty(
     concept?: string,
 ): Property[] {
     const siblings = findPropertyById(properties, parentId)?.children ?? [];
-    const child = newProperty(siblings, type, existingCount, concept);
+    const child = newProperty({ siblings, type, existingCount, concept });
     const insert = (level: Property[]): Property[] => level.map(property => {
         if (property.id === parentId) return copySchemaKeywordOrder(property, { ...property, children: [...(property.children ?? []), child] });
         return property.children ? copySchemaKeywordOrder(property, { ...property, children: insert(property.children) }) : property;
@@ -282,11 +292,12 @@ export function renameProperty(properties: Property[], targetId: string, newName
     return updateProperty(properties, targetId, property => copySchemaKeywordOrder(property, { ...property, name: newName }));
 }
 
-function retypedProperty(property: Property, newType: PropertyType, concept?: string): Property {
+function retypedProperty(property: Property, retype: Pick<Property, 'type' | 'concept'>): Property {
+    const newType = retype.type;
     const next: SchemaOrderedProperty = copySchemaKeywordOrder(property, {
         ...property,
         type: newType,
-        concept,
+        concept: retype.concept,
         children: isComplex(newType) ? (property.children ?? []) : undefined,
     });
     if (property.type !== newType) {
@@ -313,7 +324,7 @@ function retypedProperty(property: Property, newType: PropertyType, concept?: st
  * @returns The new tree.
  */
 export function changePropertyType(properties: Property[], targetId: string, newType: PropertyType, concept?: string): Property[] {
-    return updateProperty(properties, targetId, property => retypedProperty(property, newType, concept));
+    return updateProperty(properties, targetId, property => retypedProperty(property, { type: newType, concept }));
 }
 
 /**
