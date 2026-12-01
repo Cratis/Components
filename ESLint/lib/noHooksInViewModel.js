@@ -3,14 +3,20 @@ const HOOK_IDENTIFIER = /^use[A-Z0-9]/;
 // shape of a generated Arc query/command proxy hook — as well as bare `useX()` hooks.
 const HOOK_MEMBER = /^use([A-Z0-9]|$)/;
 
+// `@injectable` and `@di.injectable` both name `injectable`.
+const nameOfDecorator = (node) => {
+    if (node?.type === 'Identifier') return node.name;
+    if (node?.type === 'MemberExpression' && !node.computed && node.property?.type === 'Identifier') {
+        return node.property.name;
+    }
+    return undefined;
+};
+
 const decoratorName = (decorator) => {
     const expression = decorator.expression;
     if (!expression) return undefined;
-    if (expression.type === 'Identifier') return expression.name;
-    if (expression.type === 'CallExpression' && expression.callee?.type === 'Identifier') {
-        return expression.callee.name;
-    }
-    return undefined;
+    if (expression.type === 'CallExpression') return nameOfDecorator(expression.callee);
+    return nameOfDecorator(expression);
 };
 
 const hasInjectableDecorator = (classNode) => {
@@ -65,10 +71,19 @@ const hookName = (node) => {
 const isViewModelName = (name, registeredViewModels) =>
     /ViewModel$/.test(name) || registeredViewModels.has(name);
 
+// The variable an anonymous class expression is assigned to (`const FooViewModel = class { }`).
+const assignedName = (classNode) => {
+    const parent = classNode.parent;
+    if (classNode.type === 'ClassExpression' && parent?.type === 'VariableDeclarator' && parent.init === classNode) {
+        return parent.id?.type === 'Identifier' ? parent.id.name : undefined;
+    }
+    return undefined;
+};
+
 // A view model is named `*ViewModel`, decorated with `@injectable`, or registered via `withViewModel`.
 const isViewModel = (classNode, registeredViewModels) => {
-    const name = classNode.id?.name;
-    if (name && isViewModelName(name, registeredViewModels)) return true;
+    const names = [classNode.id?.name, assignedName(classNode)];
+    if (names.some((name) => name && isViewModelName(name, registeredViewModels))) return true;
     return hasInjectableDecorator(classNode);
 };
 
