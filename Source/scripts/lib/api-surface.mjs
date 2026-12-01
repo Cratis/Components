@@ -262,9 +262,9 @@ const qualified = (subpath, names) => names.map((name) => `${subpath}#${name}`);
 
 const compareExports = (differences, subpath, [before, after]) => {
     const names = Object.keys(before);
-    differences.removed.push(...qualified(subpath, names.filter((name) => !(name in after))));
-    differences.changed.push(...qualified(subpath, names.filter((name) => name in after && before[name] !== after[name])));
-    differences.added.push(...qualified(subpath, Object.keys(after).filter((name) => !(name in before))));
+    differences.removed.push(...qualified(subpath, names.filter((name) => !Object.hasOwn(after, name))));
+    differences.changed.push(...qualified(subpath, names.filter((name) => Object.hasOwn(after, name) && before[name] !== after[name])));
+    differences.added.push(...qualified(subpath, Object.keys(after).filter((name) => !Object.hasOwn(before, name))));
 };
 
 /**

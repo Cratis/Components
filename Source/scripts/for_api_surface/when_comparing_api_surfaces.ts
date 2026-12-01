@@ -38,6 +38,15 @@ describe('when comparing API surfaces', () => {
         expect(compareApiSurfaces({ './A': { a: 'a' } }, { './A': {} })).toEqual({ removed: ['./A#a'], changed: [], added: [] });
     });
 
+    it('should treat names that exist on Object.prototype as ordinary export names', () => {
+        expect(compareApiSurfaces({ './A': { a: 'a' } }, { './A': { a: 'a', toString: 'x', constructor: 'y' } }))
+            .toEqual({ removed: [], changed: [], added: ['./A#toString', './A#constructor'] });
+        expect(compareApiSurfaces({ './A': { toString: 'x', constructor: 'y' } }, { './A': {} }))
+            .toEqual({ removed: ['./A#toString', './A#constructor'], changed: [], added: [] });
+        expect(compareApiSurfaces({ './A': { toString: 'x' } }, { './A': { toString: 'z' } }))
+            .toEqual({ removed: [], changed: ['./A#toString'], added: [] });
+    });
+
     it('should report a whole subpath once rather than each of its exports', () => {
         expect(compareApiSurfaces({}, { './A': { a: 'a', b: 'b' } })).toEqual({ removed: [], changed: [], added: ['./A (new subpath)'] });
         expect(compareApiSurfaces({ './A': { a: 'a', b: 'b' } }, {})).toEqual({ removed: ['./A (subpath removed)'], changed: [], added: [] });
