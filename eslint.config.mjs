@@ -1,3 +1,6 @@
+// Copyright (c) Cratis. All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the project root for full license information.
+
 import eslint from '@eslint/js';
 import eslintReact from '@eslint-react/eslint-plugin';
 import typescriptEslint from '@typescript-eslint/eslint-plugin';
@@ -84,13 +87,24 @@ const defaultConfig = [
             '**/*.scss.d.ts',
             '**/tsconfig.*',
             '**/wallaby.js',
-            '**/*.js',
             '**/dist/**',
             '**/node_modules/**',
             '**/wwwroot/**',
             '**/templates/**',
             '**/Api/**',
-            '**/rollup.config.mjs'
+            // Flat config does not read .gitignore: keep generated, vendored and local-only output
+            // out of the lint now that plain JavaScript is linted.
+            '**/storybook-static/**',
+            '**/coverage/**',
+            '**/.rollup.cache/**',
+            '**/out/**',
+            '**/vite.*.js',
+            '.yarn/**',
+            '.cratis/**',
+            '.pi/**',
+            '.ai-work/**',
+            // Codemod input and expected output must stay byte-exact.
+            'Migrator/test/*fixtures/**'
         ],
     },
     {
@@ -114,6 +128,74 @@ const defaultConfig = [
         },
 
         settings: reactConfig.settings,
+    },
+    {
+        // Plain JavaScript (Node tooling, ESLint plugin, codemod, build configs) gets the core
+        // recommended rules and the house conventions, without the TypeScript and React rule set.
+        files: ['**/*.js', '**/*.mjs', '**/*.cjs'],
+        plugins: {
+            '@tony.ganchev': header,
+        },
+        languageOptions: {
+            globals: {
+                ...globals.node,
+            },
+            ecmaVersion: 'latest',
+        },
+        linterOptions: {
+            reportUnusedDisableDirectives: 'error',
+        },
+        rules: {
+            ...getRules(eslint.configs.recommended),
+            semi: [2, 'always'],
+            'no-unused-vars': [
+                'error',
+                {
+                    ignoreRestSiblings: true,
+                    argsIgnorePattern: '^_',
+                },
+            ],
+            '@tony.ganchev/header': rules['@tony.ganchev/header'],
+        },
+    },
+    {
+        // The root package.json declares no "type", so this script runs as CommonJS.
+        files: ['run-task-on-workspaces.js'],
+        languageOptions: {
+            sourceType: 'commonjs',
+        },
+    },
+    {
+        // Storybook configuration runs in the browser preview as well as in Node.
+        files: ['Source/.storybook/*.js'],
+        languageOptions: {
+            globals: {
+                ...globals.browser,
+            },
+        },
+    },
+    {
+        // Playwright evaluates these callbacks inside the Storybook page, where the DOM globals exist.
+        files: [
+            'Storybook/scripts/renderer-switch.mjs',
+            'Storybook/scripts/verify-composed-manager.mjs',
+        ],
+        languageOptions: {
+            globals: {
+                document: 'readonly',
+                location: 'readonly',
+            },
+        },
+    },
+    {
+        // These regexes mirror workflow YAML indentation literally so each line reads like the workflow.
+        files: [
+            'scripts/cleanup-pr-artifacts.test.mjs',
+            'scripts/javascript-build-gate.test.mjs',
+        ],
+        rules: {
+            'no-regex-spaces': 'off',
+        },
     },
     {
         // Storybook render callbacks are React render functions, but their required lowercase

@@ -137,7 +137,7 @@ export async function publishRelease(directory, version, { lookup = lookupReleas
         try {
             await publishEntry(directory, entry, { lookup, publish });
         } catch (error) {
-            throw new Error(`Error publishing workspace '${entry.name}' at ${entry.version}. Publication stopped. ${error.message}`);
+            throw new Error(`Error publishing workspace '${entry.name}' at ${entry.version}. Publication stopped. ${error.message}`, { cause: error });
         }
     }
 }

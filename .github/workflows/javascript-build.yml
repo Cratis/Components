@@ -33,6 +33,7 @@ on:
             - 'release.md'
             - 'run-task-on-workspaces.js'
             - 'package.json'
+            - 'eslint.config.mjs'
             - 'rollup.config.mjs'
             - 'yarn.lock'
             - '.yarnrc.yml'
@@ -322,6 +323,10 @@ jobs:
               with:
                   path: .yarn/cache
                   key: ${{ steps.yarn-cache.outputs.cache-primary-key }}
+
+            # ESLint, Migrator, scripts, Documentation and Storybook scripts belong to no workspace lint.
+            - name: Lint tooling JavaScript
+              run: yarn lint:tooling
 
             - name: Root tooling, policy, and workspace checks
               run: |
