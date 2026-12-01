@@ -197,6 +197,85 @@ function typingLabel(
     return labels?.typingSeveral ?? 'Several people are typing';
 }
 
+type CratisIcon = ReturnType<typeof useCratisIcon>;
+
+function renderHeader(
+    title: string,
+    onClose: () => void,
+    labels: ChatLabels | undefined,
+    icon: CratisIcon,
+) {
+    return (
+        <div className='chat-panel-header'>
+            <span className='chat-panel-title'>{title}</span>
+            <button
+                type='button'
+                className='chat-panel-close'
+                onClick={onClose}
+                title={labels?.close ?? 'Close'}
+                aria-label={labels?.closePanel ?? 'Close panel'}
+            >
+                {icon('close', '×')}
+            </button>
+        </div>
+    );
+}
+
+function emptyText(labels: ChatLabels | undefined): string {
+    return labels?.noComments ?? 'No comments yet. Be the first!';
+}
+
+interface MessageRenderContext {
+    currentUserId?: Guid;
+    onReact?: (messageId: Guid, emoji: string) => void;
+    onAct?: (messageId: Guid) => void;
+    canAct?: (message: ChatMessage) => boolean;
+    quickReply: (authorName: string) => void;
+    buildAvatarUrl?: (params: BuildAvatarUrlParams) => string;
+    buildReportUrl?: (details: FailedReplyReportDetails) => string;
+    labels?: ChatLabels;
+}
+
+function actionFor(message: ChatMessage, context: MessageRenderContext) {
+    const { onAct, canAct } = context;
+    return onAct && (canAct?.(message) ?? true) ? onAct : undefined;
+}
+
+function renderMessage(
+    message: ChatMessage,
+    { showAuthor, showTimestamp }: MessageRenderInfo,
+    context: MessageRenderContext,
+) {
+    // A turn that ended in failure is not something its author said, so it never becomes
+    // a bubble — it stands where the answer would have been and says so.
+    if (message.failureDetail !== undefined) {
+        return (
+            <FailedReply
+                key={message.id.toString()}
+                message={message}
+                buildReportUrl={context.buildReportUrl}
+                labels={context.labels?.failedReply}
+            />
+        );
+    }
+
+    return (
+        <ChatMessageBubble
+            key={message.id.toString()}
+            message={message}
+            showAuthor={showAuthor}
+            showTimestamp={showTimestamp}
+            formattedTimestamp={formatTimestamp(message.timestamp)}
+            currentUserId={context.currentUserId}
+            onReact={context.onReact}
+            onQuickReply={context.quickReply}
+            onAct={actionFor(message, context)}
+            buildAvatarUrl={context.buildAvatarUrl}
+            labels={context.labels?.messageBubble}
+        />
+    );
+}
+
 /**
  * The full conversation panel — messages, composer, typing indicator, and reactions. It renders
  * message bubbles, the composer row, and the typing indicator, and coordinates reactions/quick-reply/action
@@ -246,65 +325,31 @@ export const Chat: React.FC<ChatProps> = ({
     const quickReply = (authorName: string) =>
         composerRef.current?.prefill(`@${authorName} `);
 
+    const messageContext: MessageRenderContext = {
+        currentUserId,
+        onReact,
+        onAct,
+        canAct,
+        quickReply,
+        buildAvatarUrl,
+        buildReportUrl,
+        labels,
+    };
+
     return (
         <div
             className={`chat-panel${isDocked ? ' chat-panel--docked' : ''}`}
             onClick={(event) => event.stopPropagation()}
         >
-            {!isDocked && (
-                <div className='chat-panel-header'>
-                    <span className='chat-panel-title'>{resolvedTitle}</span>
-                    <button
-                        type='button'
-                        className='chat-panel-close'
-                        onClick={onClose}
-                        title={labels?.close ?? 'Close'}
-                        aria-label={labels?.closePanel ?? 'Close panel'}
-                    >
-                        {icon('close', '×')}
-                    </button>
-                </div>
-            )}
+            {!isDocked && renderHeader(resolvedTitle, onClose, labels, icon)}
 
             <div className='chat-panel-messages'>
                 {messages.length === 0 && (
-                    <p className='chat-panel-empty'>
-                        {labels?.noComments ?? 'No comments yet. Be the first!'}
-                    </p>
+                    <p className='chat-panel-empty'>{emptyText(labels)}</p>
                 )}
-                {messages.map((message, index) => {
-                    // A turn that ended in failure is not something its author said, so it never becomes
-                    // a bubble — it stands where the answer would have been and says so.
-                    if (message.failureDetail !== undefined) {
-                        return (
-                            <FailedReply
-                                key={message.id.toString()}
-                                message={message}
-                                buildReportUrl={buildReportUrl}
-                                labels={labels?.failedReply}
-                            />
-                        );
-                    }
-
-                    const { showAuthor, showTimestamp } = renderInfo[index];
-                    return (
-                        <ChatMessageBubble
-                            key={message.id.toString()}
-                            message={message}
-                            showAuthor={showAuthor}
-                            showTimestamp={showTimestamp}
-                            formattedTimestamp={formatTimestamp(message.timestamp)}
-                            currentUserId={currentUserId}
-                            onReact={onReact}
-                            onQuickReply={quickReply}
-                            onAct={
-                                onAct && (canAct?.(message) ?? true) ? onAct : undefined
-                            }
-                            buildAvatarUrl={buildAvatarUrl}
-                            labels={labels?.messageBubble}
-                        />
-                    );
-                })}
+                {messages.map((message, index) =>
+                    renderMessage(message, renderInfo[index], messageContext),
+                )}
                 <TypingIndicator
                     authors={typingAuthors}
                     label={typingLabel(typingAuthors, labels)}

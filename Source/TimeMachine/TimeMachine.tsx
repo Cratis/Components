@@ -2,13 +2,14 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 import type React from 'react';
-import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
+import { useState, useCallback, useRef, useMemo } from 'react';
 import type { Version } from './types';
 import { ReadModelView } from './ReadModelView';
 import { EventsView, SelectedEventSequenceNumbersContext } from './EventsView';
 import { type TimeMachineLabels, defaultTimeMachineLabels } from './TimeMachineLabels';
 import { FaBoxArchive, FaList } from 'react-icons/fa6';
 import { useLocale } from 'react-aria-components/I18nProvider';
+import { useWheelVersionNavigation } from './useWheelVersionNavigation';
 
 enum ViewModes {
     ReadModel = 'ReadModel',
@@ -35,6 +36,87 @@ export interface TimeMachineProps {
     labels?: Partial<TimeMachineLabels>;
 }
 
+interface ViewButton {
+    mode: ViewModes;
+    label: string;
+    icon: React.ReactNode;
+}
+
+function renderViewButton(
+    { mode, label, icon }: ViewButton,
+    viewMode: ViewModes,
+    setViewMode: (mode: ViewModes) => void,
+) {
+    return (
+        <button
+            type='button'
+            className={`view-button ${viewMode === mode ? 'active' : ''}`}
+            onClick={() => setViewMode(mode)}
+            aria-label={label}
+            title={label}
+            data-selected={viewMode === mode || undefined}
+            data-pressed={viewMode === mode || undefined}
+        >
+            {icon}
+        </button>
+    );
+}
+
+function renderViewSwitcher(
+    viewMode: ViewModes,
+    setViewMode: (mode: ViewModes) => void,
+    l: TimeMachineLabels,
+) {
+    return (
+        <div className='view-switcher'>
+            {renderViewButton(
+                { mode: ViewModes.ReadModel, label: l.readModelView, icon: <FaBoxArchive aria-hidden='true' /> },
+                viewMode,
+                setViewMode,
+            )}
+            {renderViewButton(
+                { mode: ViewModes.Events, label: l.eventsView, icon: <FaList aria-hidden='true' /> },
+                viewMode,
+                setViewMode,
+            )}
+        </div>
+    );
+}
+
+function renderNavigation(
+    selectedIndex: number,
+    versionCount: number,
+    onSelect: (index: number) => void,
+    l: TimeMachineLabels,
+) {
+    const isFirst = selectedIndex === 0;
+    const isLast = selectedIndex === versionCount - 1;
+    return (
+        <div className='navigation-controls'>
+            <button
+                type='button'
+                className='nav-button prev'
+                disabled={isFirst}
+                onClick={() => onSelect(Math.max(0, selectedIndex - 1))}
+                aria-label={l.previousVersion}
+                data-disabled={isFirst || undefined}
+            >
+                ‹
+            </button>
+            <button
+                type='button'
+                className='nav-button next'
+                disabled={isLast}
+                onClick={() => onSelect(Math.min(versionCount - 1, selectedIndex + 1))}
+                aria-label={l.nextVersion}
+                data-disabled={isLast || undefined}
+            >
+                ›
+            </button>
+        </div>
+    );
+}
+
 /**
  * A version slider/timeline component that lets a user scrub through historical snapshots
  * of an event-sourced entity. Supports two view modes: read-model snapshots (with a
@@ -54,7 +136,6 @@ export const TimeMachine: React.FC<TimeMachineProps> = ({
     const [isHoveringCard, setIsHoveringCard] = useState(false);
     const [viewMode, setViewMode] = useState<ViewModes>(ViewModes.ReadModel);
     const containerRef = useRef<HTMLDivElement>(null);
-    const scrollAccumulatorRef = useRef(0);
 
     const handleVersionSelect = useCallback(
         (index: number) => {
@@ -69,61 +150,15 @@ export const TimeMachine: React.FC<TimeMachineProps> = ({
     }, []);
 
     // Handle trackpad two-finger scroll gesture
-    useEffect(() => {
-        if (viewMode !== ViewModes.ReadModel) {
-            return;
-        }
-
-        const container = containerRef.current;
-        if (!container) return;
-
-        const handleWheel = (e: WheelEvent) => {
-            // Only handle navigation when not hovering over a card
-            if (isHoveringCard) {
-                return; // Allow normal scrolling within cards
-            }
-
-            // Prevent default scrolling behavior
-            e.preventDefault();
-
-            // Use deltaX for horizontal scroll, fallback to deltaY for vertical
-            // Most trackpads send horizontal delta for two-finger swipe
-            const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-
-            // Accumulate scroll delta
-            scrollAccumulatorRef.current += delta;
-
-            // Check if we've accumulated enough scroll to change version
-            if (Math.abs(scrollAccumulatorRef.current) >= scrollSensitivity) {
-                const direction = scrollAccumulatorRef.current > 0 ? 1 : -1;
-                const newIndex = Math.max(
-                    0,
-                    Math.min(versions.length - 1, selectedIndex + direction),
-                );
-
-                if (newIndex !== selectedIndex) {
-                    setSelectedIndex(newIndex);
-                    onVersionChange?.(newIndex);
-                }
-
-                // Reset accumulator after version change
-                scrollAccumulatorRef.current = 0;
-            }
-        };
-
-        container.addEventListener('wheel', handleWheel, { passive: false });
-
-        return () => {
-            container.removeEventListener('wheel', handleWheel);
-        };
-    }, [
-        versions.length,
-        selectedIndex,
-        onVersionChange,
-        scrollSensitivity,
+    useWheelVersionNavigation({
+        containerRef,
+        enabled: viewMode === ViewModes.ReadModel,
         isHoveringCard,
-        viewMode,
-    ]);
+        versionCount: versions.length,
+        selectedIndex,
+        scrollSensitivity,
+        onSelect: handleVersionSelect,
+    });
 
     // Calculate the display index - either hovered or selected
     // (not used in this component; ReadModelView computes its own display index)
@@ -148,30 +183,7 @@ export const TimeMachine: React.FC<TimeMachineProps> = ({
     return (
         <div className='time-machine' ref={containerRef}>
             {/* View Switcher */}
-            <div className='view-switcher'>
-                <button
-                    type='button'
-                    className={`view-button ${viewMode === ViewModes.ReadModel ? 'active' : ''}`}
-                    onClick={() => setViewMode(ViewModes.ReadModel)}
-                    aria-label={l.readModelView}
-                    title={l.readModelView}
-                    data-selected={viewMode === ViewModes.ReadModel || undefined}
-                    data-pressed={viewMode === ViewModes.ReadModel || undefined}
-                >
-                    <FaBoxArchive aria-hidden='true' />
-                </button>
-                <button
-                    type='button'
-                    className={`view-button ${viewMode === ViewModes.Events ? 'active' : ''}`}
-                    onClick={() => setViewMode(ViewModes.Events)}
-                    aria-label={l.eventsView}
-                    title={l.eventsView}
-                    data-selected={viewMode === ViewModes.Events || undefined}
-                    data-pressed={viewMode === ViewModes.Events || undefined}
-                >
-                    <FaList aria-hidden='true' />
-                </button>
-            </div>
+            {renderViewSwitcher(viewMode, setViewMode, l)}
 
             {/* Render the appropriate view */}
             {viewMode === ViewModes.ReadModel ? (
@@ -203,36 +215,8 @@ export const TimeMachine: React.FC<TimeMachineProps> = ({
             )}
 
             {/* Navigation arrows - only show in ReadModel view */}
-            {viewMode === ViewModes.ReadModel && (
-                <div className='navigation-controls'>
-                    <button
-                        type='button'
-                        className='nav-button prev'
-                        disabled={selectedIndex === 0}
-                        onClick={() =>
-                            handleVersionSelect(Math.max(0, selectedIndex - 1))
-                        }
-                        aria-label={l.previousVersion}
-                        data-disabled={selectedIndex === 0 || undefined}
-                    >
-                        ‹
-                    </button>
-                    <button
-                        type='button'
-                        className='nav-button next'
-                        disabled={selectedIndex === versions.length - 1}
-                        onClick={() =>
-                            handleVersionSelect(
-                                Math.min(versions.length - 1, selectedIndex + 1),
-                            )
-                        }
-                        aria-label={l.nextVersion}
-                        data-disabled={selectedIndex === versions.length - 1 || undefined}
-                    >
-                        ›
-                    </button>
-                </div>
-            )}
+            {viewMode === ViewModes.ReadModel &&
+                renderNavigation(selectedIndex, versions.length, handleVersionSelect, l)}
         </div>
     );
 };
