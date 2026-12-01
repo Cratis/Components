@@ -7,6 +7,22 @@ import type { OrderedItemLabels } from './OrderedItemLabels';
 import type { OrderedItemValidation } from './OrderedItemValidation';
 import { resolveOrderedItemFieldAccess } from './resolveOrderedItemFieldAccess';
 
+const isMessage = (message: unknown): message is string =>
+    typeof message === 'string' && message.length > 0;
+
+const requiresLabel = (item: OrderedItem, capabilities: OrderedItemCapabilities): boolean =>
+    resolveOrderedItemFieldAccess(capabilities, 'label') === 'editable' && item.label.trim().length === 0;
+
+const addHostMessages = (messages: OrderedItemValidation, supplied: OrderedItemValidation | undefined): void => {
+    if (!supplied) return;
+    for (const [key, message] of Object.entries(supplied)) {
+        const field = key as keyof OrderedItemValidation;
+        if (isMessage(message) && messages[field] === undefined) {
+            messages[field] = message;
+        }
+    }
+};
+
 /**
  * Validates an item as it would be after a change: first the rules the editor owns, then the host's.
  * The result is empty when the item is valid.
@@ -25,20 +41,13 @@ export const validateOrderedItem = <TItem extends OrderedItem>(
     validate?: (item: TItem, items: ReadonlyArray<TItem>) => OrderedItemValidation | undefined,
 ): OrderedItemValidation => {
     const messages: OrderedItemValidation = {};
-    if (resolveOrderedItemFieldAccess(capabilities, 'label') === 'editable' && item.label.trim().length === 0) {
+    if (requiresLabel(item, capabilities)) {
         messages.label = labels.labelRequired;
     }
-    const supplied = validate?.(item, items);
-    if (supplied) {
-        for (const [key, message] of Object.entries(supplied)) {
-            if (typeof message === 'string' && message.length > 0 && messages[key as keyof OrderedItemValidation] === undefined) {
-                messages[key as keyof OrderedItemValidation] = message;
-            }
-        }
-    }
+    addHostMessages(messages, validate?.(item, items));
     return messages;
 };
 
 /** Whether a validation result holds any message. */
 export const hasOrderedItemValidation = (validation: OrderedItemValidation | undefined): boolean =>
-    validation !== undefined && Object.values(validation).some((message) => typeof message === 'string' && message.length > 0);
+    validation !== undefined && Object.values(validation).some((message) => isMessage(message));
