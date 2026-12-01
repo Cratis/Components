@@ -99,3 +99,23 @@ describe('when a typed name is followed directly by an accented letter', () => {
 
     it('should not count the mention', () => mentioned.should.have.lengthOf(0));
 });
+
+describe.each([
+    ['a letter', 'ask @Alex\u{10400}'],
+    ['a digit', 'ask @Alex\u{1D7D9}'],
+])('when a picked mention is followed by %s outside the Basic Multilingual Plane', (_kind, text) => {
+    const mentioned = resolveMentions(
+        text,
+        [{ start: 4, end: 9, candidate: secondAlex }],
+        [firstAlex, secondAlex, scout],
+        identify,
+    );
+
+    it('should not count the mention', () => mentioned.should.have.lengthOf(0));
+});
+
+describe('when a typed name is followed by a letter outside the Basic Multilingual Plane', () => {
+    const mentioned = resolveMentions('ask @Scout\u{10400}', [], [scout], identify);
+
+    it('should not count the mention', () => mentioned.should.have.lengthOf(0));
+});

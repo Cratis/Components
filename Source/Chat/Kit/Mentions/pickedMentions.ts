@@ -2,7 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 import { findMentionRanges } from './findMentionRanges';
-import { closesMention } from './mentionBoundary';
+import { isBoundedAsMention } from './mentionBoundary';
 
 /**
  * A mention the user picked from the suggestions, remembered with where it sits in the draft so
@@ -144,17 +144,9 @@ export const rebasePickedMentions = <TCandidate extends { name: string }>(
 const stillReads = <TCandidate extends { name: string }>(
     text: string,
     pick: PickedMention<TCandidate>,
-): boolean => {
-    if (text.slice(pick.start, pick.end).toLowerCase() !== `@${pick.candidate.name.toLowerCase()}`) {
-        return false;
-    }
-    const previous = pick.start === 0 ? undefined : text[pick.start - 1];
-    const next = text[pick.end];
-    return (
-        (previous === undefined || /\s/.test(previous)) &&
-        closesMention(next)
-    );
-};
+): boolean =>
+    text.slice(pick.start, pick.end).toLowerCase() === `@${pick.candidate.name.toLowerCase()}` &&
+    isBoundedAsMention(text, pick.start, pick.end);
 
 /**
  * Reduces a draft to who it mentions. Picked mentions count as the candidate that was picked;

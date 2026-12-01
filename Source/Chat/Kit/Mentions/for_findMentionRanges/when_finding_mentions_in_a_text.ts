@@ -57,3 +57,18 @@ describe('when a name continues into an accented letter', () => {
 
     it('should not find a mention of the shorter name', () => ranges.should.have.lengthOf(0));
 });
+
+describe.each([
+    ['a letter', 'hi @Alex\u{10400} there'],
+    ['a digit', 'hi @Alex\u{1D7D9} there'],
+])('when a name continues into %s outside the Basic Multilingual Plane', (_kind, text) => {
+    const ranges = findMentionRanges(text, [{ name: 'Alex' }]);
+
+    it('should not find a mention of the shorter name', () => ranges.should.have.lengthOf(0));
+});
+
+describe('when a name is followed by a symbol outside the Basic Multilingual Plane', () => {
+    const ranges = findMentionRanges('hi @Alex\u{1F600} there', [{ name: 'Alex' }]);
+
+    it('should find the mention', () => ranges.should.have.lengthOf(1));
+});
