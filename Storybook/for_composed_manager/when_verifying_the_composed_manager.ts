@@ -167,8 +167,9 @@ describe('when verifying the composed manager', () => {
         ['the switch target renderer is missing', { withoutAdapter: 'cratis-primereact10' }, 'The composed manager link verification requires an adapter source and the PrimeReact 10 target.'],
         ['a link is undocumented', { undocumentedLink: previewLink('cratis-mui') }, `Documentation/storybook.mdx is missing the verified story link '${previewLink('cratis-mui')}'; check for a renamed or missing story.`],
         ['the manager is not built', { withoutManager: true }, 'Build the composed Storybook before verifying its manager.'],
-    ])('should fail before opening a browser when %s', (_, fault, error) =>
-        run(composedStorybook(fault)).should.deep.equal({ status: 1, stdout: [], error }), 60_000);
+    ])('should fail before opening a browser when %s', (_, fault, error) => {
+        run(composedStorybook(fault)).should.deep.equal({ status: 1, stdout: [], error });
+    }, 60_000);
 
     withBrowser('should fail when an unsupported link selects a renderer', () =>
         run(composedStorybook({ unsupportedSelectsFirst: true })).should.deep.equal({
@@ -205,7 +206,7 @@ describe('when verifying the composed manager', () => {
     withBrowser.each([
         ['its story', '?id=renamed'],
         ['its renderer', `/renderers/cratis-mui/iframe.html?id=${storyId}`],
-    ])('should fail a direct preview that does not keep %s', (_, previewRewritesTo) =>
+    ])('should fail a direct preview that does not keep %s', (_, previewRewritesTo) => {
         run(composedStorybook({ previewRewritesTo })).should.deep.equal({
             status: 1,
             stdout: [
@@ -214,5 +215,6 @@ describe('when verifying the composed manager', () => {
                 `Verified iframe-embedded composed manager: ${managerLink('cratis-mui', true)} -> cratis-mui / ${storyId}.`,
             ],
             error: `cratis-built-in direct preview (${previewLink('cratis-built-in')}) did not resolve 'cratis-built-in' story '${storyId}': Preview URL did not preserve 'cratis-built-in' and '${storyId}'.`,
-        }), 120_000);
+        });
+    }, 120_000);
 });
