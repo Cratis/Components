@@ -1529,6 +1529,16 @@ export const dynamicPartExpressions = [
         parts: ['trigger'],
         preservesChildPart: true,
     },
+    {
+        file: 'DataTables/DataTableBody.tsx',
+        expression: '`${part}-row`',
+        parts: ['failure-row', 'loading-row', 'empty-row'],
+    },
+    {
+        file: 'DataTables/DataTableBody.tsx',
+        expression: '`${part}-cell`',
+        parts: ['failure-cell', 'loading-cell', 'empty-cell'],
+    },
 ];
 
 /** Exact dynamic test selectors and the concrete values supplied by their fixtures. */

@@ -52,55 +52,68 @@ const messageCellProps = <TAttributes extends { className?: string }>(
     className: cellClassName(className, attributes),
 });
 
-const renderFailureRow = (
-    status: DataTableStatus,
-    pt: DataTableParts,
-    columnCount: number,
-    messages: DataTableMessages,
-) => (
-    <tr
-        key={status}
-        {...messageProps('cratis-datatable__failure-row', pt.failureRow)}
-        data-cratis-part='failure-row'
-        data-reason={status}
-    >
-        <td
-            {...messageCellProps('cratis-datatable__failure-cell', pt.failureCell, columnCount)}
-            data-cratis-part='failure-cell'
-        >
-            <div role='alert'>{failureMessage(status, messages)}</div>
-        </td>
-    </tr>
-);
+interface MessageRowOptions {
+    /** The part name; also the BEM element prefix of the row and cell. */
+    part: 'failure' | 'loading' | 'empty';
+    rowAttributes: DataTableParts['failureRow'];
+    cellAttributes: DataTableParts['failureCell'];
+    columnCount: number;
+    content: ReactNode;
+    /** Extra attributes for the row, rendered after the part attribute. */
+    rowExtras?: Record<string, string>;
+    /** The element's key, when the row replaces another message row. */
+    key?: string;
+}
 
-const renderLoadingRow = (status: DataTableStatus, pt: DataTableParts, columnCount: number, messages: DataTableMessages) => (
+const renderMessageRow = ({ part, rowAttributes, cellAttributes, columnCount, content, rowExtras, key }: MessageRowOptions) => (
     <tr
-        key={status}
-        {...messageProps('cratis-datatable__loading-row', pt.loadingRow)}
-        data-cratis-part='loading-row'
+        key={key}
+        {...messageProps(`cratis-datatable__${part}-row`, rowAttributes)}
+        data-cratis-part={`${part}-row`}
+        {...rowExtras}
     >
         <td
-            {...messageCellProps('cratis-datatable__loading-cell', pt.loadingCell, columnCount)}
-            data-cratis-part='loading-cell'
-        >
-            <div role='status'>{messages.resolvedLoadingMessage}</div>
-        </td>
-    </tr>
-);
-
-const renderEmptyRow = (pt: DataTableParts, columnCount: number, content: ReactNode) => (
-    <tr
-        {...messageProps('cratis-datatable__empty-row', pt.emptyRow)}
-        data-cratis-part='empty-row'
-    >
-        <td
-            {...messageCellProps('cratis-datatable__empty-cell', pt.emptyCell, columnCount)}
-            data-cratis-part='empty-cell'
+            {...messageCellProps(`cratis-datatable__${part}-cell`, cellAttributes, columnCount)}
+            data-cratis-part={`${part}-cell`}
         >
             {content}
         </td>
     </tr>
 );
+
+const renderFailureRow = (
+    status: DataTableStatus,
+    pt: DataTableParts,
+    columnCount: number,
+    messages: DataTableMessages,
+) => renderMessageRow({
+    part: 'failure',
+    rowAttributes: pt.failureRow,
+    cellAttributes: pt.failureCell,
+    columnCount,
+    content: <div role='alert'>{failureMessage(status, messages)}</div>,
+    rowExtras: { 'data-reason': status },
+    key: status,
+});
+
+const renderLoadingRow = (status: DataTableStatus, pt: DataTableParts, columnCount: number, messages: DataTableMessages) =>
+    renderMessageRow({
+        part: 'loading',
+        rowAttributes: pt.loadingRow,
+        cellAttributes: pt.loadingCell,
+        columnCount,
+        content: <div role='status'>{messages.resolvedLoadingMessage}</div>,
+        key: status,
+    });
+
+const renderEmptyRow = (pt: DataTableParts, columnCount: number, content: ReactNode) =>
+    renderMessageRow({
+        part: 'empty',
+        rowAttributes: pt.emptyRow,
+        cellAttributes: pt.emptyCell,
+        columnCount,
+        content,
+    });
 
 const renderBodyContent = ({
     status,
