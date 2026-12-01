@@ -56,13 +56,13 @@ import path from 'node:path';
 import { getTypeScriptCompiler } from '../../scripts/lib/typescript-compiler.mjs';
 import { normalizeTypeScriptDiagnosticPath } from '../../scripts/lib/typescript-diagnostic-path.mjs';
 import { fileURLToPath } from 'node:url';
-import { gunzipSync } from 'node:zlib';
 import {
     isOwnedDeclarationDiagnostic,
     matchesExternalIssue,
     matchesPairedOwnedCascade,
     publicTypeIssueForCompiler,
 } from './lib/public-type-exceptions.mjs';
+import { readTarEntries } from './lib/packed-artifact.mjs';
 
 const packageDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const monorepoRoot = path.resolve(packageDir, '..');
@@ -88,77 +88,6 @@ const readJson = (file) => {
             `Could not read ${file}: ${error instanceof Error ? error.message : String(error)}`,
         );
     }
-};
-
-const readNullTerminated = (buffer) => {
-    const end = buffer.indexOf(0);
-    return buffer.subarray(0, end < 0 ? buffer.length : end).toString('utf8');
-};
-
-const readOctal = (buffer) => {
-    const value = readNullTerminated(buffer).trim();
-    return value ? Number.parseInt(value, 8) : 0;
-};
-
-const parsePax = (buffer) => {
-    const values = {};
-    let offset = 0;
-    while (offset < buffer.length) {
-        const separator = buffer.indexOf(0x20, offset);
-        if (separator < 0) break;
-        const length = Number.parseInt(
-            buffer.subarray(offset, separator).toString('ascii'),
-            10,
-        );
-        if (!Number.isFinite(length) || length <= 0) break;
-        const record = buffer
-            .subarray(separator + 1, offset + length - 1)
-            .toString('utf8');
-        const equals = record.indexOf('=');
-        if (equals >= 0) values[record.slice(0, equals)] = record.slice(equals + 1);
-        offset += length;
-    }
-    return values;
-};
-
-/** Reads a gzip-compressed ustar/PAX archive without requiring a platform `tar` executable. */
-const readTarEntries = (archivePath) => {
-    const archive = gunzipSync(readFileSync(archivePath));
-    const entries = new Map();
-    let offset = 0;
-    let longName;
-    let pax = {};
-
-    while (offset + 512 <= archive.length) {
-        const header = archive.subarray(offset, offset + 512);
-        if (header.every((byte) => byte === 0)) break;
-
-        const size = readOctal(header.subarray(124, 136));
-        const type = String.fromCharCode(header[156] || 0);
-        const name = readNullTerminated(header.subarray(0, 100));
-        const prefix = readNullTerminated(header.subarray(345, 500));
-        const dataStart = offset + 512;
-        const data = archive.subarray(dataStart, dataStart + size);
-        offset = dataStart + Math.ceil(size / 512) * 512;
-
-        if (type === 'L') {
-            longName = readNullTerminated(data);
-            continue;
-        }
-        if (type === 'x') {
-            pax = parsePax(data);
-            continue;
-        }
-        if (type === 'g') continue;
-
-        const entryName = pax.path ?? longName ?? (prefix ? `${prefix}/${name}` : name);
-        longName = undefined;
-        pax = {};
-        if ((type === '\0' || type === '0') && entryName) {
-            entries.set(entryName, Buffer.from(data));
-        }
-    }
-    return entries;
 };
 
 const extractPackedArtifact = (entries, destination) => {
@@ -262,145 +191,147 @@ const parsePinnedPackage = (specifier, context) => {
     };
 };
 
-const validateExceptionMetadata = () => {
-    const supportedModes = new Set(['bundler', 'nodenext']);
-    const publicSubpaths = new Set(jsSubpaths.map((entry) => entry.subpath));
-    const issuesById = new Map();
-    const referencedIssues = new Set();
-    const exactVersion = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u;
+const supportedModes = new Set(['bundler', 'nodenext']);
+const exactVersion = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u;
+const diagnosticCode = /^TS\d+$/u;
 
-    for (const issue of exceptions.upstreamIssues ?? []) {
-        if (!issue.id || issuesById.has(issue.id)) {
-            fail(`Exception metadata has a missing or duplicate issue id '${issue.id}'.`);
-        }
-        issuesById.set(issue.id, issue);
-        if (
-            !Array.isArray(issue.upstreamPackages) ||
-            issue.upstreamPackages.length === 0
-        ) {
-            fail(
-                `Exception '${issue.id}' must name at least one exact upstream package.`,
-            );
-        }
-        if (
-            !Array.isArray(issue.resolutionModes) ||
-            issue.resolutionModes.length === 0 ||
-            issue.resolutionModes.some((mode) => !supportedModes.has(mode))
-        ) {
-            fail(`Exception '${issue.id}' has invalid resolutionModes metadata.`);
-        }
-        if (
-            !Array.isArray(issue.diagnosticCodes) ||
-            issue.diagnosticCodes.length === 0 ||
-            issue.diagnosticCodes.some((code) => !/^TS\d+$/u.test(code))
-        ) {
-            fail(`Exception '${issue.id}' has invalid diagnosticCodes metadata.`);
-        }
-        if (
-            (!Array.isArray(issue.filePrefixes) || issue.filePrefixes.length === 0) &&
-            (!Array.isArray(issue.messagePatterns) || issue.messagePatterns.length === 0)
-        ) {
-            fail(`Exception '${issue.id}' must have a file prefix or message pattern.`);
-        }
-        for (const [version, codes] of Object.entries(issue.diagnosticCodesByTypeScriptVersion ?? {})) {
-            if (
-                !exceptions.typeScriptVersions.includes(version) ||
-                !Array.isArray(codes) ||
-                codes.length === 0 ||
-                codes.some((code) => !/^TS\d+$/u.test(code))
-            ) {
-                fail(`Exception '${issue.id}' has invalid compiler-specific diagnostic codes.`);
-            }
-        }
-        const ownedCascadePatterns = new Set();
-        for (const cascade of issue.ownedCascades ?? []) {
-            if (
-                !cascade.messagePattern ||
-                ownedCascadePatterns.has(cascade.messagePattern) ||
-                !(issue.messagePatterns ?? []).includes(cascade.messagePattern) ||
-                !cascade.rootCauseFilePrefix ||
-                !(issue.filePrefixes ?? []).includes(cascade.rootCauseFilePrefix) ||
-                !Array.isArray(cascade.rootCauseDiagnosticCodes) ||
-                cascade.rootCauseDiagnosticCodes.length === 0 ||
-                cascade.rootCauseDiagnosticCodes.some(
-                    (code) => !issue.diagnosticCodes.includes(code),
-                )
-            ) {
-                fail(`Exception '${issue.id}' has invalid owned-cascade metadata.`);
-            }
-            ownedCascadePatterns.add(cascade.messagePattern);
-        }
+const isNonEmptyArray = (value) => Array.isArray(value) && value.length > 0;
 
-        for (const upstream of issue.upstreamPackages) {
-            if (!upstream.name || !exactVersion.test(upstream.version ?? '')) {
-                fail(`Exception '${issue.id}' must pin every upstream package exactly.`);
-            }
-            const installed = installedPackageVersion(upstream.name);
-            if (installed !== upstream.version) {
-                fail(
-                    `Exception '${issue.id}' pins ${upstream.name}@${upstream.version}, ` +
-                        `but ${installed} is installed. Reproduce and review the exception ` +
-                        'before updating its metadata.',
-                );
-            }
-            if (upstream.via) {
-                const via = parsePinnedPackage(
-                    upstream.via,
-                    `Exception '${issue.id}' via`,
-                );
-                if (!exactVersion.test(via.version)) {
-                    fail(`Exception '${issue.id}' must pin its via package exactly.`);
-                }
-                const installedVia = installedPackageVersion(via.name);
-                if (installedVia !== via.version) {
-                    fail(
-                        `Exception '${issue.id}' names ${via.name}@${via.version} as its ` +
-                            `source, but ${installedVia} is installed.`,
-                    );
-                }
-            }
-        }
+const isDiagnosticCodeList = (codes) =>
+    isNonEmptyArray(codes) && codes.every((code) => diagnosticCode.test(code));
+
+const isResolutionModeList = (modes) =>
+    isNonEmptyArray(modes) && modes.every((mode) => supportedModes.has(mode));
+
+const hasMatcher = (issue) =>
+    isNonEmptyArray(issue.filePrefixes) || isNonEmptyArray(issue.messagePatterns);
+
+const hasValidCompilerSpecificCodes = (issue) =>
+    Object.entries(issue.diagnosticCodesByTypeScriptVersion ?? {}).every(
+        ([version, codes]) =>
+            exceptions.typeScriptVersions.includes(version) && isDiagnosticCodeList(codes),
+    );
+
+/** The cascade's message pattern is one of the issue's own patterns and not already claimed by another cascade. */
+const hasListedCascadePattern = (cascade, issue, claimedPatterns) =>
+    Boolean(cascade.messagePattern) &&
+    !claimedPatterns.has(cascade.messagePattern) &&
+    (issue.messagePatterns ?? []).includes(cascade.messagePattern);
+
+/** The cascade's root cause names one of the issue's file prefixes and only codes the issue reviewed. */
+const hasListedRootCause = (cascade, issue) =>
+    Boolean(cascade.rootCauseFilePrefix) &&
+    (issue.filePrefixes ?? []).includes(cascade.rootCauseFilePrefix) &&
+    isNonEmptyArray(cascade.rootCauseDiagnosticCodes) &&
+    cascade.rootCauseDiagnosticCodes.every((code) => issue.diagnosticCodes.includes(code));
+
+const hasValidOwnedCascades = (issue) => {
+    const claimedPatterns = new Set();
+    return (issue.ownedCascades ?? []).every((cascade) => {
+        if (!hasListedCascadePattern(cascade, issue, claimedPatterns)) return false;
+        if (!hasListedRootCause(cascade, issue)) return false;
+        claimedPatterns.add(cascade.messagePattern);
+        return true;
+    });
+};
+
+/** Shape rules for one upstream issue, checked in order; the first broken rule fails the run. */
+const upstreamIssueRules = [
+    [(issue) => isNonEmptyArray(issue.upstreamPackages), 'must name at least one exact upstream package.'],
+    [(issue) => isResolutionModeList(issue.resolutionModes), 'has invalid resolutionModes metadata.'],
+    [(issue) => isDiagnosticCodeList(issue.diagnosticCodes), 'has invalid diagnosticCodes metadata.'],
+    [hasMatcher, 'must have a file prefix or message pattern.'],
+    [hasValidCompilerSpecificCodes, 'has invalid compiler-specific diagnostic codes.'],
+    [hasValidOwnedCascades, 'has invalid owned-cascade metadata.'],
+];
+
+const validateViaPackage = (issue, specifier) => {
+    const via = parsePinnedPackage(specifier, `Exception '${issue.id}' via`);
+    if (!exactVersion.test(via.version)) {
+        fail(`Exception '${issue.id}' must pin its via package exactly.`);
     }
-
-    const configuredSubpaths = new Set();
-    for (const entry of exceptions.exceptions ?? []) {
-        if (!publicSubpaths.has(entry.subpath) || configuredSubpaths.has(entry.subpath)) {
-            fail(
-                `Exception metadata has an unknown or duplicate subpath '${entry.subpath}'.`,
-            );
-        }
-        configuredSubpaths.add(entry.subpath);
-        for (const [mode, issueIds] of Object.entries(entry.resolutionModes ?? {})) {
-            if (
-                !supportedModes.has(mode) ||
-                !Array.isArray(issueIds) ||
-                issueIds.length === 0
-            ) {
-                fail(
-                    `Exception metadata for '${entry.subpath}' has invalid mode '${mode}'.`,
-                );
-            }
-            for (const issueId of issueIds) {
-                const issue = issuesById.get(issueId);
-                if (!issue) {
-                    fail(`Exception metadata references unknown issue '${issueId}'.`);
-                }
-                if (!issue.resolutionModes.includes(mode)) {
-                    fail(
-                        `Exception '${issueId}' is assigned to undeclared mode '${mode}' ` +
-                            `for '${entry.subpath}'.`,
-                    );
-                }
-                referencedIssues.add(issueId);
-            }
-        }
-    }
-
-    const unusedIssues = [...issuesById.keys()].filter((id) => !referencedIssues.has(id));
-    if (unusedIssues.length > 0) {
+    const installedVia = installedPackageVersion(via.name);
+    if (installedVia !== via.version) {
         fail(
-            `Exception metadata has unused upstream issue(s): ${unusedIssues.join(', ')}.`,
+            `Exception '${issue.id}' names ${via.name}@${via.version} as its ` +
+                `source, but ${installedVia} is installed.`,
         );
+    }
+};
+
+const validateUpstreamPackage = (issue, upstream) => {
+    if (!upstream.name || !exactVersion.test(upstream.version ?? '')) {
+        fail(`Exception '${issue.id}' must pin every upstream package exactly.`);
+    }
+    const installed = installedPackageVersion(upstream.name);
+    if (installed !== upstream.version) {
+        fail(
+            `Exception '${issue.id}' pins ${upstream.name}@${upstream.version}, ` +
+                `but ${installed} is installed. Reproduce and review the exception ` +
+                'before updating its metadata.',
+        );
+    }
+    if (upstream.via) validateViaPackage(issue, upstream.via);
+};
+
+const validateUpstreamIssue = (issue, issuesById) => {
+    if (!issue.id || issuesById.has(issue.id)) {
+        fail(`Exception metadata has a missing or duplicate issue id '${issue.id}'.`);
+    }
+    issuesById.set(issue.id, issue);
+    for (const [isValid, problem] of upstreamIssueRules) {
+        if (!isValid(issue)) fail(`Exception '${issue.id}' ${problem}`);
+    }
+    for (const upstream of issue.upstreamPackages) validateUpstreamPackage(issue, upstream);
+};
+
+const validateIssueReference = ({ subpath, mode, issueId }, { issuesById, referencedIssues }) => {
+    const issue = issuesById.get(issueId);
+    if (!issue) {
+        fail(`Exception metadata references unknown issue '${issueId}'.`);
+    }
+    if (!issue.resolutionModes.includes(mode)) {
+        fail(
+            `Exception '${issueId}' is assigned to undeclared mode '${mode}' ` +
+                `for '${subpath}'.`,
+        );
+    }
+    referencedIssues.add(issueId);
+};
+
+const validateModeIssues = (subpath, [mode, issueIds], metadata) => {
+    if (!supportedModes.has(mode) || !isNonEmptyArray(issueIds)) {
+        fail(`Exception metadata for '${subpath}' has invalid mode '${mode}'.`);
+    }
+    for (const issueId of issueIds) validateIssueReference({ subpath, mode, issueId }, metadata);
+};
+
+const validateSubpathException = (entry, metadata) => {
+    const { publicSubpaths, configuredSubpaths } = metadata;
+    if (!publicSubpaths.has(entry.subpath) || configuredSubpaths.has(entry.subpath)) {
+        fail(`Exception metadata has an unknown or duplicate subpath '${entry.subpath}'.`);
+    }
+    configuredSubpaths.add(entry.subpath);
+    for (const modeIssues of Object.entries(entry.resolutionModes ?? {})) {
+        validateModeIssues(entry.subpath, modeIssues, metadata);
+    }
+};
+
+const validateExceptionMetadata = () => {
+    const metadata = {
+        publicSubpaths: new Set(jsSubpaths.map((entry) => entry.subpath)),
+        configuredSubpaths: new Set(),
+        issuesById: new Map(),
+        referencedIssues: new Set(),
+    };
+    for (const issue of exceptions.upstreamIssues ?? []) validateUpstreamIssue(issue, metadata.issuesById);
+    for (const entry of exceptions.exceptions ?? []) validateSubpathException(entry, metadata);
+
+    const unusedIssues = [...metadata.issuesById.keys()].filter(
+        (id) => !metadata.referencedIssues.has(id),
+    );
+    if (unusedIssues.length > 0) {
+        fail(`Exception metadata has unused upstream issue(s): ${unusedIssues.join(', ')}.`);
     }
 };
 
