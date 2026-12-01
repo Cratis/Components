@@ -11,7 +11,7 @@
         "rootDir": "..",
         "allowJs": true,
         "checkJs": false,
-        "types": ["node", "vitest/globals"]
+        "types": ["node", "vitest/globals", "chai-as-promised"]
     },
     "include": ["./**/for_*/**/*.ts", "./**/for_*/**/*.tsx", "global.d.ts"],
     "exclude": ["dist", "node_modules", "../node_modules", "storybook-static"]

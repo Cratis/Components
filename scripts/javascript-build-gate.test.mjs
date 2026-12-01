@@ -340,12 +340,12 @@ test('published-artifact runs every packed-artifact check from one build per leg
 
 const sourceStaticScripts = [
     'generate-parts', 'verify-parts-manifest', 'verify-api-docs', 'clean', 'lint:ci', 'build',
-    'typecheck-stories', 'g:build', 'verify-renderer-contracts', 'verify-package-graph-report',
+    'typecheck-stories', 'typecheck-specs', 'g:build', 'verify-renderer-contracts', 'verify-package-graph-report',
     'verify-packed-css', 'verify-source-maps', 'verify-api-surface',
 ];
 const sourceStaticNames = [
     'Generate parts', 'Verify parts manifest', 'Verify public API documentation', 'Clean Source output',
-    'Lint Source', 'Build Source', 'Typecheck stories', 'Build published Source artifact',
+    'Lint Source', 'Build Source', 'Typecheck stories', 'Typecheck specs', 'Build published Source artifact',
     'Verify renderer contracts', 'Report package graph', 'Verify packed CSS', 'Verify source maps',
     'Verify API surface',
 ];
@@ -375,7 +375,7 @@ test('Source exposes every ci:static phase once in order with the same heap limi
     const report = steps.findIndex(step => step.name === 'Report public API changes against the latest release');
     assert.ok(install >= 0 && report > install);
     assert.equal(report, steps.length - 1);
-    assert.equal(sourceStaticScripts.length, 13);
+    assert.equal(sourceStaticScripts.length, 14);
     assertStepCommands(steps.slice(install + 1, report), sourceStaticNames,
         sourceStaticScripts.map(script => `yarn workspace @cratis/components run ${script}`));
     assert.match(steps[report].body, /^              run: yarn workspace @cratis\/components run report-api-compatibility$/m);
