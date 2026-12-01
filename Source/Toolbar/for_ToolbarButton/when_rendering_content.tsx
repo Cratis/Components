@@ -48,7 +48,7 @@ describe('when rendering a ToolbarButton with text in list mode', () => {
     });
 
     it('should render the icon', () => html.should.include(iconPart));
-    it('should render the title as the label', () => html.should.include(`${titlePart} label-part" data-cratis-part="label">Zoom</span>`));
+    it('should render the title as the label', () => html.should.include('class="toolbar-button__label label-part" data-cratis-part="label">Zoom</span>'));
     it('should not render the text', () => html.should.not.include('120%'));
     it('should lay the button out as a list row', () => html.should.include('toolbar-button--list'));
     it('should keep the caller classes', () => html.should.include('root-part custom"'));
