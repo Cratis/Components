@@ -85,12 +85,14 @@ export const LocalizedControlledZoom: Story = {
     },
     play: async ({ canvasElement }) => {
         const canvas = within(canvasElement);
-        const readout = canvas.getByRole('button', { name: 'Reset scale' });
+        const readout = canvas.getByRole('button', { name: 'Reset scale, 75%' });
         await expect(readout).toHaveTextContent('75%');
         await userEvent.click(canvas.getByRole('button', { name: 'Increase scale' }));
         await expect(readout).toHaveTextContent('100%');
+        await expect(readout).toHaveAccessibleName('Reset scale, 100%');
         await userEvent.click(canvas.getByRole('button', { name: 'Reduce scale' }));
         await expect(readout).toHaveTextContent('75%');
+        await expect(readout).toHaveAccessibleName('Reset scale, 75%');
     },
 };
 
