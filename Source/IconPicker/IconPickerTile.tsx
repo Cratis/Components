@@ -38,6 +38,60 @@ export interface IconPickerTileProps {
     parts?: Pick<IconPickerParts, 'tile' | 'tileIcon' | 'tileName' | 'provider'>;
 }
 
+type TileParts = IconPickerTileProps['parts'];
+
+const isActivationKey = (key: string) => key === 'Enter' || key === ' ';
+
+const createTileHandlers = (entry: IconPickerEntry, allowed: boolean, onChoose: (entry: IconPickerEntry) => void) => {
+    const choose = () => {
+        if (allowed) onChoose(entry);
+    };
+    const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+        if (!isActivationKey(event.key)) return;
+        event.preventDefault();
+        choose();
+    };
+    return { choose, onKeyDown };
+};
+
+const renderTileIcon = (entry: IconPickerEntry, isVisible: boolean, parts: TileParts) => (
+    <span
+        {...parts?.tileIcon}
+        aria-hidden='true'
+        className={classNames('cratis-icon-picker__tile-icon', parts?.tileIcon?.className)}
+        data-cratis-part='tileIcon'
+    >
+        {isVisible ? entry.renderPreview() : null}
+    </span>
+);
+
+const renderTileName = (entry: IconPickerEntry, parts: TileParts) => (
+    <span
+        {...parts?.tileName}
+        className={classNames('cratis-icon-picker__tile-name', parts?.tileName?.className)}
+        data-cratis-part='tileName'
+    >
+        {entry.name}
+    </span>
+);
+
+const renderProvider = (providerName: string | undefined, parts: TileParts) =>
+    providerName !== undefined && (
+        <span
+            {...parts?.provider}
+            className={classNames('cratis-icon-picker__provider', parts?.provider?.className)}
+            data-cratis-part='provider'
+        >
+            {providerName}
+        </span>
+    );
+
+const renderFlag = (shown: boolean | undefined, label: string) =>
+    shown && <span className='cratis-icon-picker__flag'>{label}</span>;
+
+const renderCheck = (selected: boolean) =>
+    selected && <FaCheck className='cratis-icon-picker__check' aria-hidden='true' focusable='false' />;
+
 /**
  * One selectable icon: a bordered tile with the glyph centered in a fixed icon area and the name
  * always visible and centered beneath it. The glyph is only drawn once the tile nears the viewport.
@@ -57,14 +111,7 @@ export const IconPickerTile = ({
     parts,
 }: IconPickerTileProps) => {
     const { ref, isVisible } = useIsVisible();
-    const choose = () => {
-        if (allowed) onChoose(entry);
-    };
-    const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-        if (event.key !== 'Enter' && event.key !== ' ') return;
-        event.preventDefault();
-        choose();
-    };
+    const { choose, onKeyDown } = createTileHandlers(entry, allowed, onChoose);
 
     return (
         <div
@@ -83,33 +130,12 @@ export const IconPickerTile = ({
             onClick={choose}
             onKeyDown={onKeyDown}
         >
-            <span
-                {...parts?.tileIcon}
-                aria-hidden='true'
-                className={classNames('cratis-icon-picker__tile-icon', parts?.tileIcon?.className)}
-                data-cratis-part='tileIcon'
-            >
-                {isVisible ? entry.renderPreview() : null}
-            </span>
-            <span
-                {...parts?.tileName}
-                className={classNames('cratis-icon-picker__tile-name', parts?.tileName?.className)}
-                data-cratis-part='tileName'
-            >
-                {entry.name}
-            </span>
-            {providerName !== undefined && (
-                <span
-                    {...parts?.provider}
-                    className={classNames('cratis-icon-picker__provider', parts?.provider?.className)}
-                    data-cratis-part='provider'
-                >
-                    {providerName}
-                </span>
-            )}
-            {entry.deprecated && <span className='cratis-icon-picker__flag'>{deprecatedLabel}</span>}
-            {!allowed && <span className='cratis-icon-picker__flag'>{notAllowedLabel}</span>}
-            {selected && <FaCheck className='cratis-icon-picker__check' aria-hidden='true' focusable='false' />}
+            {renderTileIcon(entry, isVisible, parts)}
+            {renderTileName(entry, parts)}
+            {renderProvider(providerName, parts)}
+            {renderFlag(entry.deprecated, deprecatedLabel)}
+            {renderFlag(!allowed, notAllowedLabel)}
+            {renderCheck(selected)}
         </div>
     );
 };
