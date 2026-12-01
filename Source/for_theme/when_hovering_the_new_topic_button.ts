@@ -3,7 +3,7 @@
 
 import { readFileSync } from 'node:fs';
 import { expect } from 'chai';
-import postcss, { type AtRule, type Rule } from 'postcss';
+import postcss, { type AtRule, type Declaration, type Rule } from 'postcss';
 import { beforeEach, describe, it } from 'vitest';
 
 const theme = readFileSync(new URL('../theme.css', import.meta.url), 'utf8');
@@ -13,7 +13,7 @@ const topicList = readFileSync(new URL('../Chat/ChatTopicList.css', import.meta.
 const minimumContrast = 4.5;
 
 function declaration(rule: Rule, property: string): string | undefined {
-    return rule.nodes.findLast(node => node.type === 'decl' && node.prop === property)?.value;
+    return (rule.nodes.findLast(node => node.type === 'decl' && node.prop === property) as Declaration | undefined)?.value;
 }
 
 function channel(hex: string, start: number): number {

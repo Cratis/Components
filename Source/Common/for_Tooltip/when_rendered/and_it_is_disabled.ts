@@ -9,8 +9,7 @@ describe('when Tooltip is rendered and it is disabled', () => {
     const html = renderToStaticMarkup(
         React.createElement(
             Tooltip,
-            { content: 'Shapes', disabled: true },
-            React.createElement('button', null, 'Trigger'),
+            { content: 'Shapes', disabled: true, children: React.createElement('button', null, 'Trigger') },
         ),
     );
 

@@ -11,6 +11,7 @@ import { Switch } from '../Switch';
 import {
     mountPrimitive,
     unmountPrimitive,
+    testId,
 } from '../for_Primitives/given/a_primitive_dom';
 
 describe('when using the native Switch contract', () => {
@@ -24,7 +25,7 @@ describe('when using the native Switch contract', () => {
                 name='notifications'
                 value='enabled'
                 onChange={onChange}
-                pt={{ control: { 'data-testid': 'switch-control' } }}
+                pt={{ control: testId('switch-control') }}
             />,
         );
         try {

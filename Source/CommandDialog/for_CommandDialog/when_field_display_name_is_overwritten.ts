@@ -63,7 +63,7 @@ describe('when a field displayName has been overwritten by a build transform', (
         const element = React.createElement(
             CommandDialog,
             {
-                command: TestCommand as unknown as new () => object,
+                command: TestCommand as unknown as new () => TestCommand,
                 visible: true,
                 title: 'Test Dialog',
             },

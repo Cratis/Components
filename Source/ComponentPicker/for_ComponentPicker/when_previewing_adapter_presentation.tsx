@@ -3,7 +3,7 @@
 
 // @vitest-environment jsdom
 
-import React, { act, createRef, forwardRef } from 'react';
+import React, { act, createRef, forwardRef, type InputHTMLAttributes } from 'react';
 import { CratisComponentsProvider } from '../../Common/CratisComponentsProvider';
 import { NumericInput, type NumericInputProps } from '../../Common/NumericInput';
 import { Surface, type SurfaceProps } from '../../Common/Surface';
@@ -21,7 +21,7 @@ const AdapterSurface = forwardRef<HTMLElement, SurfaceProps>(function AdapterSur
 });
 
 const AdapterNumericInput = forwardRef<HTMLInputElement, NumericInputProps>(function AdapterNumericInput(props, ref) {
-    return <input {...props} ref={ref} type='number' data-adapter='numeric-input' />;
+    return <input {...(props as unknown as InputHTMLAttributes<HTMLInputElement>)} ref={ref} type='number' data-adapter='numeric-input' />;
 });
 
 const library = createTestLibrary('example-presentation', {
@@ -64,7 +64,7 @@ for (const component of ['ProgressBar', 'Surface', 'NumericInput']) {
             const other = screen.container.querySelectorAll<HTMLElement>(`[data-cratis-component="${component}"]`)[1];
             let revert!: () => void;
             await act(async () => {
-                revert = previewPresentationChanges(element, [{ property: 'aria-label', from: original, to: 'Preview name' }]);
+                revert = previewPresentationChanges(element, [{ property: 'aria-label', from: original as string, to: 'Preview name' }]);
             });
             element.getAttribute('aria-label')!.should.equal('Preview name');
             [other.getAttribute('aria-label')].should.deep.equal([original]);

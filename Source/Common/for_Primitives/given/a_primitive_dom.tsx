@@ -9,6 +9,14 @@ export interface MountedPrimitive {
     root: Root;
 }
 
+/**
+ * Builds a `pt` destination entry carrying only a test id. The `pt` attribute types do not list
+ * `data-testid`, so it is typed as a plain attribute record for the spec to pass through.
+ * @param id The test id to render on the destination element.
+ * @returns The attribute record for a `pt` destination.
+ */
+export const testId = (id: string): Record<string, string> => ({ 'data-testid': id });
+
 export const mountPrimitive = async (element: ReactNode): Promise<MountedPrimitive> => {
     (
         globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }

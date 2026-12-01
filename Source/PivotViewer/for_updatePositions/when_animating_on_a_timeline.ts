@@ -66,7 +66,7 @@ describe('when animating on a timeline', () => {
         it('should no longer be animating', () => animating.should.be.false);
         it('should rest at the target', () => [sprite.currentX, sprite.currentY].should.deep.equal([100, 200]));
         it('should place the card at the target', () => sprite.placements.should.deep.equal([[100, 200]]));
-        it.each(['animationStartTime', 'animationDelay', 'startX', 'startY'])('should forget %s', field => (field in sprite).should.be.false);
+        it.each(['animationStartTime', 'animationDelay', 'startX', 'startY'])('should forget %s', field => { (field in sprite).should.be.false; });
         it('should end the view transition', () => transition.current.should.be.false);
     });
 

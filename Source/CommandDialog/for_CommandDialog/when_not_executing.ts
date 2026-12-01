@@ -37,7 +37,7 @@ describe('when CommandDialog is in its initial state', () => {
     beforeEach(() => {
         const element = React.createElement(CommandDialog, {
             // SAFETY: The test command implements the runtime command constructor contract.
-            command: TestCommand as unknown as new () => object,
+            command: TestCommand as unknown as new () => TestCommand,
             visible: true,
             title: 'Test Dialog',
         });

@@ -32,11 +32,13 @@ describe('when a dialog is opened from another dialog that is still open', () =>
                     title: 'First dialog',
                     visible: true,
                     buttons: null,
+                    children: undefined,
                 }),
                 React.createElement(Dialog, {
                     title: 'Second dialog',
                     visible: true,
                     buttons: null,
+                    children: undefined,
                 }),
             ),
         );

@@ -48,7 +48,7 @@ const NameField = (props: { value: (command: SampleCommand) => unknown }) => {
 NameField.displayName = 'CommandFormField';
 
 export const mount = (linear = true): Promise<StepperDialogInTheDom> => render(
-    <StepperCommandDialog command={SampleCommand as unknown as new () => object} title='Example Wizard' linear={linear} onChangeStep={onChangeStep}>
+    <StepperCommandDialog command={SampleCommand as unknown as new () => SampleCommand} title='Example Wizard' linear={linear} onChangeStep={onChangeStep}>
         <StepperPanel header='First'><NameField value={(command) => command.name} /></StepperPanel>
         <StepperPanel header='Second'>Second content</StepperPanel>
     </StepperCommandDialog>,

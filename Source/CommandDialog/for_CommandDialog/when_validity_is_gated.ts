@@ -61,9 +61,9 @@ describe('when CommandDialog validity is gated', () => {
         onBeforeExecute?: (values: TestCommand) => TestCommand;
     }) =>
         renderToStaticMarkup(
-            React.createElement(CommandDialog, {
+            React.createElement(CommandDialog<TestCommand>, {
                 // SAFETY: The generated command proxy constructor is erased by this SSR harness only.
-                command: TestCommand as unknown as new () => object,
+                command: TestCommand as unknown as new () => TestCommand,
                 visible: true,
                 title: 'Test Dialog',
                 ...props,

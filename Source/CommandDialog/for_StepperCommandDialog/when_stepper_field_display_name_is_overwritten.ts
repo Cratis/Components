@@ -75,7 +75,7 @@ describe('when a stepper field displayName has been overwritten by a build trans
             {
                 // SAFETY: The local Arc module mock erases the generated command base type;
                 // TestCommand supplies the shape this StepperCommandDialog spec exercises.
-                command: TestCommand as unknown as new () => object,
+                command: TestCommand as unknown as new () => TestCommand,
                 visible: true,
                 title: 'Test Dialog',
             },

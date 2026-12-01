@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 import { clearSpritePool, destroySprite } from '../components/pivot/sprites';
 import type { CardSprite } from '../components/pivot/constants';
 import { a_card } from './given/a_card';
+import type { FederatedPointerEvent } from 'pixi.js';
 
 describe('when creating a card sprite', () => {
     let context: a_card;
@@ -31,14 +32,14 @@ describe('when creating a card sprite', () => {
 
     it('should resolve numeric string identifiers and forward the native click event', () => {
         const event = { stopPropagation: vi.fn(), nativeEvent: { type: 'click' } };
-        sprite.container.emit('click', event);
+        sprite.container.emit('click', event as unknown as FederatedPointerEvent);
         event.stopPropagation.mock.calls.should.have.lengthOf(1);
         context.onCardClick.mock.calls.should.deep.equal([[context.items[0], event.nativeEvent, '0']]);
     });
 
     it('should stop pointer propagation without starting a pan', () => {
         const event = { stopPropagation: vi.fn() };
-        sprite.container.emit('pointerdown', event);
+        sprite.container.emit('pointerdown', event as unknown as FederatedPointerEvent);
         event.stopPropagation.mock.calls.should.have.lengthOf(1);
         context.onPanStart.mock.calls.should.have.lengthOf(0);
     });

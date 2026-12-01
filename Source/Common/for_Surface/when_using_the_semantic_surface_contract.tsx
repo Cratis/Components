@@ -11,6 +11,7 @@ import { Surface } from '../Surface';
 import {
     mountPrimitive,
     unmountPrimitive,
+    testId,
 } from '../for_Primitives/given/a_primitive_dom';
 
 describe('when using the semantic Surface contract', () => {
@@ -21,7 +22,7 @@ describe('when using the semantic Surface contract', () => {
                 as='section'
                 ref={ref}
                 aria-label='Summary'
-                pt={{ root: { 'data-testid': 'summary-surface' } }}
+                pt={{ root: testId('summary-surface') }}
             >
                 Content
             </Surface>,

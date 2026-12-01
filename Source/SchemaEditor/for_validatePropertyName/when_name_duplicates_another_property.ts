@@ -15,6 +15,6 @@ describe('when validating a name that duplicates an existing property', () => {
     });
 
     it('should return a uniqueness error', () => {
-        result.should.equal('Property name must be unique');
+        result!.should.equal('Property name must be unique');
     });
 });

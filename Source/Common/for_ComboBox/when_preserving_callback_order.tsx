@@ -38,7 +38,7 @@ describe('when preserving ComboBox callback order', () => {
             'aria-label': 'Example Project', options: [],
             onInputChange: text => events.push(`input:${text}`),
             onChange: value => events.push(`selection:${value}`),
-            action: { label: 'Create Example', onAction: text => events.push(`action:${text}`) },
+            action: { label: 'Create Example', onAction: text => { events.push(`action:${text}`); } },
         });
         await pressComboBoxKey(mounted, 'ArrowDown');
         await typeIntoComboBox(mounted, 'New Example');

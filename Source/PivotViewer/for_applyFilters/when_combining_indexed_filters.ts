@@ -2,7 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 import { applyFilters, buildIndexes, buildStore, sortIds } from '../engine/store';
-import type { FilterSpec } from '../engine/types';
+import type { FieldValue, FilterSpec } from '../engine/types';
 
 describe('when combining indexed categorical and numeric filters', () => {
     const store = buildStore([
@@ -10,7 +10,7 @@ describe('when combining indexed categorical and numeric filters', () => {
         { amount: 20, category: 'Alpha' },
         { amount: 20, category: 'Beta' },
         { amount: 30, category: 'Gamma' },
-    ], new Map([
+    ], new Map<string, (item: { amount: number; category: string }) => FieldValue>([
         ['amount', item => item.amount],
         ['category', item => item.category],
     ]));

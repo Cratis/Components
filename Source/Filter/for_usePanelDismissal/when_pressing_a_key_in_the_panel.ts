@@ -14,7 +14,7 @@ interface Press {
 }
 
 let anchor: HTMLButtonElement;
-let onClose: ReturnType<typeof vi.fn>;
+let onClose: ReturnType<typeof vi.fn<() => void>>;
 let preventDefault: ReturnType<typeof vi.fn>;
 let stopPropagation: ReturnType<typeof vi.fn>;
 
@@ -32,7 +32,7 @@ const press = ({ key, defaultPrevented = false, isComposing = false }: Press) =>
 beforeEach(() => {
     anchor = document.createElement('button');
     document.body.append(anchor);
-    onClose = vi.fn();
+    onClose = vi.fn<() => void>();
     preventDefault = vi.fn();
     stopPropagation = vi.fn();
 });

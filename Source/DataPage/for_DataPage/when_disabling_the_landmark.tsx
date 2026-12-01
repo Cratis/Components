@@ -3,6 +3,7 @@
 
 // @vitest-environment jsdom
 
+import type { ComponentProps } from 'react';
 import { afterEach, describe, it, vi } from 'vitest';
 import { DataPage } from '../DataPage';
 import { render, unmount, type DataPageInTheDom } from './given/a_data_page';
@@ -21,7 +22,7 @@ describe('when disabling the DataPage landmark', () => {
         it(`should ${landmark === false ? 'omit' : 'render'} the main landmark`, async () => {
             page = await render(
                 <DataPage<PersonsQuery, Person, object> title='Demo rows' query={PersonsQuery} emptyMessage='No rows' landmark={landmark}>
-                    <DataPage.Columns />
+                    <DataPage.Columns {...({} as ComponentProps<typeof DataPage.Columns>)} />
                 </DataPage>,
             );
             page.container.querySelectorAll('main').length.should.equal(landmark === false ? 0 : 1);

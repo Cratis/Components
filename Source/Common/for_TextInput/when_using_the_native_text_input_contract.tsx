@@ -13,6 +13,7 @@ import {
     mountPrimitive,
     setNativeValue,
     unmountPrimitive,
+    testId,
 } from '../for_Primitives/given/a_primitive_dom';
 
 describe('when using the native TextInput contract', () => {
@@ -24,7 +25,7 @@ describe('when using the native TextInput contract', () => {
                 ref={ref}
                 aria-label='Project name'
                 onChange={onChange}
-                pt={{ root: { 'data-testid': 'project-input' } }}
+                pt={{ root: testId('project-input') }}
             />,
         );
         try {

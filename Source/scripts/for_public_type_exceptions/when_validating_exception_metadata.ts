@@ -145,9 +145,11 @@ const rejected: [string, ExceptionMetadata, string][] = [
 ];
 
 describe.concurrent('when validating exception metadata', () => {
-    it.each(accepted)('should accept %s and go on to select subpaths', async (_, metadata) =>
-        (await verifyWith(metadata)).should.deep.equal(failureOutput(acceptedMessage)));
+    it.each(accepted)('should accept %s and go on to select subpaths', async (_, metadata) => {
+        (await verifyWith(metadata)).should.deep.equal(failureOutput(acceptedMessage));
+    });
 
-    it.each(rejected)('should reject %s before packing', async (_, metadata, message) =>
-        (await verifyWith(metadata)).should.deep.equal(failureOutput(message)));
+    it.each(rejected)('should reject %s before packing', async (_, metadata, message) => {
+        (await verifyWith(metadata)).should.deep.equal(failureOutput(message));
+    });
 });

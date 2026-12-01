@@ -99,12 +99,12 @@ describe.each([
     });
 
     it('should show loading on the initial mount', () => {
-        initialStatus.should.equal('Loading topics…');
+        initialStatus!.should.equal('Loading topics…');
     });
 
     it('should show loading without carrying over the previous failure, topics, or disabled control', () => {
-        failureStatus.should.equal(failureText);
-        loadingStatus.should.equal('Loading topics…');
+        failureStatus!.should.equal(failureText);
+        loadingStatus!.should.equal('Loading topics…');
         (previousAlert === null).should.equal(true);
         startDisabled.should.equal(false);
         previousTopicVisible.should.equal(false);
@@ -123,7 +123,7 @@ describe.each([
         });
 
         it('should restore its cached result', () => {
-            restoredAlert.should.equal(failureText);
+            restoredAlert!.should.equal(failureText);
         });
     });
 });

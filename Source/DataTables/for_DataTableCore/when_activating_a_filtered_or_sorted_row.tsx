@@ -89,7 +89,7 @@ describe('when activating a filtered or sorted row', () => {
         await act(async () => sort.click());
 
         const alphaRow = rows().find((row) => row.textContent?.includes('Alpha'))!;
-        alphaRow.focus();
+        (alphaRow as HTMLElement).focus();
         await act(async () => {
             alphaRow.dispatchEvent(
                 new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
