@@ -134,29 +134,24 @@ function itemSchema(property: Property, type: string, extra: SchemaNode = {}): S
     return { ...property.itemSchemaKeywords, type, ...extra, ...property.itemVendorKeywords };
 }
 
+function childrenSchema(property: Property): SchemaNode {
+    return objectSchema(property.children ?? [], (property as SchemaOrderedProperty)[schemaRequiredOrder]);
+}
+
+const schemaForType: Readonly<Partial<Record<PropertyType, (property: Property) => SchemaNode>>> = {
+    [PropertyType.Number]: () => ({ type: 'number' }),
+    [PropertyType.Boolean]: () => ({ type: 'boolean' }),
+    [PropertyType.Date]: () => ({ type: 'string', format: 'date' }),
+    [PropertyType.Time]: () => ({ type: 'string', format: 'time' }),
+    [PropertyType.UniqueIdentifier]: () => ({ type: 'string', format: 'uuid' }),
+    [PropertyType.Object]: property => ({ type: 'object', ...childrenSchema(property) }),
+    [PropertyType.StringArray]: property => ({ type: 'array', items: itemSchema(property, 'string') }),
+    [PropertyType.NumberArray]: property => ({ type: 'array', items: itemSchema(property, 'number') }),
+    [PropertyType.ObjectArray]: property => ({ type: 'array', items: itemSchema(property, 'object', childrenSchema(property)) }),
+};
+
 function primitiveSchema(property: Property): SchemaNode {
-    switch (property.type) {
-        case PropertyType.Number:
-            return { type: 'number' };
-        case PropertyType.Boolean:
-            return { type: 'boolean' };
-        case PropertyType.Date:
-            return { type: 'string', format: 'date' };
-        case PropertyType.Time:
-            return { type: 'string', format: 'time' };
-        case PropertyType.UniqueIdentifier:
-            return { type: 'string', format: 'uuid' };
-        case PropertyType.Object:
-            return { type: 'object', ...objectSchema(property.children ?? [], (property as SchemaOrderedProperty)[schemaRequiredOrder]) };
-        case PropertyType.StringArray:
-            return { type: 'array', items: itemSchema(property, 'string') };
-        case PropertyType.NumberArray:
-            return { type: 'array', items: itemSchema(property, 'number') };
-        case PropertyType.ObjectArray:
-            return { type: 'array', items: itemSchema(property, 'object', objectSchema(property.children ?? [], (property as SchemaOrderedProperty)[schemaRequiredOrder])) };
-        default:
-            return { type: 'string' };
-    }
+    return schemaForType[property.type]?.(property) ?? { type: 'string' };
 }
 
 function orderedPrimitiveSchema(property: SchemaOrderedProperty): SchemaNode {
