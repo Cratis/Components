@@ -13,6 +13,6 @@ describe('when getting a value with an empty path', () => {
     });
 
     it('should return the root data unchanged', () => {
-        result.should.deep.equal(data);
+        result!.should.deep.equal(data);
     });
 });

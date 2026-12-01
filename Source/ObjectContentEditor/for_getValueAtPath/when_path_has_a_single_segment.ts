@@ -13,6 +13,6 @@ describe('when getting a top-level value', () => {
     });
 
     it('should return the value at that key', () => {
-        result.should.equal('Sample User 01');
+        result!.should.equal('Sample User 01');
     });
 });

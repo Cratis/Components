@@ -39,8 +39,9 @@ describe('when rendering the root', () => {
         it('should let the given style win', () => rendered.rootPart().style.color.should.equal('green'));
         it('should let the select style win over the root style', () => rendered.rootPart().style.padding.should.equal('4px'));
         it('should keep the root style', () => rendered.rootPart().style.margin.should.equal('3px'));
-        it.each(['data-invalid', 'data-disabled', 'data-open', 'data-selected'])('should carry %s', attribute =>
-            rendered.rootPart().getAttribute(attribute)!.should.equal('true'));
+        it.each(['data-invalid', 'data-disabled', 'data-open', 'data-selected'])('should carry %s', attribute => {
+            rendered.rootPart().getAttribute(attribute)!.should.equal('true');
+        });
         it('should hold its children', () => rendered.rootPart().textContent!.should.equal('Child'));
     });
 
@@ -53,8 +54,9 @@ describe('when rendering the root', () => {
             );
         });
 
-        it.each(['data-invalid', 'data-disabled', 'data-open', 'data-selected'])('should not carry %s', attribute =>
-            rendered.rootPart().hasAttribute(attribute).should.be.false);
+        it.each(['data-invalid', 'data-disabled', 'data-open', 'data-selected'])('should not carry %s', attribute => {
+            rendered.rootPart().hasAttribute(attribute).should.be.false;
+        });
         it('should carry no style', () => (rendered.rootPart().getAttribute('style') ?? '').should.equal(''));
     });
 });

@@ -13,6 +13,6 @@ describe('when getting a value inside an array element', () => {
     });
 
     it('should return the value reached through the array index', () => {
-        result.should.equal('Raised');
+        result!.should.equal('Raised');
     });
 });

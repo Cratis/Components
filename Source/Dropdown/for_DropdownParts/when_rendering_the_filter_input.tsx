@@ -44,8 +44,9 @@ describe('when rendering the filter input', () => {
         it('should add the filter class', () => rendered.filter().classList.contains('filter-part').should.be.true);
         it('should let the filter style win over the input style', () => rendered.filter().style.color.should.equal('blue'));
         it('should keep the input style', () => rendered.filter().style.margin.should.equal('3px'));
-        it.each(['data-invalid', 'data-open'])('should carry %s', attribute =>
-            rendered.filter().getAttribute(attribute)!.should.equal('true'));
+        it.each(['data-invalid', 'data-open'])('should carry %s', attribute => {
+            rendered.filter().getAttribute(attribute)!.should.equal('true');
+        });
     });
 
     describe('with every state off and no parts', () => {
@@ -65,8 +66,9 @@ describe('when rendering the filter input', () => {
         });
 
         it('should not be marked invalid', () => rendered.filter().hasAttribute('aria-invalid').should.be.false);
-        it.each(['data-invalid', 'data-open'])('should not carry %s', attribute =>
-            rendered.filter().hasAttribute(attribute).should.be.false);
+        it.each(['data-invalid', 'data-open'])('should not carry %s', attribute => {
+            rendered.filter().hasAttribute(attribute).should.be.false;
+        });
         it('should carry no style', () => (rendered.filter().getAttribute('style') ?? '').should.equal(''));
     });
 });

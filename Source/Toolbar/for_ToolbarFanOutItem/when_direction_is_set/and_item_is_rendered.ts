@@ -19,8 +19,8 @@ describe('when ToolbarFanOutItem direction is set and item is rendered', () => {
                     icon: 'product-icons product-th-large',
                     tooltip: 'Shapes',
                     fanOutDirection,
+                    children: React.createElement('div', null, 'Child'),
                 },
-                React.createElement('div', null, 'Child'),
             ),
         );
 

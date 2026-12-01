@@ -17,7 +17,7 @@ export const aMobileViewport = (initialWidth = 639) => {
                 get matches() { return width < Number(media.match(/[\d.]+/)?.[0]); },
                 addEventListener: (_type: string, listener: EventListenerOrEventListenerObject) => changes.add(listener),
                 removeEventListener: (_type: string, listener: EventListenerOrEventListenerObject) => changes.delete(listener),
-            } as MediaQueryList);
+            } as unknown as MediaQueryList);
         }
         return queries.get(media);
     });
