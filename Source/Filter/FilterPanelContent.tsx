@@ -6,6 +6,7 @@ import type { FilterPanelProps } from './FilterPanel';
 import type { FilterEditorProps } from './FilterEditorProps';
 import { FilterGroup } from './FilterGroup';
 import { FilterSearchBox } from './FilterSearchBox';
+import { getOwn } from './ownEntries';
 
 type ForwardedProps = Pick<
     FilterPanelProps,
@@ -64,11 +65,11 @@ export const FilterPanelContent = ({
                 <FilterGroup
                     key={filter.key}
                     filter={filter}
-                    selections={filterValues[filter.key] ?? new Set<string>()}
-                    rangeSelection={rangeValues[filter.key]}
-                    customValue={customValues?.[filter.key]}
+                    selections={getOwn(filterValues, filter.key) ?? new Set<string>()}
+                    rangeSelection={getOwn(rangeValues, filter.key)}
+                    customValue={getOwn(customValues, filter.key)}
                     isExpanded={expandedFilterKey === filter.key}
-                    editorRender={editorMap[filter.key]}
+                    editorRender={getOwn(editorMap, filter.key)}
                     searchPlaceholder={searchPlaceholder}
                     clearFilterAriaLabel={clearFilterAriaLabel}
                     clearRangeAriaLabel={clearRangeAriaLabel}
