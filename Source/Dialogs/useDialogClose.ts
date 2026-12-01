@@ -1,8 +1,10 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-import { DialogResult, useDialogContext } from '@cratis/arc.react/dialogs';
+import { DialogResult } from '@cratis/arc.react/dialogs';
+import { useContext } from 'react';
 import type { DialogProps } from './Dialog';
+import { DialogFlightContext, useDialogFlight, type DialogFlight } from './useDialogFlight';
 
 type CloseHandlers = Pick<DialogProps, 'onClose' | 'onConfirm' | 'onCancel'>;
 
@@ -16,26 +18,36 @@ const shouldCloseAfter = async (result: DialogResult, { onClose, onConfirm, onCa
     return true;
 };
 
-const useContextCloseDialog = () => {
-    try {
-        return useDialogContext()?.closeDialog;
-    } catch {
-        return undefined;
-    }
-};
-
 /**
  * Builds the close handler of a dialog: it runs the host's confirm, cancel or close callback,
  * closes through the Arc dialog context when allowed and reports a refused confirmation.
+ *
+ * A confirmation and a dismissal exclude each other while either is being decided: the one that
+ * arrives second is ignored. A decision that settles after its opening has ended neither closes nor reports.
  * @param handlers The host's close, confirm and cancel callbacks.
  * @param onRefused Invoked when a confirmation was refused and the dialog stays open.
+ * @param sharedFlight In-flight state owned by a wrapper submitting through this dialog; defaults to the one it provides, or the dialog's own.
  * @returns A handler that closes the dialog with a result.
  */
-export const useDialogClose = (handlers: CloseHandlers, onRefused: () => void) => {
-    const closeThroughContext = useContextCloseDialog();
+export const useDialogClose = (handlers: CloseHandlers, onRefused: () => void, sharedFlight?: DialogFlight) => {
+    const ownFlight = useDialogFlight();
+    const inheritedFlight = useContext(DialogFlightContext);
+    const flight = sharedFlight ?? inheritedFlight ?? ownFlight;
 
     return async (result: DialogResult) => {
-        if (await shouldCloseAfter(result, handlers)) closeThroughContext?.(result);
-        else if (isConfirmation(result)) onRefused();
+        const confirming = isConfirmation(result);
+        const release = flight.begin(confirming ? 'commit' : 'dismissal');
+        if (!release) return;
+
+        let close: boolean;
+        try {
+            close = await shouldCloseAfter(result, handlers);
+        } finally {
+            release();
+        }
+        if (!flight.isCurrent()) return;
+
+        if (close) flight.close(result);
+        else if (confirming) onRefused();
     };
 };
