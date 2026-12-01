@@ -44,6 +44,10 @@ describe('when checking a mapped token', () => {
         expect(() => assertMappedToken(archive(undefined, 'AAAA'), entry, 'answer', 1, source, 1, 13))
             .toThrow(`${entry}:1:13 (answer) has a stale or incorrect source mapping`));
 
+    it.each([0, 3])('should reject generated line %i that is outside the file', (generatedLine) =>
+        expect(() => assertMappedToken(archive(), entry, 'answer', generatedLine, source, 1, 13))
+            .toThrow(`${entry} has no line ${generatedLine}`));
+
     it('should reject a generated file without a sourceMappingURL', () =>
         expect(() => assertMappedToken(archive('export const answer = 42;'), entry, 'answer', 1, source, 1, 13))
             .toThrow(`${entry} has no sourceMappingURL`));
