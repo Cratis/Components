@@ -204,6 +204,30 @@ describe('bundled manifest validation', () => {
         ['missing tooling compatibility', (manifest) => {
             delete manifest.toolingCompatibility;
         }, 'invalid migrator range'],
+        ['an empty migrator tooling range', (manifest) => {
+            manifest.toolingCompatibility.migrator = '';
+        }, 'invalid migrator range'],
+        ['a missing release major range', (manifest) => {
+            delete migratorEntry(manifest).releaseMajorRange;
+        }, 'stale migrator package metadata'],
+        ['an empty release major range', (manifest) => {
+            migratorEntry(manifest).releaseMajorRange = '';
+        }, 'stale migrator package metadata'],
+        ['a null package list', (manifest) => {
+            manifest.packages = null;
+        }, `pins @cratis/components.migrator at <missing> but this package is ${currentVersion}.`],
+        ['a non-list package list', (manifest) => {
+            manifest.packages = { name: '@cratis/components.migrator' };
+        }, `pins @cratis/components.migrator at <missing> but this package is ${currentVersion}.`],
+        ['a null package entry', (manifest) => {
+            manifest.packages = [null];
+        }, `pins @cratis/components.migrator at <missing> but this package is ${currentVersion}.`],
+        ['a null support window', (manifest) => {
+            manifest.supportWindows.components3 = null;
+        }, 'invalid migration support windows'],
+        ['a non-object support window', (manifest) => {
+            manifest.supportWindows.components3 = 'x';
+        }, 'invalid migration support windows'],
         ['a missing package list', (manifest) => {
             delete manifest.packages;
         }, `pins @cratis/components.migrator at <missing> but this package is ${currentVersion}.`],
@@ -265,6 +289,7 @@ describe('bundled manifest validation', () => {
         ['a leading v', `v${currentVersion}`, `Migrator package has invalid version 'v${currentVersion}'.`],
         ['a partial version', '4.0', "Migrator package has invalid version '4.0'."],
         ['no version', undefined, "Migrator package has invalid version 'undefined'."],
+        ['a null version', null, "Migrator package has invalid version 'null'."],
         ['a version outside the migrator range', '5.0.0', "Migrator package version 5.0.0 is outside bundled range '>=4 <5'."],
     ])('rejects a migrator version with %s', (_, version, expected) => {
         expect(thrownBy(() => validateBundledManifest(compatibilityManifest, version))?.message).toBe(

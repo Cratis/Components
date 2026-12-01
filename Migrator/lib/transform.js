@@ -62,6 +62,7 @@ import {
  */
 export function transformSource(fileName, text, options = {}) {
     const packageName = options.packageName ?? defaultPackageName;
+    if (!packageName) throw new Error('packageName requires a package name.');
     const sourceFile = ts.createSourceFile(
         fileName,
         text,
@@ -257,6 +258,7 @@ function rewriteStatement(context, node, { keyword, declTypeOnly, partition }) {
         declTypeOnly,
         kept,
         namespaced,
+        attributes: node.attributes ? ` ${node.attributes.getText(context.sourceFile)}` : '',
     });
     context.edits.push({
         start: node.getStart(context.sourceFile),
@@ -304,9 +306,11 @@ function isRequireIdentifier(expression) {
  * share an identical shape: an optional statement that keeps the approved root symbols
  * (`{ name, localName, elementTypeOnly }` entries), followed by one `* as localName from
  * '<package>/<subpath>'` statement per namespace (`{ localName, subpath, typeOnly }`
- * entries). `keyword` is `'import'` or `'export'`.
+ * entries). `keyword` is `'import'` or `'export'`. `attributes` is the original import
+ * attributes clause (`with { … }` or `assert { … }`) with a leading space, or empty; it is
+ * repeated on every emitted statement.
  */
-function buildSubpathReplacementText({ keyword, packageName, declTypeOnly, kept, namespaced }) {
+function buildSubpathReplacementText({ keyword, packageName, declTypeOnly, kept, namespaced, attributes }) {
     const lines = [];
 
     if (kept.length > 0) {
@@ -318,13 +322,13 @@ function buildSubpathReplacementText({ keyword, packageName, declTypeOnly, kept,
             })
             .join(', ');
         lines.push(
-            `${keyword} ${declTypeOnly ? 'type ' : ''}{ ${specifiers} } from '${packageName}';`,
+            `${keyword} ${declTypeOnly ? 'type ' : ''}{ ${specifiers} } from '${packageName}'${attributes};`,
         );
     }
 
     for (const { localName, subpath, typeOnly } of namespaced) {
         lines.push(
-            `${keyword} ${typeOnly ? 'type ' : ''}* as ${localName} from '${packageName}/${subpath}';`,
+            `${keyword} ${typeOnly ? 'type ' : ''}* as ${localName} from '${packageName}/${subpath}'${attributes};`,
         );
     }
 

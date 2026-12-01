@@ -266,20 +266,48 @@ const cases = [
         ],
     },
     {
-        name: 'rewrites an import with attributes',
+        name: 'keeps import attributes on a rewritten import',
         input: [
             "import { Canvas } from '@cratis/components' with { type: 'module' };",
             '',
         ],
         output: [
-            "import * as Canvas from '@cratis/components/Canvas';",
+            "import * as Canvas from '@cratis/components/Canvas' with { type: 'module' };",
             '',
         ],
         diagnostics: [
         ],
     },
     {
-        name: 'rewrites a multi-line import and keeps surrounding comments',
+        name: 'keeps the legacy assert form of import attributes on every split import',
+        input: [
+            "import { CratisComponentsProvider, Canvas, Dialogs } from '@cratis/components' assert { type: 'json' };",
+            '',
+        ],
+        output: [
+            "import { CratisComponentsProvider } from '@cratis/components' assert { type: 'json' };",
+            "import * as Canvas from '@cratis/components/Canvas' assert { type: 'json' };",
+            "import * as Dialogs from '@cratis/components/Dialogs' assert { type: 'json' };",
+            '',
+        ],
+        diagnostics: [
+        ],
+    },
+    {
+        name: 'keeps export attributes on a rewritten re-export',
+        input: [
+            "export { Canvas } from '@cratis/components' with { type: 'module' };",
+            '',
+        ],
+        output: [
+            "export * as Canvas from '@cratis/components/Canvas' with { type: 'module' };",
+            '',
+        ],
+        diagnostics: [
+        ],
+    },
+    {
+        name: 'drops comments inside a rewritten import but keeps surrounding comments',
         input: [
             '/* header */',
             'import {',
@@ -364,22 +392,6 @@ const cases = [
         ],
         diagnostics: [
             [3, 1, "Namespace import of '@example/ui' cannot be auto-migrated: which subpath each later member access belongs to cannot be inferred from the import alone. Replace it with the specific namespace subpath import(s) it needs."],
-        ],
-    },
-    {
-        name: 'honors an empty configured package name literally',
-        options: { packageName: '' },
-        input: [
-            "import { Canvas } from '';",
-            "import { Dialogs } from '@cratis/components';",
-            '',
-        ],
-        output: [
-            "import * as Canvas from '/Canvas';",
-            "import { Dialogs } from '@cratis/components';",
-            '',
-        ],
-        diagnostics: [
         ],
     },
     {
@@ -944,6 +956,14 @@ describe('root namespace import transform output', () => {
 
         expect(result.changed).toBe(false);
         expect(result.text).toBe(migrated);
+    });
+
+    it('rejects an empty configured package name like the CLI does', () => {
+        const source = "import { Canvas } from '';\n";
+
+        expect(() => transformSource('View.ts', source, { packageName: '' })).toThrow(
+            'packageName requires a package name.',
+        );
     });
 
     it('uses the default package when called without options', () => {
