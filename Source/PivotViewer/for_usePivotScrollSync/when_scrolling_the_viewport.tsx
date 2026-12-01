@@ -75,10 +75,10 @@ describe('when the scheduled frame runs', () => {
         params.zoomLevel.should.equal(1.5);
         params.viewportWidth.should.equal(800);
         params.viewportHeight.should.equal(600);
-        params.isViewTransition.should.equal(true);
+        params.isViewTransition!.should.equal(true);
         params.viewMode.should.equal('grouped');
-        params.prevScrollTop.should.equal(7);
-        params.prevScrollLeft.should.equal(3);
+        params.prevScrollTop!.should.equal(7);
+        params.prevScrollLeft!.should.equal(3);
     });
 
     it('should remember the scroll position for the next frame', () => {

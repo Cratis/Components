@@ -52,8 +52,8 @@ describe('when closing in grouped mode with a changed zoom and a card position',
             'targetZoom',
         ]);
         (context.animation.container === context.container).should.equal(true);
-        context.animation.cardPosition.should.deep.equal(cardPosition);
-        context.animation.targetCardPosition.should.deep.equal(targetCardPosition);
+        context.animation.cardPosition!.should.deep.equal(cardPosition);
+        context.animation.targetCardPosition!.should.deep.equal(targetCardPosition);
         (context.animation.getCardPositionAtZoom === context.getCardPositionAtZoom).should.equal(true);
         context.animation.startZoom.should.equal(2);
         context.animation.targetZoom.should.equal(0.5);

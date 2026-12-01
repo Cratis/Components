@@ -17,6 +17,6 @@ describe('when getting a value by a top-level path', () => {
     });
 
     it('should return the value at the given path', () => {
-        result.should.equal('Sample User 01');
+        (result as string).should.equal('Sample User 01');
     });
 });

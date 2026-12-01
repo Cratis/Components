@@ -31,7 +31,7 @@ describe.each([
         context.createCardPositionCallbacks.mock.calls.length.should.equal(1);
         const [itemId, grouping, viewMode, width, height] = context.createCardPositionCallbacks.mock.calls[0];
         itemId.should.equal(1);
-        (grouping === context.grouping).should.equal(true);
+        ((grouping as unknown) === context.grouping).should.equal(true);
         viewMode.should.equal('grouped');
         width.should.be.closeTo(1200 / targetZoom, 1e-9);
         height.should.equal(600);
