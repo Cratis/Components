@@ -21,6 +21,180 @@ interface HistogramBucket {
   maxCount: number;
 }
 
+type DragHandle = 'left' | 'right' | 'range';
+type NumericRange = [number, number];
+
+interface DragStart {
+  x: number;
+  range: NumericRange;
+}
+
+interface Bounds {
+  min: number;
+  max: number;
+}
+
+const toNumber = (value: PivotPrimitive): number | null => {
+  if (typeof value === 'number') return value;
+  if (value instanceof Date) return value.getTime();
+  const parsed = Number(value);
+  return Number.isNaN(parsed) ? null : parsed;
+};
+
+const toNumericValues = (values: PivotPrimitive[]) =>
+  values.map((v) => toNumber(v)).filter((v): v is number => v !== null);
+
+interface BucketLayout {
+  min: number;
+  bucketSize: number;
+  buckets: number;
+}
+
+const countIntoBuckets = (numericValues: number[], { min, bucketSize, buckets }: BucketLayout) => {
+  const bucketCounts: number[] = Array(buckets).fill(0);
+
+  numericValues.forEach((value) => {
+    const bucketIndex = Math.min(
+      Math.floor((value - min) / bucketSize),
+      buckets - 1
+    );
+    if (bucketIndex >= 0 && bucketIndex < buckets) {
+      bucketCounts[bucketIndex]++;
+    }
+  });
+
+  return bucketCounts;
+};
+
+const buildHistogram = (
+  numericValues: number[],
+  { min, max }: Bounds,
+  buckets: number
+): HistogramBucket[] => {
+  const range = max - min;
+  if (range <= 0 || numericValues.length === 0) {
+    return [];
+  }
+
+  const bucketSize = range / buckets;
+  const bucketCounts = countIntoBuckets(numericValues, { min, bucketSize, buckets });
+  const maxCount = Math.max(...bucketCounts, 1);
+
+  return bucketCounts.map((count, i) => ({
+    start: min + i * bucketSize,
+    end: min + (i + 1) * bucketSize,
+    count,
+    maxCount,
+  }));
+};
+
+const positionOfValue = (value: number, { min, max }: Bounds) => {
+  const range = max - min;
+  if (range <= 0) return 0;
+  return ((value - min) / range) * 100;
+};
+
+const dragLeftHandle = (start: NumericRange, deltaValue: number, { min, max }: Bounds): NumericRange => {
+  const range = max - min;
+  const newRange: NumericRange = [...start];
+  newRange[0] = Math.max(min, Math.min(start[0] + deltaValue, newRange[1] - range * 0.01));
+  return newRange;
+};
+
+const dragRightHandle = (start: NumericRange, deltaValue: number, { min, max }: Bounds): NumericRange => {
+  const range = max - min;
+  const newRange: NumericRange = [...start];
+  newRange[1] = Math.min(max, Math.max(start[1] + deltaValue, newRange[0] + range * 0.01));
+  return newRange;
+};
+
+const dragWholeRange = (start: NumericRange, deltaValue: number, { min, max }: Bounds): NumericRange => {
+  const rangeWidth = start[1] - start[0];
+  let newStart = start[0] + deltaValue;
+  let newEnd = start[1] + deltaValue;
+
+  if (newStart < min) {
+    newStart = min;
+    newEnd = min + rangeWidth;
+  }
+  if (newEnd > max) {
+    newEnd = max;
+    newStart = max - rangeWidth;
+  }
+
+  return [newStart, newEnd];
+};
+
+const draggedRange = (handle: DragHandle, start: NumericRange, deltaValue: number, bounds: Bounds): NumericRange => {
+  if (handle === 'left') return dragLeftHandle(start, deltaValue, bounds);
+  if (handle === 'right') return dragRightHandle(start, deltaValue, bounds);
+  if (handle === 'range') return dragWholeRange(start, deltaValue, bounds);
+  return [...start];
+};
+
+interface FollowDragOptions extends Bounds {
+  container: HTMLDivElement;
+  handle: DragHandle;
+  dragStart: DragStart;
+  onChange: ChangeHandler<[number, number] | null>;
+  onRelease: () => void;
+}
+
+/** Follows the mouse on the document until released. Returns the cleanup that stops following. */
+const followDrag = ({ container, handle, dragStart, min, max, onChange, onRelease }: FollowDragOptions) => {
+  const rect = container.getBoundingClientRect();
+  const range = max - min;
+
+  const handleMouseMove = (e: MouseEvent) => {
+    const deltaX = e.clientX - dragStart.x;
+    const deltaPercent = (deltaX / rect.width) * 100;
+    const deltaValue = (deltaPercent / 100) * range;
+
+    onChange(draggedRange(handle, dragStart.range, deltaValue, { min, max }), { source: 'user', nativeEvent: e });
+  };
+
+  document.addEventListener('mousemove', handleMouseMove);
+  document.addEventListener('mouseup', onRelease);
+
+  return () => {
+    document.removeEventListener('mousemove', handleMouseMove);
+    document.removeEventListener('mouseup', onRelease);
+  };
+};
+
+interface ActiveDragOptions extends Omit<FollowDragOptions, 'container' | 'handle' | 'dragStart'> {
+  handle: DragHandle | null;
+  dragStart: DragStart | null;
+  containerRef: React.RefObject<HTMLDivElement | null>;
+}
+
+/** Follows the active drag, if any. Returns the cleanup that stops following, or nothing when no drag is active. */
+const followActiveDrag = ({ handle, dragStart, containerRef, ...options }: ActiveDragOptions) => {
+  if (!handle || !dragStart) return;
+  const container = containerRef.current;
+  if (!container) return;
+
+  return followDrag({ container, handle, dragStart, ...options });
+};
+
+const isBucketInRange = (bucket: HistogramBucket, range: NumericRange) =>
+  bucket.start >= range[0] && bucket.end <= range[1];
+
+const doesBucketOverlapRange = (bucket: HistogramBucket, range: NumericRange) =>
+  bucket.end > range[0] && bucket.start < range[1];
+
+const histogramBarClassName = (bucket: HistogramBucket, range: NumericRange) => {
+  const isInRange = isBucketInRange(bucket, range);
+  const isPartiallyInRange = doesBucketOverlapRange(bucket, range);
+  const partialClassName = isPartiallyInRange && !isInRange ? 'partial' : '';
+  return `pv-histogram-bar ${isInRange ? 'in-range' : ''} ${partialClassName}`;
+};
+
+const formatValue = (value: number) => {
+  if (Number.isInteger(value)) return value.toString();
+  return value.toFixed(1);
+};
+
 export function RangeHistogramFilter({
   values,
   min,
@@ -30,63 +204,26 @@ export function RangeHistogramFilter({
   onChange,
 }: RangeHistogramFilterProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const [isDragging, setIsDragging] = useState<'left' | 'right' | 'range' | null>(null);
-  const [dragStart, setDragStart] = useState<{ x: number; range: [number, number] } | null>(null);
+  const [isDragging, setIsDragging] = useState<DragHandle | null>(null);
+  const [dragStart, setDragStart] = useState<DragStart | null>(null);
 
-  const numericValues = useMemo(() => {
-    return values
-      .map((v) => {
-        if (typeof v === 'number') return v;
-        if (v instanceof Date) return v.getTime();
-        const parsed = Number(v);
-        return Number.isNaN(parsed) ? null : parsed;
-      })
-      .filter((v): v is number => v !== null);
-  }, [values]);
+  const numericValues = useMemo(() => toNumericValues(values), [values]);
 
-  const histogram = useMemo((): HistogramBucket[] => {
-    const range = max - min;
-    if (range <= 0 || numericValues.length === 0) {
-      return [];
-    }
+  const histogram = useMemo(
+    () => buildHistogram(numericValues, { min, max }, buckets),
+    [numericValues, min, max, buckets]
+  );
 
-    const bucketSize = range / buckets;
-    const bucketCounts: number[] = Array(buckets).fill(0);
-
-    numericValues.forEach((value) => {
-      const bucketIndex = Math.min(
-        Math.floor((value - min) / bucketSize),
-        buckets - 1
-      );
-      if (bucketIndex >= 0 && bucketIndex < buckets) {
-        bucketCounts[bucketIndex]++;
-      }
-    });
-
-    const maxCount = Math.max(...bucketCounts, 1);
-
-    return bucketCounts.map((count, i) => ({
-      start: min + i * bucketSize,
-      end: min + (i + 1) * bucketSize,
-      count,
-      maxCount,
-    }));
-  }, [numericValues, min, max, buckets]);
-
-  const currentRange = selectedRange ?? [min, max];
+  const currentRange: NumericRange = selectedRange ?? [min, max];
 
   const getPositionFromValue = useCallback(
-    (value: number) => {
-      const range = max - min;
-      if (range <= 0) return 0;
-      return ((value - min) / range) * 100;
-    },
+    (value: number) => positionOfValue(value, { min, max }),
     [min, max]
   );
 
   const handleMouseDown = (
     e: React.MouseEvent,
-    handle: 'left' | 'right' | 'range'
+    handle: DragHandle
   ) => {
     e.preventDefault?.();
     setIsDragging(handle);
@@ -94,55 +231,12 @@ export function RangeHistogramFilter({
   };
 
   useEffect(() => {
-    if (!isDragging || !dragStart || !containerRef.current) return;
-
-    const container = containerRef.current;
-    const rect = container.getBoundingClientRect();
-    const range = max - min;
-
-    const handleMouseMove = (e: MouseEvent) => {
-      const deltaX = e.clientX - dragStart.x;
-      const deltaPercent = (deltaX / rect.width) * 100;
-      const deltaValue = (deltaPercent / 100) * range;
-
-      let newRange: [number, number] = [...dragStart.range];
-
-      if (isDragging === 'left') {
-        newRange[0] = Math.max(min, Math.min(dragStart.range[0] + deltaValue, newRange[1] - range * 0.01));
-      } else if (isDragging === 'right') {
-        newRange[1] = Math.min(max, Math.max(dragStart.range[1] + deltaValue, newRange[0] + range * 0.01));
-      } else if (isDragging === 'range') {
-        const rangeWidth = dragStart.range[1] - dragStart.range[0];
-        let newStart = dragStart.range[0] + deltaValue;
-        let newEnd = dragStart.range[1] + deltaValue;
-
-        if (newStart < min) {
-          newStart = min;
-          newEnd = min + rangeWidth;
-        }
-        if (newEnd > max) {
-          newEnd = max;
-          newStart = max - rangeWidth;
-        }
-
-        newRange = [newStart, newEnd];
-      }
-
-      onChange(newRange, { source: 'user', nativeEvent: e });
-    };
-
     const handleMouseUp = () => {
       setIsDragging(null);
       setDragStart(null);
     };
 
-    document.addEventListener('mousemove', handleMouseMove);
-    document.addEventListener('mouseup', handleMouseUp);
-
-    return () => {
-      document.removeEventListener('mousemove', handleMouseMove);
-      document.removeEventListener('mouseup', handleMouseUp);
-    };
+    return followActiveDrag({ handle: isDragging, dragStart, containerRef, min, max, onChange, onRelease: handleMouseUp });
   }, [isDragging, dragStart, min, max, onChange]);
 
   const handleBarClick = (
@@ -162,25 +256,16 @@ export function RangeHistogramFilter({
   const leftPos = getPositionFromValue(currentRange[0]);
   const rightPos = getPositionFromValue(currentRange[1]);
 
-  const formatValue = (value: number) => {
-    if (Number.isInteger(value)) return value.toString();
-    return value.toFixed(1);
-  };
-
   return (
     <div className="pv-range-histogram" ref={containerRef}>
       <div className="pv-histogram-bars">
         {histogram.map((bucket, i) => {
           const heightPercent = (bucket.count / bucket.maxCount) * 100;
-          const isInRange =
-            bucket.start >= currentRange[0] && bucket.end <= currentRange[1];
-          const isPartiallyInRange =
-            bucket.end > currentRange[0] && bucket.start < currentRange[1];
 
           return (
             <button
               key={i}
-              className={`pv-histogram-bar ${isInRange ? 'in-range' : ''} ${isPartiallyInRange && !isInRange ? 'partial' : ''}`}
+              className={histogramBarClassName(bucket, currentRange)}
               style={{ height: `${heightPercent}%` }}
               onClick={(event) => handleBarClick(bucket, event)}
               title={`${formatValue(bucket.start)} - ${formatValue(bucket.end)}: ${bucket.count} items`}
