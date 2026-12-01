@@ -28,6 +28,12 @@ interface OptionListProps {
     isSelected: (key: string) => boolean;
 }
 
+const listboxClassName = (pt: DropdownParts) =>
+    classNames('cratis-dropdown__listbox', pt?.listbox?.className);
+
+const optionClassName = (pt: DropdownParts) =>
+    classNames('cratis-dropdown__option', pt?.option?.className);
+
 // The ComboBox and Select families come from different React Aria contexts and are not interchangeable,
 // so each keeps its own thin component over the shared attribute helpers.
 
@@ -43,7 +49,7 @@ export const ComboBoxOptionList = ({ pt, panelClassName, zIndex, options, isSele
         <ComboBoxListBox
             {...asReactAriaListBoxProps<ResolvedOption>(pt?.listbox)}
             items={options}
-            className={classNames('cratis-dropdown__listbox', pt?.listbox?.className)}
+            className={listboxClassName(pt)}
             data-cratis-part='listbox'
             data-open
         >
@@ -53,7 +59,7 @@ export const ComboBoxOptionList = ({ pt, panelClassName, zIndex, options, isSele
                     id={option.key}
                     textValue={option.label}
                     isDisabled={option.disabled}
-                    className={classNames('cratis-dropdown__option', pt?.option?.className)}
+                    className={optionClassName(pt)}
                     data-cratis-part='option'
                     data-disabled={option.disabled || undefined}
                     data-selected={isSelected(option.key) || undefined}
@@ -77,7 +83,7 @@ export const SelectOptionList = ({ pt, panelClassName, zIndex, options, isSelect
         <ListBox
             {...asReactAriaListBoxProps<ResolvedOption>(pt?.listbox)}
             items={options}
-            className={classNames('cratis-dropdown__listbox', pt?.listbox?.className)}
+            className={listboxClassName(pt)}
             data-cratis-part='listbox'
             data-open
         >
@@ -87,7 +93,7 @@ export const SelectOptionList = ({ pt, panelClassName, zIndex, options, isSelect
                     id={option.key}
                     textValue={option.label}
                     isDisabled={option.disabled}
-                    className={classNames('cratis-dropdown__option', pt?.option?.className)}
+                    className={optionClassName(pt)}
                     data-cratis-part='option'
                     data-disabled={option.disabled || undefined}
                     data-selected={isSelected(option.key) || undefined}
