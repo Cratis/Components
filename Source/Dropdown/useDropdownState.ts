@@ -14,8 +14,9 @@ import { firstDefined } from './dropdownAttributes';
 import { conventionalField, resolveOptions, type ResolvedOption } from './resolveOptions';
 import { useExternalLabel } from './useExternalLabel';
 
-const isInvalidToken = (token: unknown): boolean =>
-    token === true || token === 'true' || token === 'grammar' || token === 'spelling';
+const INVALID_TOKENS: ReadonlySet<unknown> = new Set<unknown>([true, 'true', 'grammar', 'spelling']);
+
+const isInvalidToken = (token: unknown): boolean => INVALID_TOKENS.has(token);
 
 const popoverZIndex = (nearestDialogZIndex: string | null): string =>
     nearestDialogZIndex === null
@@ -47,21 +48,28 @@ const useDropdownLabels = <T,>({ pt }: DropdownProps<T>) => {
 // the Dropdown never acts on: the popup stays open over an unchanged filter. Remembering what the
 // user just committed keeps the commit whole on its own, while an incoming `value` still wins and
 // still drops the memory the moment the consumer answers.
+interface CommittedSelection {
+    key: string | null;
+    observedValue: unknown;
+}
+
+const rememberedFor = (committed: CommittedSelection | null, value: unknown) =>
+    committed !== null && Object.is(committed.observedValue, value) ? committed : null;
+
+const findByValue = (resolvedOptions: ResolvedOption[], value: unknown) =>
+    resolvedOptions.find((option) => Object.is(option.value, value));
+
+const findByRememberedKey = (resolvedOptions: ResolvedOption[], remembered: CommittedSelection | null) =>
+    remembered?.key == null
+        ? undefined
+        : resolvedOptions.find((option) => option.key === remembered.key);
+
 const useDropdownSelection = (resolvedOptions: ResolvedOption[], value: unknown) => {
-    const [committed, setCommitted] = useState<{
-        key: string | null;
-        observedValue: unknown;
-    } | null>(null);
-    const remembered =
-        committed !== null && Object.is(committed.observedValue, value)
-            ? committed
-            : null;
+    const [committed, setCommitted] = useState<CommittedSelection | null>(null);
+    const remembered = rememberedFor(committed, value);
     const remember = (key: string | null) => setCommitted({ key, observedValue: value });
     const selectedOption =
-        resolvedOptions.find((option) => Object.is(option.value, value)) ??
-        (remembered?.key == null
-            ? undefined
-            : resolvedOptions.find((option) => option.key === remembered.key));
+        findByValue(resolvedOptions, value) ?? findByRememberedKey(resolvedOptions, remembered);
     return { remember, selectedOption, selectedKey: selectedOption?.key ?? null };
 };
 
