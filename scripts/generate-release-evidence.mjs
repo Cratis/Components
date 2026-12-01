@@ -146,20 +146,16 @@ const loadCompatibilityMetadata = () => {
     return manifest;
 };
 
-const discoverWorkspaces = () => {
+export const discoverWorkspaces = (rootDirectory = repositoryDirectory) => {
     const rootPackage = readJsonFile(
-        path.join(repositoryDirectory, 'package.json'),
+        path.join(rootDirectory, 'package.json'),
         'root package.json',
     );
     if (!Array.isArray(rootPackage.workspaces))
         throw new Error('Root workspaces must be an array.');
     const workspaces = new Map();
     const addWorkspace = (relativeDirectory) => {
-        const manifestPath = path.join(
-            repositoryDirectory,
-            relativeDirectory,
-            'package.json',
-        );
+        const manifestPath = path.join(rootDirectory, relativeDirectory, 'package.json');
         if (!fs.existsSync(manifestPath)) return;
         const manifest = readJsonFile(manifestPath, `${relativeDirectory} package.json`);
         if (typeof manifest.name !== 'string' || workspaces.has(manifest.name)) {
@@ -168,7 +164,7 @@ const discoverWorkspaces = () => {
             );
         }
         workspaces.set(manifest.name, {
-            directory: path.join(repositoryDirectory, relativeDirectory),
+            directory: path.join(rootDirectory, relativeDirectory),
             manifest,
         });
     };
@@ -177,7 +173,7 @@ const discoverWorkspaces = () => {
             throw new Error('Workspace patterns must be strings.');
         if (workspacePattern.endsWith('/*')) {
             const relativeParent = workspacePattern.slice(0, -2);
-            const parent = path.join(repositoryDirectory, relativeParent);
+            const parent = path.join(rootDirectory, relativeParent);
             for (const entry of fs
                 .readdirSync(parent, { withFileTypes: true })
                 .sort((left, right) => left.name.localeCompare(right.name))) {
@@ -210,9 +206,13 @@ export const prepareOutputDirectory = (outputArgument) => {
     return { outputDirectory, created };
 };
 
-const cleanFailureState = (outputDirectory, outputCreated) => {
+export const cleanFailureState = (
+    outputDirectory,
+    outputCreated,
+    rootDirectory = repositoryDirectory,
+) => {
     for (const relativeDirectory of generatedBuildDirectories) {
-        fs.rmSync(path.join(repositoryDirectory, relativeDirectory), {
+        fs.rmSync(path.join(rootDirectory, relativeDirectory), {
             recursive: true,
             force: true,
         });

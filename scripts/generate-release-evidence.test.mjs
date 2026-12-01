@@ -4,12 +4,15 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { gzipSync } from 'node:zlib';
 import {
     buildPublishableShape,
+    cleanFailureState,
+    discoverWorkspaces,
     prepareOutputDirectory,
     requireCleanWorkingTree,
     resolveEvidenceCommit,
@@ -836,5 +839,174 @@ test('validateReleaseEvidenceIndex verifies indexed archives and SBOMs', () => {
                 pattern,
             );
         }
+    });
+});
+
+// Characterization of release-evidence generator helpers.
+
+const generatorScript = path.join(
+    path.dirname(new URL(import.meta.url).pathname),
+    'generate-release-evidence.mjs',
+);
+
+const runGenerator = (arguments_) =>
+    spawnSync(process.execPath, [generatorScript, ...arguments_], { encoding: 'utf8' });
+
+test('generator CLI rejects malformed arguments with exit code 1', () => {
+    const usage =
+        'Usage: node scripts/generate-release-evidence.mjs --output <directory> [--commit <40-hex>].';
+    const cases = [
+        [[], usage],
+        [['--commit', 'a'.repeat(40)], usage],
+        [['--output'], 'Missing value for --output.'],
+        [['--output', '--commit'], 'Missing value for --output.'],
+        [['--output', 'x', '--commit'], 'Missing value for --commit.'],
+        [['--bogus'], "Unknown argument '--bogus'."],
+        [['--output', 'x', 'stray'], "Unknown argument 'stray'."],
+    ];
+    for (const [arguments_, message] of cases) {
+        const result = runGenerator(arguments_);
+        assert.equal(result.status, 1, arguments_.join(' '));
+        assert.equal(result.stderr.trim(), message);
+    }
+});
+
+test('output directory preparation creates, accepts empty and rejects unusable targets', () => {
+    withTemporaryDirectory((directory) => {
+        const created = path.join(directory, 'a', 'b');
+        const result = prepareOutputDirectory(created);
+        assert.deepEqual(result, { outputDirectory: created, created: true });
+        assert.equal(existsSync(created), true);
+
+        assert.deepEqual(prepareOutputDirectory(created), {
+            outputDirectory: created,
+            created: false,
+        });
+
+        const file = path.join(directory, 'file');
+        writeFileSync(file, 'x');
+        assert.throws(
+            () => prepareOutputDirectory(file),
+            /Evidence output must be a directory\./,
+        );
+
+        writeFileSync(path.join(created, 'leftover'), 'x');
+        assert.throws(
+            () => prepareOutputDirectory(created),
+            /Evidence output directory must be empty\./,
+        );
+    });
+});
+
+test('publishable builds prepare core packages and skip other roles', () => {
+    const commands = [];
+    buildPublishableShape(
+        [
+            { name: '@cratis/core', role: 'core' },
+            { name: '@cratis/conf', role: 'conformance' },
+            { name: '@cratis/tool', role: 'tooling' },
+        ],
+        (command, arguments_) => commands.push([command, arguments_]),
+    );
+    assert.deepEqual(
+        commands.map(([, arguments_]) => arguments_),
+        [
+            ['workspace', '@cratis/core', 'run', 'prepare'],
+            ['workspace', '@cratis/conf', 'run', 'clean'],
+            ['workspace', '@cratis/conf', 'run', 'build'],
+        ],
+    );
+});
+
+const writeWorkspaceRoot = (root, workspaces, files) => {
+    writeFileSync(path.join(root, 'package.json'), JSON.stringify({ workspaces }));
+    for (const [relative, manifest] of Object.entries(files)) {
+        mkdirSync(path.join(root, relative), { recursive: true });
+        writeFileSync(
+            path.join(root, relative, 'package.json'),
+            JSON.stringify(manifest),
+        );
+    }
+};
+
+test('workspace discovery expands wildcards in name order and skips missing manifests', () => {
+    withTemporaryDirectory((root) => {
+        writeWorkspaceRoot(root, ['Adapters/*', 'Source', 'Missing'], {
+            'Adapters/Zed': { name: '@c/zed' },
+            'Adapters/Alpha': { name: '@c/alpha' },
+            Source: { name: '@c/source' },
+        });
+        mkdirSync(path.join(root, 'Adapters', 'NoManifest'));
+        writeFileSync(path.join(root, 'Adapters', 'stray-file'), 'x');
+        const workspaces = discoverWorkspaces(root);
+        assert.deepEqual([...workspaces.keys()], ['@c/alpha', '@c/zed', '@c/source']);
+        assert.equal(workspaces.get('@c/source').directory, path.join(root, 'Source'));
+        assert.deepEqual(workspaces.get('@c/source').manifest, { name: '@c/source' });
+    });
+});
+
+test('workspace discovery rejects invalid workspace declarations', () => {
+    withTemporaryDirectory((root) => {
+        writeWorkspaceRoot(root, 'nope', {});
+        assert.throws(
+            () => discoverWorkspaces(root),
+            /Root workspaces must be an array\./,
+        );
+
+        writeWorkspaceRoot(root, [5], {});
+        assert.throws(
+            () => discoverWorkspaces(root),
+            /Workspace patterns must be strings\./,
+        );
+
+        writeWorkspaceRoot(root, ['A', 'B'], {
+            A: { name: '@c/a' },
+            B: { name: '@c/a' },
+        });
+        assert.throws(
+            () => discoverWorkspaces(root),
+            /Invalid or duplicate workspace '@c\/a'\./,
+        );
+
+        writeWorkspaceRoot(root, ['A'], { A: {} });
+        assert.throws(
+            () => discoverWorkspaces(root),
+            /Invalid or duplicate workspace 'A'\./,
+        );
+
+        writeFileSync(path.join(root, 'package.json'), '{bad');
+        assert.throws(
+            () => discoverWorkspaces(root),
+            /Could not read root package\.json: /,
+        );
+
+        writeWorkspaceRoot(root, ['A'], {});
+        writeFileSync(path.join(root, 'A', 'package.json'), '{bad');
+        assert.throws(() => discoverWorkspaces(root), /Could not read A package\.json: /);
+    });
+});
+
+test('failure cleanup removes generated builds and created or leftover output', () => {
+    withTemporaryDirectory((root) => {
+        mkdirSync(path.join(root, 'Source', 'dist'), { recursive: true });
+        mkdirSync(path.join(root, 'Adapters', 'Mui', 'dist'), { recursive: true });
+        mkdirSync(path.join(root, 'Source', 'src'), { recursive: true });
+        const created = path.join(root, 'out-created');
+        const existing = path.join(root, 'out-existing');
+        mkdirSync(created);
+        mkdirSync(path.join(existing, 'sub'), { recursive: true });
+        writeFileSync(path.join(existing, 'f'), 'x');
+
+        cleanFailureState(created, true, root);
+        assert.equal(existsSync(path.join(root, 'Source', 'dist')), false);
+        assert.equal(existsSync(path.join(root, 'Adapters', 'Mui', 'dist')), false);
+        assert.equal(existsSync(path.join(root, 'Source', 'src')), true);
+        assert.equal(existsSync(created), false);
+
+        cleanFailureState(existing, false, root);
+        assert.equal(existsSync(existing), true);
+        assert.deepEqual(readdirSync(existing), []);
+
+        assert.doesNotThrow(() => cleanFailureState(undefined, false, root));
     });
 });
