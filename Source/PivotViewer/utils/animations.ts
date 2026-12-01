@@ -1,6 +1,8 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+import { clamp, lerp } from './interpolation';
+
 export type EasingFunction = (t: number) => number;
 
 export const easeOutCubic: EasingFunction = (t: number) => 1 - Math.pow(1 - t, 3);
@@ -30,145 +32,141 @@ export interface ZoomScrollAnimationParams extends ZoomAnimationParams, ScrollAn
   startScrollTop?: number; // Optional explicit start scroll
 }
 
+type CardRect = { x: number; y: number; width: number; height: number };
+type Point = { x: number; y: number };
+type AnimationFrame = { zoom: number; easedProgress: number };
+
+const centerAt = (position: Point, card: CardRect, zoom: number): Point => ({
+  x: position.x * zoom + (card.width * zoom) / 2,
+  y: position.y * zoom + (card.height * zoom) / 2,
+});
+
+const resizeSpacer = (params: ZoomScrollAnimationParams, zoom: number) => {
+  const { spacer, getLayoutSizeAtZoom } = params;
+  if (!spacer || !getLayoutSizeAtZoom) return;
+  const size = getLayoutSizeAtZoom(zoom);
+  if (!size) return;
+  spacer.style.width = `${size.width * zoom}px`;
+  spacer.style.height = `${size.height * zoom}px`;
+};
+
+const cardPositionAt = (
+  params: ZoomScrollAnimationParams,
+  card: CardRect,
+  { zoom, easedProgress }: AnimationFrame,
+): Point => {
+  const { getCardPositionAtZoom, targetCardPosition } = params;
+  if (getCardPositionAtZoom) {
+    return getCardPositionAtZoom(zoom) ?? card;
+  }
+  // Interpolate card position if target is provided (for layouts that change with zoom)
+  if (!targetCardPosition) return card;
+  return {
+    x: lerp(card.x, targetCardPosition.x, easedProgress),
+    y: lerp(card.y, targetCardPosition.y, easedProgress),
+  };
+};
+
+const maxScrollAt = (params: ZoomScrollAnimationParams, zoom: number): Point => {
+  const { container, getLayoutSizeAtZoom } = params;
+  // If we have explicit layout size, use it for clamping to avoid DOM sync issues
+  const size = getLayoutSizeAtZoom?.(zoom);
+  if (size) {
+    return {
+      x: Math.max(0, size.width * zoom - container.clientWidth),
+      y: Math.max(0, size.height * zoom - container.clientHeight),
+    };
+  }
+  return {
+    x: container.scrollWidth - container.clientWidth,
+    y: container.scrollHeight - container.clientHeight,
+  };
+};
+
+const scrollToKeepCardInView = (
+  params: ZoomScrollAnimationParams,
+  card: CardRect,
+  startCardScreen: Point,
+  frame: AnimationFrame,
+) => {
+  const { container, targetCardPosition, targetZoom, targetScrollLeft, targetScrollTop } = params;
+  const { zoom, easedProgress } = frame;
+  // Calculate where the card center is at current zoom
+  const currentCenter = centerAt(cardPositionAt(params, card, frame), card, zoom);
+
+  // Calculate where the card center will be at the end of animation (relative to viewport)
+  const endCenter = centerAt(targetCardPosition ?? card, card, targetZoom);
+  const endCardScreenX = endCenter.x - targetScrollLeft;
+  const endCardScreenY = endCenter.y - targetScrollTop;
+
+  // Interpolate the desired screen position, then scroll so the card sits there
+  const neededScrollLeft = currentCenter.x - lerp(startCardScreen.x, endCardScreenX, easedProgress);
+  const neededScrollTop = currentCenter.y - lerp(startCardScreen.y, endCardScreenY, easedProgress);
+
+  const maxScroll = maxScrollAt(params, zoom);
+  container.scrollLeft = clamp(neededScrollLeft, maxScroll.x);
+  container.scrollTop = clamp(neededScrollTop, maxScroll.y);
+};
+
+const finish = (params: ZoomScrollAnimationParams) => {
+  const { container } = params;
+  container.style.scrollBehavior = '';
+  container.scrollLeft = params.targetScrollLeft;
+  container.scrollTop = params.targetScrollTop;
+  params.onComplete?.();
+};
+
 /**
  * Animate zoom and scroll together, keeping a specific element centered
  */
-export function animateZoomAndScroll({
-  container,
-  cardPosition,
-  targetCardPosition,
-  getCardPositionAtZoom,
-  getLayoutSizeAtZoom,
-  spacer,
-  startZoom,
-  targetZoom,
-  targetScrollLeft,
-  targetScrollTop,
-  duration = 300,
-  easing = easeOutCubic,
-  onUpdate,
-  onComplete,
-  startScrollLeft,
-  startScrollTop,
-}: ZoomScrollAnimationParams): () => void {
+export function animateZoomAndScroll(params: ZoomScrollAnimationParams): () => void {
+  const {
+    container,
+    cardPosition,
+    startZoom,
+    targetZoom,
+    targetScrollLeft,
+    targetScrollTop,
+    duration = 300,
+    easing = easeOutCubic,
+    onUpdate,
+  } = params;
   container.style.scrollBehavior = 'auto';
 
   let startTime: number | null = null;
   let rafId: number | null = null;
 
   // Capture start scroll if not provided
-  const initialScrollLeft = startScrollLeft ?? container.scrollLeft;
-  const initialScrollTop = startScrollTop ?? container.scrollTop;
+  const initialScrollLeft = params.startScrollLeft ?? container.scrollLeft;
+  const initialScrollTop = params.startScrollTop ?? container.scrollTop;
 
   // Calculate initial center point relative to viewport
-  const startCardCenterX = cardPosition ? (cardPosition.x * startZoom + (cardPosition.width * startZoom) / 2) : 0;
-  const startCardCenterY = cardPosition ? (cardPosition.y * startZoom + (cardPosition.height * startZoom) / 2) : 0;
-
-  const startCardScreenX = startCardCenterX - initialScrollLeft;
-  const startCardScreenY = startCardCenterY - initialScrollTop;
+  const startCenter = cardPosition ? centerAt(cardPosition, cardPosition, startZoom) : { x: 0, y: 0 };
+  const startCardScreen = { x: startCenter.x - initialScrollLeft, y: startCenter.y - initialScrollTop };
 
   const animate = (timestamp: number) => {
-    if (startTime === null) {
-      startTime = timestamp;
-    }
+    startTime ??= timestamp;
 
-    const elapsed = timestamp - startTime;
-    const progress = Math.min(1, elapsed / duration);
+    const progress = Math.min(1, (timestamp - startTime) / duration);
     const easedProgress = easing(progress);
-
-    const currentZoom = startZoom + (targetZoom - startZoom) * easedProgress;
+    const currentZoom = lerp(startZoom, targetZoom, easedProgress);
 
     // Update spacer size synchronously if possible
-    if (spacer && getLayoutSizeAtZoom) {
-        const size = getLayoutSizeAtZoom(currentZoom);
-        if (size) {
-            spacer.style.width = `${size.width * currentZoom}px`;
-            spacer.style.height = `${size.height * currentZoom}px`;
-        }
-    }
-
+    resizeSpacer(params, currentZoom);
     onUpdate(currentZoom);
 
     if (cardPosition) {
-      let currentCardX: number;
-      let currentCardY: number;
-
-      if (getCardPositionAtZoom) {
-        const pos = getCardPositionAtZoom(currentZoom);
-        if (pos) {
-          currentCardX = pos.x;
-          currentCardY = pos.y;
-        } else {
-          currentCardX = cardPosition.x;
-          currentCardY = cardPosition.y;
-        }
-      } else {
-        // Interpolate card position if target is provided (for layouts that change with zoom)
-        currentCardX = targetCardPosition
-          ? cardPosition.x + (targetCardPosition.x - cardPosition.x) * easedProgress
-          : cardPosition.x;
-        currentCardY = targetCardPosition
-          ? cardPosition.y + (targetCardPosition.y - cardPosition.y) * easedProgress
-          : cardPosition.y;
-      }
-
-      // Calculate where the card center is at current zoom
-      const currentCardCenterX = currentCardX * currentZoom + (cardPosition.width * currentZoom) / 2;
-      const currentCardCenterY = currentCardY * currentZoom + (cardPosition.height * currentZoom) / 2;
-
-      // Calculate where the card center will be at the end of animation (relative to viewport)
-      // Target scroll position is where we want to end up
-      const endCardX = targetCardPosition ? targetCardPosition.x : cardPosition.x;
-      const endCardY = targetCardPosition ? targetCardPosition.y : cardPosition.y;
-
-      const endCardCenterX = endCardX * targetZoom + (cardPosition.width * targetZoom) / 2;
-      const endCardCenterY = endCardY * targetZoom + (cardPosition.height * targetZoom) / 2;
-
-      const endCardScreenX = endCardCenterX - targetScrollLeft;
-      const endCardScreenY = endCardCenterY - targetScrollTop;
-
-      // Interpolate the desired screen position
-      const desiredScreenX = startCardScreenX + (endCardScreenX - startCardScreenX) * easedProgress;
-      const desiredScreenY = startCardScreenY + (endCardScreenY - startCardScreenY) * easedProgress;
-
-      // Calculate needed scroll position to put card at desired screen position
-      const neededScrollLeft = currentCardCenterX - desiredScreenX;
-      const neededScrollTop = currentCardCenterY - desiredScreenY;
-
-      let maxScrollLeft = container.scrollWidth - container.clientWidth;
-      let maxScrollTop = container.scrollHeight - container.clientHeight;
-
-      // If we have explicit layout size, use it for clamping to avoid DOM sync issues
-      if (getLayoutSizeAtZoom) {
-        const size = getLayoutSizeAtZoom(currentZoom);
-        if (size) {
-           maxScrollLeft = Math.max(0, size.width * currentZoom - container.clientWidth);
-           maxScrollTop = Math.max(0, size.height * currentZoom - container.clientHeight);
-        }
-      }
-
-      // We can't clamp strictly during animation because the scrollWidth/Height might not have updated yet
-      // if the spacer hasn't resized. But usually spacer resizes immediately on zoom update.
-      // For safety, we just set it.
-      container.scrollLeft = Math.min(Math.max(0, neededScrollLeft), maxScrollLeft);
-      container.scrollTop = Math.min(Math.max(0, neededScrollTop), maxScrollTop);
+      scrollToKeepCardInView(params, cardPosition, startCardScreen, { zoom: currentZoom, easedProgress });
     } else {
-      // If no card position, just interpolate scroll position
-      // Use captured initial scroll positions for linear interpolation
-      const currentScrollLeft = initialScrollLeft + (targetScrollLeft - initialScrollLeft) * easedProgress;
-      const currentScrollTop = initialScrollTop + (targetScrollTop - initialScrollTop) * easedProgress;
-
-      container.scrollLeft = currentScrollLeft;
-      container.scrollTop = currentScrollTop;
+      // If no card position, just interpolate scroll position from the captured start
+      container.scrollLeft = lerp(initialScrollLeft, targetScrollLeft, easedProgress);
+      container.scrollTop = lerp(initialScrollTop, targetScrollTop, easedProgress);
     }
 
     if (progress < 1) {
       rafId = requestAnimationFrame(animate);
     } else {
-      container.style.scrollBehavior = '';
-      container.scrollLeft = targetScrollLeft;
-      container.scrollTop = targetScrollTop;
-      onComplete?.();
+      finish(params);
     }
   };
 
@@ -185,12 +183,18 @@ export function animateZoomAndScroll({
 /**
  * Calculate scroll position to center a card in viewport, accounting for detail panel
  */
+export interface CenterScrollViewport {
+  /** The width the detail panel covers on the right of the viewport. */
+  detailPanelWidth?: number;
+  /** The unzoomed height of the content, used to clamp the scroll range. */
+  totalHeight?: number;
+}
+
 export function calculateCenterScrollPosition(
   container: HTMLElement,
   cardPosition: { x: number; y: number; width: number; height: number },
   zoomLevel: number,
-  detailPanelWidth: number = 0,
-  totalHeight?: number
+  { detailPanelWidth = 0, totalHeight }: CenterScrollViewport = {}
 ): { scrollLeft: number; scrollTop: number } {
   const cardCenterX = cardPosition.x * zoomLevel + (cardPosition.width * zoomLevel) / 2;
   const cardCenterY = cardPosition.y * zoomLevel + (cardPosition.height * zoomLevel) / 2;

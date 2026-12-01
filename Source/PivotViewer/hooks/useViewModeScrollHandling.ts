@@ -71,8 +71,7 @@ export function useViewModeScrollHandling<TItem extends object>({
                     container,
                     cardPosition,
                     zoomLevel,
-                    detailWidth,
-                    layout.totalHeight,
+                    { detailPanelWidth: detailWidth, totalHeight: layout.totalHeight },
                 );
 
                 container.scrollTo({ left: scrollLeft, top: scrollTop });

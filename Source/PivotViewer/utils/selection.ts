@@ -104,7 +104,7 @@ export function handleCardSelection<TItem>({
       // Collection mode: animate scroll to center the selected card (no zoom change)
       if (cardPosition) {
         setIsZooming(true);
-        const { scrollLeft, scrollTop } = calculateCenterScrollPosition(container, cardPosition, zoomLevel, 0, totalHeight);
+        const { scrollLeft, scrollTop } = calculateCenterScrollPosition(container, cardPosition, zoomLevel, { totalHeight });
         animateZoomAndScroll({
           container,
           cardPosition,
@@ -138,7 +138,7 @@ export function handleCardSelection<TItem>({
     if (cardPosition) {
       setIsZooming(true);
       const detailWidth = viewMode === 'collection' ? 0 : DETAIL_PANEL_WIDTH;
-      const { scrollLeft, scrollTop } = calculateCenterScrollPosition(container, cardPosition, zoomLevel, detailWidth, totalHeight);
+      const { scrollLeft, scrollTop } = calculateCenterScrollPosition(container, cardPosition, zoomLevel, { detailPanelWidth: detailWidth, totalHeight });
       animateZoomAndScroll({
         container,
         cardPosition,
@@ -269,7 +269,7 @@ function zoomAndCenterCard({
 
   if (!shouldZoom || !cardPosition) {
     if (cardPosition) {
-      const { scrollLeft, scrollTop } = calculateCenterScrollPosition(container, cardPosition, zoomLevel, DETAIL_PANEL_WIDTH, totalHeight);
+      const { scrollLeft, scrollTop } = calculateCenterScrollPosition(container, cardPosition, zoomLevel, { detailPanelWidth: DETAIL_PANEL_WIDTH, totalHeight });
       smoothScrollTo(container, scrollLeft, scrollTop, true);
     }
     return;
@@ -282,8 +282,7 @@ function zoomAndCenterCard({
     container,
     targetCardPosition || cardPosition,
     targetZoom,
-    DETAIL_PANEL_WIDTH,
-    totalHeight
+    { detailPanelWidth: DETAIL_PANEL_WIDTH, totalHeight }
   );
 
   animateZoomAndScroll({
