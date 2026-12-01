@@ -23,6 +23,54 @@ const chatStatusByQueryStatus: Record<QueryStatus, ChatStatus> = {
 const resolveChatStatus = (result: Parameters<typeof resolveQueryStatus>[0]): ChatStatus =>
     chatStatusByQueryStatus[resolveQueryStatus(result)];
 
+interface QuerySnapshot {
+    queryKey: string;
+    status: ChatStatus;
+}
+
+interface TopicsSnapshot<TTopic> extends QuerySnapshot {
+    topics: TTopic[];
+}
+
+interface MessagesSnapshot<TMessage> extends QuerySnapshot {
+    messages: TMessage[];
+}
+
+const resultItems = <TItem,>(result: QueryResultWithState<TItem[]>): TItem[] =>
+    Array.isArray(result.data) ? result.data : [];
+
+const hasSameTopics = <TTopic,>(previous: TTopic[], topics: TTopic[]): boolean =>
+    previous === topics || (previous.length === 0 && topics.length === 0);
+
+const isUnchangedTopicsSnapshot = <TTopic,>(
+    previous: TopicsSnapshot<TTopic> | undefined,
+    next: TopicsSnapshot<TTopic>,
+): previous is TopicsSnapshot<TTopic> =>
+    previous?.queryKey === next.queryKey &&
+    previous.status === next.status &&
+    hasSameTopics(previous.topics, next.topics);
+
+const snapshotForKey = <TSnapshot extends QuerySnapshot>(
+    queryKey: string | undefined,
+    snapshot: TSnapshot | undefined,
+): TSnapshot | undefined => (queryKey === snapshot?.queryKey ? snapshot : undefined);
+
+const messagesQueryKeyFor = (
+    selectedId: ChatIdentifier | undefined,
+    messagesQueryArguments: object | undefined,
+): string | undefined => {
+    if (selectedId === undefined || messagesQueryArguments === undefined) return undefined;
+    return JSON.stringify([chatIdentifierString(selectedId), serializeArguments(messagesQueryArguments)]);
+};
+
+const resolveMessagesStatus = (
+    messagesQueryKey: string | undefined,
+    currentMessages: QuerySnapshot | undefined,
+): ChatStatus => {
+    if (messagesQueryKey === undefined) return ChatStatus.Ready;
+    return currentMessages?.status ?? ChatStatus.Loading;
+};
+
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 const serializeArguments = (args?: object): string => {
@@ -122,42 +170,25 @@ export const ChatSidebarForObservableQueries = <
     TMessagesArguments
 >) => {
     const [selectedId, setSelectedId] = useState<ChatIdentifier | undefined>(undefined);
-    const [topicsSnapshot, setTopicsSnapshot] = useState<{
-        queryKey: string;
-        topics: TTopic[];
-        status: ChatStatus;
-    }>();
+    const [topicsSnapshot, setTopicsSnapshot] = useState<TopicsSnapshot<TTopic>>();
     const onTopicsResult = useCallback((queryKey: string, result: QueryResultWithState<TTopic[]>) => {
-        const topics = Array.isArray(result.data) ? result.data : [];
-        const status = resolveChatStatus(result);
-        setTopicsSnapshot((previous) => {
-            if (previous?.queryKey === queryKey && previous.status === status &&
-                (previous.topics === topics || previous.topics.length === 0 && topics.length === 0)) {
-                return previous;
-            }
-            return { queryKey, topics, status };
-        });
+        const next = { queryKey, topics: resultItems(result), status: resolveChatStatus(result) };
+        setTopicsSnapshot((previous) => (isUnchangedTopicsSnapshot(previous, next) ? previous : next));
     }, []);
-    const [messagesSnapshot, setMessagesSnapshot] = useState<{
-        queryKey: string;
-        messages: TMessage[];
-        status: ChatStatus;
-    }>();
+    const [messagesSnapshot, setMessagesSnapshot] = useState<MessagesSnapshot<TMessage>>();
     const onMessagesResult = useCallback((queryKey: string, result: QueryResultWithState<TMessage[]>) => {
         setMessagesSnapshot({
             queryKey,
-            messages: Array.isArray(result.data) ? result.data : [],
+            messages: resultItems(result),
             status: resolveChatStatus(result),
         });
     }, []);
 
     const topicsQueryKey = serializeArguments(topicsArguments);
-    const currentTopics = topicsQueryKey === topicsSnapshot?.queryKey ? topicsSnapshot : undefined;
+    const currentTopics = snapshotForKey(topicsQueryKey, topicsSnapshot);
     const messagesQueryArguments = messagesArguments(selectedId);
-    const messagesQueryKey = selectedId !== undefined && messagesQueryArguments !== undefined
-        ? JSON.stringify([chatIdentifierString(selectedId), serializeArguments(messagesQueryArguments)])
-        : undefined;
-    const currentMessages = messagesQueryKey === messagesSnapshot?.queryKey ? messagesSnapshot : undefined;
+    const messagesQueryKey = messagesQueryKeyFor(selectedId, messagesQueryArguments);
+    const currentMessages = snapshotForKey(messagesQueryKey, messagesSnapshot);
 
     return (
         <>
@@ -182,9 +213,7 @@ export const ChatSidebarForObservableQueries = <
                 topics={currentTopics?.topics ?? []}
                 messages={currentMessages?.messages ?? []}
                 topicsStatus={currentTopics?.status ?? ChatStatus.Loading}
-                messagesStatus={messagesQueryKey === undefined
-                    ? ChatStatus.Ready
-                    : currentMessages?.status ?? ChatStatus.Loading}
+                messagesStatus={resolveMessagesStatus(messagesQueryKey, currentMessages)}
                 selectedTopicId={selectedId ?? null}
                 onTopicSelected={(topicId, topic) => {
                     setSelectedId(topicId);

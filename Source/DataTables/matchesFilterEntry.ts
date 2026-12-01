@@ -26,64 +26,85 @@ export const firstConstraint = (
 ): DataTableFilterConstraint | undefined =>
     entry && 'constraints' in entry ? entry.constraints[0] : entry;
 
+interface MatchOperands {
+    value: unknown;
+    filter: unknown;
+    valueText: string;
+    filterText: string;
+    valueNumber: number;
+    filterNumber: number;
+}
+
+type BuiltInMatcher = (operands: MatchOperands) => boolean;
+
+const operandsFor = (value: unknown, filter: unknown): MatchOperands => ({
+    value,
+    filter,
+    valueText: String(value ?? '').toLocaleLowerCase(),
+    filterText: String(filter).toLocaleLowerCase(),
+    valueNumber: typeof value === 'number' ? value : Number(value),
+    filterNumber: typeof filter === 'number' ? filter : Number(filter),
+});
+
+const isEqual = ({ value, filter, valueText, filterText }: MatchOperands) =>
+    Object.is(value, filter) || valueText === filterText;
+
+const isRange = (filter: unknown): filter is unknown[] =>
+    Array.isArray(filter) && filter.length >= 2;
+
+const isWithin = (valueNumber: number, range: unknown[]) =>
+    valueNumber >= Number(range[0]) && valueNumber <= Number(range[1]);
+
+const isBetween = ({ filter, valueNumber }: MatchOperands) =>
+    isRange(filter) && isWithin(valueNumber, filter);
+
+const isIn = ({ value, filter }: MatchOperands) =>
+    Array.isArray(filter) && filter.some((item) => Object.is(item, value));
+
+const isDateBefore = ({ value, filter }: MatchOperands) =>
+    (dateNumber(value) ?? Infinity) < (dateNumber(filter) ?? -Infinity);
+
+const isDateAfter = ({ value, filter }: MatchOperands) =>
+    (dateNumber(value) ?? -Infinity) > (dateNumber(filter) ?? Infinity);
+
+const builtInMatchers = new Map<string, BuiltInMatcher>([
+    [DataTableFilterMatchMode.StartsWith, ({ valueText, filterText }) => valueText.startsWith(filterText)],
+    [DataTableFilterMatchMode.Contains, ({ valueText, filterText }) => valueText.includes(filterText)],
+    [DataTableFilterMatchMode.NotContains, ({ valueText, filterText }) => !valueText.includes(filterText)],
+    [DataTableFilterMatchMode.EndsWith, ({ valueText, filterText }) => valueText.endsWith(filterText)],
+    [DataTableFilterMatchMode.Equals, isEqual],
+    [DataTableFilterMatchMode.NotEquals, (operands) => !isEqual(operands)],
+    [DataTableFilterMatchMode.In, isIn],
+    [DataTableFilterMatchMode.Between, isBetween],
+    [DataTableFilterMatchMode.LessThan, ({ valueNumber, filterNumber }) => valueNumber < filterNumber],
+    [DataTableFilterMatchMode.LessThanOrEqual, ({ valueNumber, filterNumber }) => valueNumber <= filterNumber],
+    [DataTableFilterMatchMode.GreaterThan, ({ valueNumber, filterNumber }) => valueNumber > filterNumber],
+    [DataTableFilterMatchMode.GreaterThanOrEqual, ({ valueNumber, filterNumber }) => valueNumber >= filterNumber],
+    [DataTableFilterMatchMode.DateIs, ({ value, filter }) => dateNumber(value) === dateNumber(filter)],
+    [DataTableFilterMatchMode.DateIsNot, ({ value, filter }) => dateNumber(value) !== dateNumber(filter)],
+    [DataTableFilterMatchMode.DateBefore, isDateBefore],
+    [DataTableFilterMatchMode.DateAfter, isDateAfter],
+]);
+
+const isBlankFilter = (filter: unknown) =>
+    filter === null || filter === undefined || filter === '';
+
 const builtInMatches = (
     value: unknown,
     constraint: DataTableFilterConstraint,
 ): boolean => {
     const filter = constraint.value;
     const mode = constraint.matchMode ?? DataTableFilterMatchMode.Contains;
-    if (filter === null || filter === undefined || filter === '') return true;
+    if (isBlankFilter(filter)) return true;
 
-    const valueText = String(value ?? '').toLocaleLowerCase();
-    const filterText = String(filter).toLocaleLowerCase();
-    const valueNumber = typeof value === 'number' ? value : Number(value);
-    const filterNumber = typeof filter === 'number' ? filter : Number(filter);
-
-    switch (mode) {
-        case DataTableFilterMatchMode.StartsWith:
-            return valueText.startsWith(filterText);
-        case DataTableFilterMatchMode.Contains:
-            return valueText.includes(filterText);
-        case DataTableFilterMatchMode.NotContains:
-            return !valueText.includes(filterText);
-        case DataTableFilterMatchMode.EndsWith:
-            return valueText.endsWith(filterText);
-        case DataTableFilterMatchMode.Equals:
-            return Object.is(value, filter) || valueText === filterText;
-        case DataTableFilterMatchMode.NotEquals:
-            return !(Object.is(value, filter) || valueText === filterText);
-        case DataTableFilterMatchMode.In:
-            return Array.isArray(filter) && filter.some((item) => Object.is(item, value));
-        case DataTableFilterMatchMode.Between:
-            return (
-                Array.isArray(filter) &&
-                filter.length >= 2 &&
-                valueNumber >= Number(filter[0]) &&
-                valueNumber <= Number(filter[1])
-            );
-        case DataTableFilterMatchMode.LessThan:
-            return valueNumber < filterNumber;
-        case DataTableFilterMatchMode.LessThanOrEqual:
-            return valueNumber <= filterNumber;
-        case DataTableFilterMatchMode.GreaterThan:
-            return valueNumber > filterNumber;
-        case DataTableFilterMatchMode.GreaterThanOrEqual:
-            return valueNumber >= filterNumber;
-        case DataTableFilterMatchMode.DateIs:
-            return dateNumber(value) === dateNumber(filter);
-        case DataTableFilterMatchMode.DateIsNot:
-            return dateNumber(value) !== dateNumber(filter);
-        case DataTableFilterMatchMode.DateBefore:
-            return (dateNumber(value) ?? Infinity) < (dateNumber(filter) ?? -Infinity);
-        case DataTableFilterMatchMode.DateAfter:
-            return (dateNumber(value) ?? -Infinity) > (dateNumber(filter) ?? Infinity);
-        default:
-            return resolveDataTableFilterMatcher(String(mode))?.(value, filter) ?? false;
-    }
+    const operands = operandsFor(value, filter);
+    const matcher = builtInMatchers.get(mode);
+    if (matcher) return matcher(operands);
+    return resolveDataTableFilterMatcher(String(mode))?.(value, filter) ?? false;
 };
 
 const hasConstraintValue = (constraint: DataTableFilterConstraint) =>
-    constraint.value !== null && constraint.value !== undefined && constraint.value !== '';
+    !isBlankFilter(constraint.value);
 
 /**
  * Whether a filter entry narrows rows at all. Entries without a value match every row, so a table
