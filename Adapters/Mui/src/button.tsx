@@ -17,27 +17,33 @@ import { classNames, renderIcon } from './shared.js';
 
 type ButtonParts = ButtonProps['pt'];
 
-const buttonIcon = (icon: ReactNode, pt: ButtonParts) => (
-    <span
-        {...pt?.icon}
-        className={classNames('cratis-mui-button__icon', pt?.icon?.className)}
-        data-cratis-part='icon'
-        aria-hidden={pt?.icon?.['aria-hidden'] ?? true}
-    >
-        {renderIcon(icon)}
-    </span>
-);
+const buttonIcon = (icon: ReactNode, pt: ButtonParts) => {
+    const part = pt?.icon;
+    return (
+        <span
+            {...part}
+            className={classNames('cratis-mui-button__icon', part?.className)}
+            data-cratis-part='icon'
+            aria-hidden={part?.['aria-hidden'] ?? true}
+        >
+            {renderIcon(icon)}
+        </span>
+    );
+};
 
-const buttonLabel = (label: ReactNode, children: ReactNode, pt: ButtonParts) => (
-    <span
-        {...pt?.label}
-        className={classNames('cratis-mui-button__label', pt?.label?.className)}
-        data-cratis-part='label'
-    >
-        {label}
-        {children}
-    </span>
-);
+const buttonLabel = (label: ReactNode, children: ReactNode, pt: ButtonParts) => {
+    const part = pt?.label;
+    return (
+        <span
+            {...part}
+            className={classNames('cratis-mui-button__label', part?.className)}
+            data-cratis-part='label'
+        >
+            {label}
+            {children}
+        </span>
+    );
+};
 
 interface MuiButtonContentProps {
     readonly icon: ReactNode;
@@ -66,14 +72,17 @@ const muiButtonStyles = (appearance: ResolvedButtonAppearance) => {
     };
 };
 
-const muiLoadingIndicator = (pt: ButtonParts) => (
-    <span
-        {...pt?.spinner}
-        className={classNames('cratis-mui-button__spinner', pt?.spinner?.className)}
-        data-cratis-part='spinner'
-        aria-hidden='true'
-    />
-);
+const muiLoadingIndicator = (pt: ButtonParts) => {
+    const part = pt?.spinner;
+    return (
+        <span
+            {...part}
+            className={classNames('cratis-mui-button__spinner', part?.className)}
+            data-cratis-part='spinner'
+            aria-hidden='true'
+        />
+    );
+};
 
 const withMuiTooltip = (
     element: ReactElement,
@@ -126,14 +135,17 @@ const chromeProps = ({
     appearance,
     size,
     loading,
-}: ButtonChrome) => ({
-    className: classNames(baseClassName, pt?.root?.className, className),
-    style: { ...pt?.root?.style, ...style },
-    color: muiColorForTone(appearance.tone),
-    size: muiSize(size),
-    loading,
-    loadingIndicator: muiLoadingIndicator(pt),
-});
+}: ButtonChrome) => {
+    const root = pt?.root;
+    return {
+        className: classNames(baseClassName, root?.className, className),
+        style: { ...root?.style, ...style },
+        color: muiColorForTone(appearance.tone),
+        size: muiSize(size),
+        loading,
+        loadingIndicator: muiLoadingIndicator(pt),
+    };
+};
 
 /** The canonical state data attributes both button roots expose. */
 const stateAttributes = (
