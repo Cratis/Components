@@ -108,6 +108,8 @@ export interface CanvasControlsProps {
     disableGlass?: boolean;
 }
 
+const ICON_BUTTON_CLASS = 'canvas-controls-icon-btn cratis:flex cratis:items-center cratis:justify-center cratis:w-9 cratis:h-9 cratis:rounded-lg cratis:cursor-pointer cratis:select-none';
+
 const DEFAULT_LABELS: Readonly<Required<CanvasControlsLabels>> = {
     toggleMinimap: 'Toggle minimap',
     zoomOut: 'Zoom Out',
@@ -178,6 +180,25 @@ function useZoomReadout(getZoom: () => number): readonly [number, () => void] {
     return [displayZoom, () => setDisplayZoom(getZoom())];
 }
 
+interface ControlIconButtonProps {
+    label: string;
+    onClick: () => void;
+    active?: boolean;
+    children: React.ReactNode;
+}
+
+const ControlIconButton = ({ label, onClick, active = false, children }: ControlIconButtonProps) => (
+    <button
+        type='button'
+        title={label}
+        aria-label={label}
+        className={`${ICON_BUTTON_CLASS}${active ? ' canvas-controls-icon-btn--active' : ''}`}
+        onClick={onClick}
+    >
+        {children}
+    </button>
+);
+
 /** Zoom, minimap, and optional help controls for a {@link Canvas}. */
 export const CanvasControls: React.FC<CanvasControlsProps> = ({
     getZoom,
@@ -230,32 +251,23 @@ export const CanvasControls: React.FC<CanvasControlsProps> = ({
                 <div className='canvas-controls-bar cratis:inline-flex cratis:flex-row cratis:items-center cratis:gap-1 cratis:px-2 cratis:py-1.5 cratis:rounded-2xl'>
                     {showMinimapToggle && (
                         <>
-                            <button
-                                type='button'
-                                title={text.toggleMinimap}
-                                aria-label={text.toggleMinimap}
-                                className={`canvas-controls-icon-btn cratis:flex cratis:items-center cratis:justify-center cratis:w-9 cratis:h-9 cratis:rounded-lg cratis:cursor-pointer cratis:select-none${minimapOpen ? ' canvas-controls-icon-btn--active' : ''}`}
-                                onClick={() => setMinimapOpen((v) => !v)}
-                            >
+                            <ControlIconButton label={text.toggleMinimap} active={minimapOpen} onClick={() => setMinimapOpen((v) => !v)}>
                                 {resolveIcon(icons, 'toggleMinimap')}
-                            </button>
+                            </ControlIconButton>
                             <span className='canvas-controls-separator' />
                         </>
                     )}
 
                     {/* Zoom controls */}
-                    <button
-                        type='button'
-                        title={text.zoomOut}
-                        aria-label={text.zoomOut}
-                        className='canvas-controls-icon-btn cratis:flex cratis:items-center cratis:justify-center cratis:w-9 cratis:h-9 cratis:rounded-lg cratis:cursor-pointer cratis:select-none'
+                    <ControlIconButton
+                        label={text.zoomOut}
                         onClick={() => {
                             onZoomOut();
                             refreshDisplayZoom();
                         }}
                     >
                         {resolveIcon(icons, 'zoomOut')}
-                    </button>
+                    </ControlIconButton>
                     <button
                         type='button'
                         title={text.resetZoom}
@@ -268,32 +280,23 @@ export const CanvasControls: React.FC<CanvasControlsProps> = ({
                     >
                         {Math.round(displayZoom * 100)}%
                     </button>
-                    <button
-                        type='button'
-                        title={text.zoomIn}
-                        aria-label={text.zoomIn}
-                        className='canvas-controls-icon-btn cratis:flex cratis:items-center cratis:justify-center cratis:w-9 cratis:h-9 cratis:rounded-lg cratis:cursor-pointer cratis:select-none'
+                    <ControlIconButton
+                        label={text.zoomIn}
                         onClick={() => {
                             onZoomIn();
                             refreshDisplayZoom();
                         }}
                     >
                         {resolveIcon(icons, 'zoomIn')}
-                    </button>
+                    </ControlIconButton>
 
                     {/* Help - only where there is something to explain; a button that does nothing is worse than none. */}
                     {onHelp && (
                         <>
                             <span className='canvas-controls-separator' />
-                            <button
-                                type='button'
-                                title={text.help}
-                                aria-label={text.help}
-                                className='canvas-controls-icon-btn cratis:flex cratis:items-center cratis:justify-center cratis:w-9 cratis:h-9 cratis:rounded-lg cratis:cursor-pointer cratis:select-none'
-                                onClick={onHelp}
-                            >
+                            <ControlIconButton label={text.help} onClick={onHelp}>
                                 {resolveIcon(icons, 'help')}
-                            </button>
+                            </ControlIconButton>
                         </>
                     )}
                 </div>
