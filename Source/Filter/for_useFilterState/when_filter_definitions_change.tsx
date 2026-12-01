@@ -69,6 +69,24 @@ describe('when a filter key names an object member', () => {
     it('should start the option filter without selections', () => context.selected('valueOf').should.deep.equal([]));
 });
 
+describe('when a selection is keyed by a prototype setter name', () => {
+    beforeEach(async () => {
+        await context.render([{ key: '__proto__', label: 'Proto' }, { key: 'constructor', label: 'Ctor', type: 'number' }]);
+        await context.perform((state) => state.handleToggleFilter('__proto__', 'open', true));
+        await context.perform((state) => state.handleRangeChange('constructor', [1, 5]));
+        await context.render([{ key: '__proto__', label: 'Proto' }, { key: 'constructor', label: 'Ctor', type: 'number' }, owner]);
+    });
+
+    it('should keep the selection as an own entry', () =>
+        Object.hasOwn(context.result.filterValues, '__proto__').should.be.true);
+    it('should keep the selected option', () =>
+        [...Object.getOwnPropertyDescriptor(context.result.filterValues, '__proto__')!.value as Set<string>].should.deep.equal(['open']));
+    it('should keep the range as an own entry', () =>
+        (Object.getOwnPropertyDescriptor(context.result.rangeValues, 'constructor')!.value as number[]).should.deep.equal([1, 5]));
+    it('should leave the prototype untouched', () =>
+        (Object.getPrototypeOf(context.result.filterValues) === Object.prototype).should.be.true);
+});
+
 describe('when the filters are removed', () => {
     beforeEach(async () => {
         await context.render([status, size]);

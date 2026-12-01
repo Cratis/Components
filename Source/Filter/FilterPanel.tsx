@@ -20,6 +20,7 @@ import type {
 } from './types';
 import type { FilterEditorProps } from './FilterEditorProps';
 import { FilterEditor } from './FilterEditor';
+import { setOwn } from './ownEntries';
 import { FilterPanelContent } from './FilterPanelContent';
 import { usePanelPosition } from './usePanelPosition';
 import { usePortalTarget } from './usePortalTarget';
@@ -94,7 +95,7 @@ function buildEditorMap(
                 children: (props: FilterEditorProps) => ReactNode;
             };
             if (filterKey && typeof renderFn === 'function') {
-                map[filterKey] = renderFn;
+                setOwn(map, filterKey, renderFn);
             }
         }
     });
