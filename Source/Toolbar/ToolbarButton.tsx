@@ -9,7 +9,7 @@ import { IconDisplay } from '../Common/Icon';
 import type { Icon } from '../Common/Icon';
 import { Tooltip } from '../Common/Tooltip';
 import type { TooltipPosition } from '../Common/Tooltip';
-import { useToolbarDragContext } from './ToolbarDragContext';
+import { useToolbarDragContext, type ToolbarDragContextValue } from './ToolbarDragContext';
 import { useToolbarDrawer } from './ToolbarDrawerContext';
 import { ToolbarDrawerTile } from './ToolbarDrawerTile';
 import { useToolbarFolderMode } from './ToolbarFolderContext';
@@ -75,6 +75,74 @@ export interface ToolbarButtonProps {
     onDragStart?: (data: unknown, event: React.DragEvent<HTMLButtonElement>) => void;
 }
 
+type ButtonPart = ButtonHTMLAttributes<HTMLButtonElement> | undefined;
+type SpanPart = HTMLAttributes<HTMLSpanElement> | undefined;
+
+const listLayoutClass = 'toolbar-button--list cratis:h-10 cratis:px-3 cratis:w-full cratis:flex cratis:items-center cratis:justify-start cratis:gap-2 cratis:rounded-lg cratis:cursor-pointer';
+const tileLayoutClass = 'cratis:flex cratis:items-center cratis:justify-center cratis:rounded-lg cratis:cursor-pointer';
+const textTileLayoutClass = `cratis:h-10 cratis:px-3 cratis:min-w-[4rem] ${tileLayoutClass}`;
+const iconTileLayoutClass = `cratis:w-10 cratis:h-10 ${tileLayoutClass}`;
+
+/** An icon is shown unless it is missing or an empty icon-font class. */
+const resolveIcon = (icon: Icon | undefined): Icon | null =>
+    icon !== undefined && icon !== null && (typeof icon !== 'string' || icon.length > 0) ? icon : null;
+
+const hasVisibleText = (text: string | undefined): text is string => typeof text === 'string' && text.length > 0;
+
+const withClassName = (base: string, className: string | undefined) => `${base} ${className ?? ''}`;
+
+/** The button's own layout and state classes, followed by the root part's class name. */
+const buttonClassName = (layoutClass: string, active: boolean | undefined, isDraggable: boolean, root: ButtonPart) =>
+    withClassName(`toolbar-button ${layoutClass} ${active ? 'toolbar-button--active' : ''} ${isDraggable ? 'toolbar-button--draggable' : ''}`, root?.className);
+
+const renderIcon = (icon: Icon | null, part: SpanPart, iconClassName: string) =>
+    icon === null ? null : (
+        <span
+            {...part}
+            className={part?.className}
+            data-cratis-part='icon'
+        >
+            <IconDisplay icon={icon} className={iconClassName} />
+        </span>
+    );
+
+const renderLabel = (part: SpanPart, labelClass: string, content: string) => (
+    <span
+        {...part}
+        className={withClassName(labelClass, part?.className)}
+        data-cratis-part='label'
+    >
+        {content}
+    </span>
+);
+
+const startDrag = (
+    event: React.DragEvent<HTMLButtonElement>,
+    data: unknown,
+    onDragStart: ToolbarButtonProps['onDragStart'],
+    dragContext: ToolbarDragContextValue,
+) => {
+    event.dataTransfer.setData('application/json', JSON.stringify(data ?? null));
+    event.dataTransfer.effectAllowed = 'copy';
+    onDragStart?.(data, event);
+    dragContext.onItemDragStart?.(data, event);
+};
+
+/** Reads the toolbar surroundings of a button, in the order the button has always read them. */
+const useToolbarButtonSurroundings = (root: ButtonPart, draggable: boolean | undefined) => {
+    const dragContext = useToolbarDragContext();
+    const folderMode = useToolbarFolderMode();
+    const isToolbarItemVisible = useToolbarItemVisibility();
+    const rovingTool = useRovingTool<HTMLButtonElement>(root?.tabIndex, root?.onFocus);
+    return {
+        dragContext,
+        isListMode: folderMode === 'list',
+        isToolbarItemVisible,
+        rovingTool,
+        isDraggable: draggable ?? dragContext.draggable,
+    };
+};
+
 const ToolbarButtonContent = ({
     icon,
     text,
@@ -88,84 +156,45 @@ const ToolbarButtonContent = ({
     className,
     pt,
 }: ToolbarButtonProps) => {
-    const dragContext = useToolbarDragContext();
-    const folderMode = useToolbarFolderMode();
-    const isToolbarItemVisible = useToolbarItemVisibility();
-    const rovingTool = useRovingTool<HTMLButtonElement>(pt?.root?.tabIndex, pt?.root?.onFocus);
-    const isListMode = folderMode === 'list';
-    const isDraggable = draggable ?? dragContext.draggable;
+    const parts = pt ?? {};
+    const { dragContext, isListMode, isToolbarItemVisible, rovingTool, isDraggable } = useToolbarButtonSurroundings(parts.root, draggable);
 
-    const handleDragStart = (event: React.DragEvent<HTMLButtonElement>) => {
-        event.dataTransfer.setData('application/json', JSON.stringify(data ?? null));
-        event.dataTransfer.effectAllowed = 'copy';
-        onDragStart?.(data, event);
-        dragContext.onItemDragStart?.(data, event);
-    };
+    const handleDragStart = (event: React.DragEvent<HTMLButtonElement>) => startDrag(event, data, onDragStart, dragContext);
 
-    const activeClass = active ? 'toolbar-button--active' : '';
-    const draggableClass = isDraggable ? 'toolbar-button--draggable' : '';
-    const hasText = typeof text === 'string' && text.length > 0;
-    const resolvedIcon = icon !== undefined && icon !== null && (typeof icon !== 'string' || icon.length > 0) ? icon : null;
+    const resolvedIcon = resolveIcon(icon);
+    const hasText = hasVisibleText(text);
 
     // List mode: icon + title label rendered side by side (no floating tooltip needed).
-    if (isListMode) {
-        return (
-            <button
-                aria-pressed={active}
-                {...pt?.root}
-                {...rovingTool}
-                type='button'
-                aria-label={title}
-                onClick={onClick}
-                draggable={isDraggable}
-                onDragStart={isDraggable ? handleDragStart : undefined}
-                className={`toolbar-button toolbar-button--list cratis:h-10 cratis:px-3 cratis:w-full cratis:flex cratis:items-center cratis:justify-start cratis:gap-2 cratis:rounded-lg cratis:cursor-pointer ${activeClass} ${draggableClass} ${pt?.root?.className ?? ''} ${className ?? ''}`}
-                data-cratis-part='button'
-                data-cratis-component='ToolbarButton'
-                data-active={active || undefined}
-                data-selected={active || undefined}
-            >
-                {resolvedIcon !== null && (
-                    <span
-                        {...pt?.icon}
-                        className={pt?.icon?.className}
-                        data-cratis-part='icon'
-                    >
-                        <IconDisplay
-                            icon={resolvedIcon}
-                            className='cratis:text-lg cratis:flex-shrink-0'
-                        />
-                    </span>
-                )}
-                <span
-                    {...pt?.label}
-                    className={`toolbar-button__label ${pt?.label?.className ?? ''}`}
-                    data-cratis-part='label'
-                >
-                    {title}
-                </span>
-            </button>
-        );
-    }
-
-    const buttonSizeClass = hasText ? 'cratis:h-10 cratis:px-3 cratis:min-w-[4rem]' : 'cratis:w-10 cratis:h-10';
-    const buttonContent = hasText ? (
-        <span
-            {...pt?.label}
-            className={`toolbar-button__text ${pt?.label?.className ?? ''}`}
-            data-cratis-part='label'
-        >
-            {text}
-        </span>
-    ) : resolvedIcon === null ? null : (
-        <span
-            {...pt?.icon}
-            className={pt?.icon?.className}
-            data-cratis-part='icon'
-        >
-            <IconDisplay icon={resolvedIcon} className='cratis:text-lg' />
-        </span>
+    const listContent = (
+        <>
+            {renderIcon(resolvedIcon, parts.icon, 'cratis:text-lg cratis:flex-shrink-0')}
+            {renderLabel(parts.label, 'toolbar-button__label', title)}
+        </>
     );
+    const tileContent = hasText ? renderLabel(parts.label, 'toolbar-button__text', text) : renderIcon(resolvedIcon, parts.icon, 'cratis:text-lg');
+    const tileLayoutClassName = hasText ? textTileLayoutClass : iconTileLayoutClass;
+
+    const button = (
+        <button
+            aria-pressed={active}
+            {...parts.root}
+            {...rovingTool}
+            type='button'
+            aria-label={title}
+            onClick={onClick}
+            draggable={isDraggable}
+            onDragStart={isDraggable ? handleDragStart : undefined}
+            className={withClassName(buttonClassName(isListMode ? listLayoutClass : tileLayoutClassName, active, isDraggable, parts.root), className)}
+            data-cratis-part='button'
+            data-cratis-component='ToolbarButton'
+            data-active={active || undefined}
+            data-selected={active || undefined}
+        >
+            {isListMode ? listContent : tileContent}
+        </button>
+    );
+
+    if (isListMode) return button;
 
     return (
         <Tooltip
@@ -173,23 +202,7 @@ const ToolbarButtonContent = ({
             position={tooltipPosition}
             disabled={!isToolbarItemVisible}
         >
-            <button
-                aria-pressed={active}
-                {...pt?.root}
-                {...rovingTool}
-                type='button'
-                aria-label={title}
-                onClick={onClick}
-                draggable={isDraggable}
-                onDragStart={isDraggable ? handleDragStart : undefined}
-                className={`toolbar-button ${buttonSizeClass} cratis:flex cratis:items-center cratis:justify-center cratis:rounded-lg cratis:cursor-pointer ${activeClass} ${draggableClass} ${pt?.root?.className ?? ''} ${className ?? ''}`}
-                data-cratis-part='button'
-                data-cratis-component='ToolbarButton'
-                data-active={active || undefined}
-                data-selected={active || undefined}
-            >
-                {buttonContent}
-            </button>
+            {button}
         </Tooltip>
     );
 };
