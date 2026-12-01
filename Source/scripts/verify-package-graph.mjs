@@ -217,6 +217,25 @@ const rendererVendorImporters = [];
     }
 }
 
+/** Browser DOM global references made by the closure files that end in `extension`. */
+function browserEdges(closureFiles, extension, scriptKind) {
+    return closureFiles.flatMap((relative) => {
+        if (!relative.endsWith(extension)) return [];
+        const file = path.join(esmRoot, relative);
+        const sourceFile = ts.createSourceFile(
+            file,
+            readFileSync(file, 'utf8'),
+            ts.ScriptTarget.Latest,
+            true,
+            scriptKind,
+        );
+        return browserRuntimeReferences(sourceFile).map((name) => ({
+            file: relative,
+            name,
+        }));
+    });
+}
+
 const kernelBoundary = [];
 for (const sourcePath of kernelSourcePaths) {
     const runtimeEntryRelative = kernelEmittedPath(sourcePath, '.js');
@@ -248,36 +267,12 @@ for (const sourcePath of kernelSourcePaths) {
 
     const runtime = closureOf(runtimeEntry, esmRoot);
     const declarations = closureOf(declarationEntry, esmRoot);
-    const browserRuntimeEdges = runtime.files.flatMap((relative) => {
-        if (!relative.endsWith('.js')) return [];
-        const file = path.join(esmRoot, relative);
-        const sourceFile = ts.createSourceFile(
-            file,
-            readFileSync(file, 'utf8'),
-            ts.ScriptTarget.Latest,
-            true,
-            ts.ScriptKind.JS,
-        );
-        return browserRuntimeReferences(sourceFile).map((name) => ({
-            file: relative,
-            name,
-        }));
-    });
-    const browserDeclarationEdges = declarations.files.flatMap((relative) => {
-        if (!relative.endsWith('.d.ts')) return [];
-        const file = path.join(esmRoot, relative);
-        const sourceFile = ts.createSourceFile(
-            file,
-            readFileSync(file, 'utf8'),
-            ts.ScriptTarget.Latest,
-            true,
-            ts.ScriptKind.TS,
-        );
-        return browserRuntimeReferences(sourceFile).map((name) => ({
-            file: relative,
-            name,
-        }));
-    });
+    const browserRuntimeEdges = browserEdges(runtime.files, '.js', ts.ScriptKind.JS);
+    const browserDeclarationEdges = browserEdges(
+        declarations.files,
+        '.d.ts',
+        ts.ScriptKind.TS,
+    );
     const analysis = analyzeKernelBoundary(
         runtime,
         declarations,
