@@ -36,10 +36,11 @@ const finish = (code) => {
     process.exit(code);
 };
 try {
-    const pack = spawnSync('npm', ['pack', `${packageName}@${version}`, '--silent', '--fetch-retries=3',
+    const pack = spawnSync('npm', ['pack', `${packageName}@${version}`, '--loglevel=error', '--fetch-retries=3',
         '--pack-destination', scratch], { encoding: 'utf8' });
     const archive = readdirSync(scratch).find((file) => file.endsWith('.tgz'));
     if (pack.status !== 0 || !archive) {
+        // --loglevel=error (not --silent) keeps npm's error text, which is how an unpublished version is told apart.
         // The report is informational: a missing baseline (first publish, registry outage) is
         // stated in the report rather than failing the build. Computing this package's own API
         // surface failing is still an error below.
