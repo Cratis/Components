@@ -55,7 +55,7 @@ describe('when rendering the root', () => {
         });
 
         it.each(['data-invalid', 'data-disabled', 'data-open', 'data-selected'])('should not carry %s', attribute => {
-            rendered.rootPart().hasAttribute(attribute).should.be.false;
+            rendered.rootPart().hasAttribute(attribute).should.equal(false);
         });
         it('should carry no style', () => (rendered.rootPart().getAttribute('style') ?? '').should.equal(''));
     });

@@ -67,7 +67,7 @@ describe('when rendering the filter input', () => {
 
         it('should not be marked invalid', () => rendered.filter().hasAttribute('aria-invalid').should.be.false);
         it.each(['data-invalid', 'data-open'])('should not carry %s', attribute => {
-            rendered.filter().hasAttribute(attribute).should.be.false;
+            rendered.filter().hasAttribute(attribute).should.equal(false);
         });
         it('should carry no style', () => (rendered.filter().getAttribute('style') ?? '').should.equal(''));
     });

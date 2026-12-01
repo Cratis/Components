@@ -3,7 +3,7 @@
 
 // @vitest-environment jsdom
 
-import { act, type ComponentProps } from 'react';
+import { act } from 'react';
 import { expect } from 'chai';
 import { afterEach, beforeEach, describe, it, vi } from 'vitest';
 import { ObservableQueryFor } from '@cratis/arc/queries';
