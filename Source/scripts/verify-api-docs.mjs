@@ -142,6 +142,10 @@ export function buildProgram(root, rootFiles) {
 const isModuleLike = (symbol) =>
     (symbol.flags & (ts.SymbolFlags.ValueModule | ts.SymbolFlags.NamespaceModule)) !== 0;
 
+/** The source file a module-like symbol stands for, so a namespace re-export can be walked into. */
+const moduleSourceFileOf = (symbol) =>
+    isModuleLike(symbol) ? symbol.declarations?.find(ts.isSourceFile) : undefined;
+
 /** Resolves an export symbol through any chain of aliases to its real declaration. */
 function resolveAlias(checker, symbol) {
     let current = symbol;
@@ -226,47 +230,44 @@ const addNamedSymbol = (checker, node, members, seen) => {
     members.push(symbol);
 };
 
-/** Public members declared directly by a class, including constructor parameter properties. */
-function ownPublicClassMembersOf(checker, target) {
+/** The symbols named by the members of every `target` declaration `isOwner` accepts, deduplicated in declaration order. */
+function ownNamedMembersOf(checker, target, isOwner, namesOf) {
     const members = [];
     const seen = new Set();
-    for (const declaration of target.declarations ?? []) {
-        if (!ts.isClassDeclaration(declaration)) continue;
-        for (const member of declaration.members) {
-            if (ts.isConstructorDeclaration(member)) {
-                for (const parameter of member.parameters) {
-                    const isParameterProperty = modifiersOf(parameter).some((modifier) =>
-                        [
-                            ts.SyntaxKind.PublicKeyword,
-                            ts.SyntaxKind.PrivateKeyword,
-                            ts.SyntaxKind.ProtectedKeyword,
-                            ts.SyntaxKind.ReadonlyKeyword,
-                        ].includes(modifier.kind),
-                    );
-                    if (!isParameterProperty || isPrivateOrProtected(parameter)) continue;
-                    addNamedSymbol(checker, parameter.name, members, seen);
-                }
-                continue;
-            }
-            if (isPrivateOrProtected(member)) continue;
-            addNamedSymbol(checker, member.name, members, seen);
-        }
+    const owners = (target.declarations ?? []).filter(isOwner);
+    for (const name of owners.flatMap((owner) => owner.members.flatMap(namesOf))) {
+        addNamedSymbol(checker, name, members, seen);
     }
     return members;
 }
 
-/** Members declared directly by an enum. */
-function ownEnumMembersOf(checker, target) {
-    const members = [];
-    const seen = new Set();
-    for (const declaration of target.declarations ?? []) {
-        if (!ts.isEnumDeclaration(declaration)) continue;
-        for (const member of declaration.members) {
-            addNamedSymbol(checker, member.name, members, seen);
-        }
+/** A constructor parameter declared as a property that is neither private nor protected. */
+const isPublicParameterProperty = (parameter) =>
+    hasModifier(
+        parameter,
+        ts.SyntaxKind.PublicKeyword,
+        ts.SyntaxKind.PrivateKeyword,
+        ts.SyntaxKind.ProtectedKeyword,
+        ts.SyntaxKind.ReadonlyKeyword,
+    ) && !isPrivateOrProtected(parameter);
+
+/** The public names a class member contributes; a constructor contributes its parameter properties. */
+function publicNamesOf(member) {
+    if (ts.isConstructorDeclaration(member)) {
+        return member.parameters
+            .filter(isPublicParameterProperty)
+            .map((parameter) => parameter.name);
     }
-    return members;
+    return isPrivateOrProtected(member) ? [] : [member.name];
 }
+
+/** Public members declared directly by a class, including constructor parameter properties. */
+const ownPublicClassMembersOf = (checker, target) =>
+    ownNamedMembersOf(checker, target, ts.isClassDeclaration, publicNamesOf);
+
+/** Members declared directly by an enum. */
+const ownEnumMembersOf = (checker, target) =>
+    ownNamedMembersOf(checker, target, ts.isEnumDeclaration, (member) => [member.name]);
 
 function membersRequiringDocs(checker, target) {
     if (
@@ -303,22 +304,23 @@ export function walkReachableExports(checker, program, rootFile, visit) {
         if (!moduleSymbol) return;
 
         for (const exported of checker.getExportsOfModule(moduleSymbol)) {
-            if (exported.name === 'default') continue;
-            const target = resolveAlias(checker, exported);
-            const childPath = namePath ? `${namePath}.${exported.name}` : exported.name;
-
-            if (isModuleLike(target)) {
-                const targetSourceFile = target.declarations?.find(ts.isSourceFile);
-                if (targetSourceFile) {
-                    walkModule(targetSourceFile, childPath);
-                    continue;
-                }
-            }
-
-            if (visitedTargets.has(target)) continue;
-            visitedTargets.add(target);
-            visit(target, childPath, exported);
+            if (exported.name !== 'default') walkExport(exported, namePath);
         }
+    };
+
+    const walkExport = (exported, namePath) => {
+        const target = resolveAlias(checker, exported);
+        const childPath = namePath ? `${namePath}.${exported.name}` : exported.name;
+
+        const targetSourceFile = moduleSourceFileOf(target);
+        if (targetSourceFile) {
+            walkModule(targetSourceFile, childPath);
+            return;
+        }
+
+        if (visitedTargets.has(target)) return;
+        visitedTargets.add(target);
+        visit(target, childPath, exported);
     };
 
     const sourceFile = program.getSourceFile(rootFile);
@@ -344,7 +346,23 @@ export function findMissingDocs(root, fileToSubpaths) {
     const program = buildProgram(root, rootFiles);
     const checker = program.getTypeChecker();
 
-    /** @type {Map<ts.Symbol, { namePaths: Set<string>, subpaths: Set<string> }>} */
+    const violations = [];
+    for (const [target, reach] of collectReachable(checker, program, fileToSubpaths)) {
+        if (!hasTrackedDeclaration(target)) continue; // e.g. a plain re-exported value with no local decl kind we track
+        violations.push(...docGapsOf(checker, root, target, reach));
+    }
+
+    violations.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
+    return violations;
+}
+
+/**
+ * Walks every root file, merging the name-paths and subpaths each unique declaration
+ * is reached through.
+ *
+ * @returns {Map<ts.Symbol, { namePaths: Set<string>, subpaths: Set<string> }>}
+ */
+function collectReachable(checker, program, fileToSubpaths) {
     const reachable = new Map();
     const record = (target, namePath, subpaths) => {
         const entry = reachable.get(target) ?? {
@@ -361,47 +379,51 @@ export function findMissingDocs(root, fileToSubpaths) {
             record(target, namePath, subpaths);
         });
     }
+    return reachable;
+}
 
-    /** Shortest name-path reads best in a message; ties broken alphabetically for determinism. */
-    const primaryNamePath = (namePaths) =>
-        [...namePaths].sort((a, b) => a.length - b.length || a.localeCompare(b))[0];
+/** True when a symbol has a declaration of a kind this check documents. */
+const hasTrackedDeclaration = (target) =>
+    (target.declarations ?? []).some((declaration) =>
+        DECLARATION_KINDS.has(declaration.kind),
+    );
 
-    const violations = [];
+/** Shortest name-path reads best in a message; ties broken alphabetically for determinism. */
+const primaryNamePath = (namePaths) =>
+    [...namePaths].sort((a, b) => a.length - b.length || a.localeCompare(b))[0];
 
-    for (const [target, { namePaths, subpaths }] of reachable) {
-        const hasDeclaration = (target.declarations ?? []).some((declaration) =>
-            DECLARATION_KINDS.has(declaration.kind),
+/** The missing-doc violations of one reachable declaration and its members, declaration first. */
+function docGapsOf(checker, root, target, { namePaths, subpaths }) {
+    const symbol = primaryNamePath(namePaths);
+    const sortedSubpaths = [...subpaths].sort();
+    const gapAt = (undocumented, name, reason) => {
+        const { file: declFile, line } = locationOf(undocumented);
+        return {
+            subpaths: sortedSubpaths,
+            symbol: name,
+            file: path.relative(root, declFile),
+            line,
+            reason,
+        };
+    };
+
+    const gaps = [];
+    if (!hasDocComment(checker, target)) {
+        gaps.push(
+            gapAt(target, symbol, 'missing TSDoc comment on the exported declaration'),
         );
-        if (!hasDeclaration) continue; // e.g. a plain re-exported value with no local decl kind we track
-
-        const symbol = primaryNamePath(namePaths);
-        const sortedSubpaths = [...subpaths].sort();
-        if (!hasDocComment(checker, target)) {
-            const { file: declFile, line } = locationOf(target);
-            violations.push({
-                subpaths: sortedSubpaths,
-                symbol,
-                file: path.relative(root, declFile),
-                line,
-                reason: 'missing TSDoc comment on the exported declaration',
-            });
-        }
-
-        for (const member of membersRequiringDocs(checker, target)) {
-            if (hasDocComment(checker, member)) continue;
-            const { file: declFile, line } = locationOf(member);
-            violations.push({
-                subpaths: sortedSubpaths,
-                symbol: `${symbol}.${member.name}`,
-                file: path.relative(root, declFile),
-                line,
-                reason: 'missing TSDoc comment on the member',
-            });
-        }
     }
-
-    violations.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
-    return violations;
+    for (const member of membersRequiringDocs(checker, target)) {
+        if (hasDocComment(checker, member)) continue;
+        gaps.push(
+            gapAt(
+                member,
+                `${symbol}.${member.name}`,
+                'missing TSDoc comment on the member',
+            ),
+        );
+    }
+    return gaps;
 }
 
 // ---------------------------------------------------------------------------
