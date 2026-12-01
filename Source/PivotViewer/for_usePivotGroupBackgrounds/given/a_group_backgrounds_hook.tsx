@@ -40,6 +40,10 @@ export class a_group_backgrounds_hook {
     grouping = { groups: [] } as unknown as GroupingResult;
     layout = { positions: new Map() } as unknown as LayoutResult;
     frames: FrameRequestCallback[] = [];
+    cancelledFrames = 0;
+    private frameIds: number[] = [];
+    private nextFrameId = 1;
+    private unmounted = false;
     now = 0;
     private readonly groupsContainerRef = { current: null as PIXI.Container | null };
     private readonly appRef = { current: null as PIXI.Application | null };
@@ -52,7 +56,15 @@ export class a_group_backgrounds_hook {
         (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
         vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
             this.frames.push(callback);
-            return this.frames.length;
+            this.frameIds.push(this.nextFrameId);
+            return this.nextFrameId++;
+        });
+        vi.stubGlobal('cancelAnimationFrame', (id: number) => {
+            const index = this.frameIds.indexOf(id);
+            if (index < 0) return;
+            this.frameIds.splice(index, 1);
+            this.frames.splice(index, 1);
+            this.cancelledFrames++;
         });
         vi.spyOn(performance, 'now').mockImplementation(() => this.now);
     }
@@ -85,6 +97,7 @@ export class a_group_backgrounds_hook {
     runFrame(at: number) {
         this.now = at;
         const callback = this.frames.shift();
+        this.frameIds.shift();
         if (!callback) throw new Error('Expected a scheduled animation frame.');
         callback(at);
     }
@@ -94,6 +107,8 @@ export class a_group_backgrounds_hook {
     }
 
     unmount() {
+        if (this.unmounted) return;
+        this.unmounted = true;
         act(() => this.root.unmount());
         vi.unstubAllGlobals();
         vi.restoreAllMocks();

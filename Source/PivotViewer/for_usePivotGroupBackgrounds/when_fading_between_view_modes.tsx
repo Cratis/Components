@@ -146,3 +146,38 @@ describe('when rendering again in the same view mode', () => {
         context.frames.length.should.equal(1);
     });
 });
+
+describe('when unmounting while a fade is running', () => {
+    let renderedBeforeUnmount: number;
+
+    beforeEach(() => {
+        context.groupsContainer = { alpha: 1 };
+        context.render({ viewMode: 'collection' });
+        context.runFrame(100);
+        renderedBeforeUnmount = context.renderCount;
+        context.unmount();
+    });
+
+    it('should cancel the scheduled frame', () => {
+        context.frames.length.should.equal(0);
+    });
+
+    it('should not write the alpha or render any more', () => {
+        context.groupsContainer!.alpha!.should.equal(0.25);
+        context.renderCount.should.equal(renderedBeforeUnmount);
+    });
+});
+
+describe('when switching the view mode while a fade is running', () => {
+    beforeEach(() => {
+        context.groupsContainer = { alpha: 1 };
+        context.render({ viewMode: 'collection' });
+        context.runFrame(100);
+        context.render({ viewMode: 'grouped' });
+    });
+
+    it('should replace the running fade with a single new one', () => {
+        context.cancelledFrames.should.equal(1);
+        context.frames.length.should.equal(1);
+    });
+});

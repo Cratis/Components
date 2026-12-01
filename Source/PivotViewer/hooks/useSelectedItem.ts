@@ -1,7 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-import { useState, useRef, useCallback, useEffect } from 'react';
+import { useState, useCallback } from 'react';
 import { flushSync } from 'react-dom';
 import { ZOOM_MAX } from '../utils/utils';
 
@@ -196,7 +196,6 @@ export function useSelectedItem<TItem extends object>(
   const [selectedItem, setSelectedItem] = useState<TItem | null>(null);
   const [preSelectionState, setPreSelectionState] = useState<PreSelectionState | null>(null);
   const [isZooming, setIsZooming] = useState(false);
-  const pendingCenterRaf = useRef<number | null>(null);
 
   const focusCardById = useCallback((targetId: string | number, detailPanelWidth: number = 380) => {
     const container = containerRef.current;
@@ -221,11 +220,6 @@ export function useSelectedItem<TItem extends object>(
     const selectedId = selectedItem ? resolveId(selectedItem, 0) : null;
 
     if (selectedId === itemId) {
-      if (pendingCenterRaf.current !== null && typeof window !== 'undefined') {
-        window.clearTimeout(pendingCenterRaf.current);
-        pendingCenterRaf.current = null;
-      }
-
       if (viewMode === 'collection') {
         setSelectedItem(null);
         if (preSelectionState) {
@@ -314,15 +308,10 @@ export function useSelectedItem<TItem extends object>(
     } else {
       focusCardById(itemId, viewMode === 'collection' ? 0 : 380);
     }
-  }, [selectedItem, zoomLevel, preSelectionState, resolveId, setZoomLevel, containerRef, viewMode]);
+  }, [selectedItem, zoomLevel, preSelectionState, resolveId, setZoomLevel, containerRef, viewMode, focusCardById]);
 
   const closeDetail = useCallback(() => {
     const container = containerRef.current;
-
-    if (pendingCenterRaf.current !== null && typeof window !== 'undefined') {
-      window.clearTimeout(pendingCenterRaf.current);
-      pendingCenterRaf.current = null;
-    }
 
     if (preSelectionState && container && selectedItem) {
       const itemId = resolveId(selectedItem, 0);
@@ -368,15 +357,6 @@ export function useSelectedItem<TItem extends object>(
       closeDetail();
     }
   }, [selectedItem, closeDetail]);
-
-  useEffect(() => {
-    return () => {
-      if (typeof window !== 'undefined' && pendingCenterRaf.current !== null) {
-        window.clearTimeout(pendingCenterRaf.current);
-        pendingCenterRaf.current = null;
-      }
-    };
-  }, []);
 
   return {
     selectedItem,
