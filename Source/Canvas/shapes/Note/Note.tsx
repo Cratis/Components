@@ -12,6 +12,7 @@ import { useNoteMove } from './useNoteMove';
 import { useNoteResize } from './useNoteResize';
 import { renderHandles } from './renderHandles';
 import { LINE_HEIGHT_RATIO } from './textMetrics';
+import { handleShapeSelectKey } from '../handleShapeSelectKey';
 
 export type { NoteData } from './NoteData';
 export type { NoteProps } from './NoteProps';
@@ -22,7 +23,7 @@ export type { NoteProps } from './NoteProps';
  * text" button grows the note temporarily. Double-click to edit, drag to move, drag handles to resize.
  */
 export const Note: React.FC<NoteProps> = (props) => {
-    const { note, selected } = props;
+    const { note, selected, onSelect } = props;
     const editing = useNoteEditing(props);
     const noteRef = useRef<HTMLDivElement>(null);
     const { measurerRef, fontSize, textareaTopPadding, isOverflowing, fullTextHeight } = useNoteTextLayout(note, editing.displayText);
@@ -38,6 +39,10 @@ export const Note: React.FC<NoteProps> = (props) => {
     return (
         <div
             ref={noteRef}
+            role='group'
+            aria-label={note.text.trim() || 'Note'}
+            tabIndex={0}
+            onKeyDown={(event) => handleShapeSelectKey(event, note.id, onSelect)}
             className={`canvas-note${selected ? ' canvas-note--selected' : ''}${isExpanded ? ' canvas-note--expanded' : ''}`}
             style={{
                 width: note.width,

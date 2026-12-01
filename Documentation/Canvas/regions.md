@@ -43,7 +43,7 @@ export function Board() {
 
 Only a drag started on the region's title bar moves it — a press on the region's body deliberately bubbles up to the host instead, so the same background can be swept for a rubber-band selection or clicked to select the region itself, rather than the region swallowing every gesture that lands on it.
 
-Moving, resizing, and starting a rename are pointer gestures; `Region` has no keyboard equivalent for them. Once the rename field is open, it is an ordinary text input.
+A region is a Tab stop (`role="group"`, named by its name, or `Region` when blank) with a visible focus ring; Enter or Space selects it, like a click. Moving, resizing, and starting a rename are pointer gestures; `Region` has no keyboard equivalent for them. Once the rename field is open, it is an ordinary text input.
 
 ## `RegionData`
 

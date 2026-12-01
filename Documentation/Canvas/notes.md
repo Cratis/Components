@@ -68,7 +68,7 @@ export function Board() {
 
 A host slow to feed an updated `note` back after a callback will see the note spring back to its last known value, the same trade-off `Region` makes for its own drag/resize/rename.
 
-Moving, resizing, and entering edit mode (double-click) are pointer gestures. `Note` has no keyboard equivalent for them, so a board that must be keyboard-operable needs host-owned controls that update the same `NoteData`.
+A note is a Tab stop (`role="group"`, named by its text, or `Note` when empty) with a visible focus ring; Enter or Space selects it, like a click. Moving, resizing, and entering edit mode (double-click) are pointer gestures. `Note` has no keyboard equivalent for them, so a board that must be keyboard-operable needs host-owned controls that update the same `NoteData`.
 
 ## Auto-fitting text
 

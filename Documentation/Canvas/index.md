@@ -190,7 +190,7 @@ Shapes also publish local interaction messages through the `@cratis/arc.react` m
 
 - The integrated controls are native buttons with accessible names (`controlsLabels` overrides the English defaults), so they are reachable with `Tab` and activate with `Enter` or `Space`.
 - The canvas surface itself has no keyboard pan or zoom. Panning and zooming the camera without a pointer goes through the zoom buttons or your own controls calling `CanvasHandle`.
-- `Note` and `Region` move, resize, and enter editing through pointer gestures (drag, handles, double-click). They have no keyboard equivalents; a board that must be operable from the keyboard needs host-owned alternatives.
+- `Note` and `Region` move, resize, and enter editing through pointer gestures (drag, handles, double-click). They are keyboard-focusable and Enter or Space selects them, but they have no keyboard equivalents for those gestures; a board that must be operable from the keyboard needs host-owned alternatives.
 - Pixi items drawn through `renderItem` are canvas pixels with no accessible representation. Put anything a keyboard or screen-reader user must reach in DOM content (`CanvasItem`).
 
 ## Styling
