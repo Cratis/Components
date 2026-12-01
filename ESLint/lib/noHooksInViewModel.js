@@ -71,10 +71,19 @@ const hookName = (node) => {
 const isViewModelName = (name, registeredViewModels) =>
     /ViewModel$/.test(name) || registeredViewModels.has(name);
 
+// The variable an anonymous class expression is assigned to (`const FooViewModel = class { }`).
+const assignedName = (classNode) => {
+    const parent = classNode.parent;
+    if (classNode.type === 'ClassExpression' && parent?.type === 'VariableDeclarator' && parent.init === classNode) {
+        return parent.id?.type === 'Identifier' ? parent.id.name : undefined;
+    }
+    return undefined;
+};
+
 // A view model is named `*ViewModel`, decorated with `@injectable`, or registered via `withViewModel`.
 const isViewModel = (classNode, registeredViewModels) => {
-    const name = classNode.id?.name;
-    if (name && isViewModelName(name, registeredViewModels)) return true;
+    const names = [classNode.id?.name, assignedName(classNode)];
+    if (names.some((name) => name && isViewModelName(name, registeredViewModels))) return true;
     return hasInjectableDecorator(classNode);
 };
 

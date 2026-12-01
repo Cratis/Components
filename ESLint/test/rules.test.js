@@ -612,6 +612,10 @@ tsRuleTester.run('no-hooks-in-view-model', noHooksInViewModel, {
         '@observable class Foo { run() { useState(0); } }',
         '@di.observable() class Foo { run() { useState(0); } }',
         'class Vm { run() { useState(0); } } const C = withViewModel(views.Vm, () => null);',
+        // An anonymous class expression is a view model only by the same signals as a declaration.
+        'const Helper = class { run() { useState(0); } };',
+        'const FooViewModels = class { run() { useState(0); } };',
+        'const Vm = class { run() { useState(0); } }; const C = withViewModel(Other, () => null);',
     ],
     invalid: [
         {
@@ -647,6 +651,16 @@ tsRuleTester.run('no-hooks-in-view-model', noHooksInViewModel, {
         {
             code: '@di.injectable class Foo { run() { useState(0); } }',
             errors: [{ messageId: 'noHook', data: { name: 'useState' } }],
+        },
+        {
+            // An anonymous class expression named by its variable, as a declaration is named.
+            code: 'const FooViewModel = class { run() { useState(0); } };',
+            errors: [{ messageId: 'noHook', data: { name: 'useState' } }],
+        },
+        {
+            // An anonymous class expression registered via withViewModel through its variable.
+            code: 'const Vm = class { run() { useIdentity(); } }; const C = withViewModel(Vm, () => null);',
+            errors: [{ messageId: 'noHook', data: { name: 'useIdentity' } }],
         },
         {
             // Every hook call in fields, getters, constructors and nested functions is reported at the call.
