@@ -610,7 +610,7 @@ tsRuleTester.run('no-hooks-in-view-model', noHooksInViewModel, {
         'class FooViewModels { run() { useState(0); } }',
         'class ViewModelHelper { run() { useState(0); } }',
         '@observable class Foo { run() { useState(0); } }',
-        '@di.injectable() class Foo { run() { useState(0); } }',
+        '@di.observable() class Foo { run() { useState(0); } }',
         'class Vm { run() { useState(0); } } const C = withViewModel(views.Vm, () => null);',
     ],
     invalid: [
@@ -638,6 +638,15 @@ tsRuleTester.run('no-hooks-in-view-model', noHooksInViewModel, {
             // A called injectable decorator and a named class expression are view models too.
             code: 'const Foo = @injectable() class Foo { method() { return useMemo(() => 1, []); } };',
             errors: [{ messageId: 'noHook', data: { name: 'useMemo' } }],
+        },
+        {
+            // A member-expression injectable decorator, called or not, marks a view model.
+            code: '@di.injectable() class Foo { run() { useState(0); } }',
+            errors: [{ messageId: 'noHook', data: { name: 'useState' } }],
+        },
+        {
+            code: '@di.injectable class Foo { run() { useState(0); } }',
+            errors: [{ messageId: 'noHook', data: { name: 'useState' } }],
         },
         {
             // Every hook call in fields, getters, constructors and nested functions is reported at the call.

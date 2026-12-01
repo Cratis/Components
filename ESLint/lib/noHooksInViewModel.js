@@ -3,14 +3,20 @@ const HOOK_IDENTIFIER = /^use[A-Z0-9]/;
 // shape of a generated Arc query/command proxy hook — as well as bare `useX()` hooks.
 const HOOK_MEMBER = /^use([A-Z0-9]|$)/;
 
+// `@injectable` and `@di.injectable` both name `injectable`.
+const nameOfDecorator = (node) => {
+    if (node?.type === 'Identifier') return node.name;
+    if (node?.type === 'MemberExpression' && !node.computed && node.property?.type === 'Identifier') {
+        return node.property.name;
+    }
+    return undefined;
+};
+
 const decoratorName = (decorator) => {
     const expression = decorator.expression;
     if (!expression) return undefined;
-    if (expression.type === 'Identifier') return expression.name;
-    if (expression.type === 'CallExpression' && expression.callee?.type === 'Identifier') {
-        return expression.callee.name;
-    }
-    return undefined;
+    if (expression.type === 'CallExpression') return nameOfDecorator(expression.callee);
+    return nameOfDecorator(expression);
 };
 
 const hasInjectableDecorator = (classNode) => {
