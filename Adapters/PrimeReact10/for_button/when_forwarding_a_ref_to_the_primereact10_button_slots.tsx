@@ -1,7 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-import { expect } from 'chai';
+import 'chai/register-should.js';
 import { act, createElement, createRef, type ComponentType, type RefObject } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, it } from 'vitest';
@@ -41,8 +41,8 @@ describe.each([
 
         await render(slotId, { ...props, ref });
 
-        expect(ref.current).to.be.instanceOf(HTMLButtonElement);
-        expect(ref.current).to.equal(container?.querySelector('button'));
+        (ref.current instanceof HTMLButtonElement).should.equal(true);
+        (ref.current === container?.querySelector('button')).should.equal(true);
     });
 
     it('should call a callback ref with the native button', async () => {
@@ -50,7 +50,8 @@ describe.each([
 
         await render(slotId, { ...props, ref: (value: unknown) => { received.push(value); } });
 
-        expect(received).to.have.length(1);
-        expect(received[0]).to.equal(container?.querySelector('button'));
+        received.should.have.length(1);
+        (received[0] instanceof HTMLButtonElement).should.equal(true);
+        (received[0] === container?.querySelector('button')).should.equal(true);
     });
 });
