@@ -27,7 +27,7 @@ describe('when legacy locale messages are present', () => {
 
     const ConfigProbe = () => {
         const config = useCratisComponentsConfig();
-        resolvedDatePicker = config.messages?.datePicker;
+        resolvedDatePicker = config.messages?.datePicker as Record<string, string | undefined> | undefined;
         return null;
     };
 

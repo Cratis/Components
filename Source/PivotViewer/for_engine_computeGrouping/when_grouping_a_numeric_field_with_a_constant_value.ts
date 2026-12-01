@@ -33,6 +33,6 @@ describe('when grouping a numeric field whose visible values are all identical',
     });
 
     it('should use the constant value as the group value', () => {
-        result.groups[0].value.should.equal(42);
+        result.groups[0].value!.should.equal(42);
     });
 });

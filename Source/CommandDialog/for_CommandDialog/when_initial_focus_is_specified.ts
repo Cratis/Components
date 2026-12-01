@@ -56,7 +56,7 @@ describe('when a command dialog is given an initial focus', () => {
         // SAFETY: The generated command proxy constructor is erased by this test harness only.
         dialog = await render(
             React.createElement(CommandDialog, {
-                command: DeletePersonalData as unknown as new () => object,
+                command: DeletePersonalData as unknown as new () => DeletePersonalData,
                 title: 'Delete personal data',
                 visible: true,
                 initialFocus,

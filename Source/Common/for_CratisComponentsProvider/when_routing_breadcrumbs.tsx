@@ -21,7 +21,7 @@ const trail = (onNavigate?: () => void, href = '/projects') => (
 // These specs observe event cancellation and callback delivery, not actual tab opening or reloads.
 describe('when routing breadcrumbs through the Components provider', () => {
     let mounted: MountedPrimitive;
-    let navigate: ReturnType<typeof vi.fn>;
+    let navigate: ReturnType<typeof vi.fn<(href: string, routerOptions?: undefined) => void>>;
 
     const render = async (router?: CratisComponentsRouter, onNavigate?: () => void, href?: string) => {
         await act(async () => mounted.root.render(
@@ -38,7 +38,7 @@ describe('when routing breadcrumbs through the Components provider', () => {
     };
 
     beforeEach(async () => {
-        navigate = vi.fn();
+        navigate = vi.fn<(href: string, routerOptions?: undefined) => void>();
         mounted = await mountPrimitive(<div />);
         await render({ navigate });
     });
@@ -103,7 +103,7 @@ describe('when routing breadcrumbs through the Components provider', () => {
     });
 
     it('should use the latest router callbacks after rerendering', async () => {
-        const latestNavigate = vi.fn();
+        const latestNavigate = vi.fn<(href: string) => void>();
         await render({ navigate: latestNavigate, useHref: (href) => `/latest${href}` });
         expect(mounted.container.querySelector('a')?.getAttribute('href')).to.equal('/latest/projects');
         await click();

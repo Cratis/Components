@@ -23,7 +23,7 @@ describe.each([
     beforeEach(async () => {
         registry = await a_registry();
         await registry.register('box', first);
-        snapshotBefore = registry.current().registryContextValue.getSnapshot();
+        snapshotBefore = registry.current().registryContextValue.getSnapshot!();
         registry.listener.mockClear();
         second = { ...first, ...change };
         await registry.register('box', second);
@@ -37,5 +37,5 @@ describe.each([
         registry.current().itemRegistryRef.current.get('box')!.should.equal(isChange ? second : first));
     it('should only notify the listener on a change', () => registry.listener.mock.calls.length.should.equal(isChange ? 1 : 0));
     it('should only publish a new snapshot on a change', () =>
-        (registry.current().registryContextValue.getSnapshot() !== snapshotBefore).should.equal(isChange));
+        (registry.current().registryContextValue.getSnapshot!() !== snapshotBefore).should.equal(isChange));
 });

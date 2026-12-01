@@ -19,6 +19,6 @@ describe('when getting a value by a nested path', () => {
     });
 
     it('should return the nested value', () => {
-        result.should.equal('Oslo');
+        (result as string).should.equal('Oslo');
     });
 });

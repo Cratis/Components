@@ -93,7 +93,7 @@ const onBeforeExecute = vi.fn(() => transform.promise);
 const aWizardOfferingCancel = () => React.createElement(
     StepperCommandDialog<TestCommand>,
     {
-        command: TestCommand as unknown as new () => object,
+        command: TestCommand as unknown as new () => TestCommand,
         visible: true,
         title: 'Test Dialog',
         showCancel: true,

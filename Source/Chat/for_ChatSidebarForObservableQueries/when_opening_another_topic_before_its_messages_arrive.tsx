@@ -115,7 +115,7 @@ describe('when reopening a cached topic and then opening a topic with no result'
     });
 
     it('should restore the cached result on reopening the same topic', () => {
-        cachedAuthorizationAlert.should.equal('You are not authorized to view these messages.');
+        cachedAuthorizationAlert!.should.equal('You are not authorized to view these messages.');
     });
 
     it('should not show the previous topic messages while the next topic loads', () => {

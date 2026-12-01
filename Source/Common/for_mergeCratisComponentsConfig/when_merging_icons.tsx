@@ -27,7 +27,7 @@ describe('when merging icons', () => {
         const merged = mergeCratisComponentsConfig({ icons: { close: '✕' } });
         expect(merged.icons?.close).to.equal('✕');
         expect(merged.icons?.remove).to.equal(undefined);
-        expect(merged.icons?.busy).to.equal(undefined);
+        expect((merged.icons as Record<string, unknown> | undefined)?.busy).to.equal(undefined);
     });
 
     it('should keep the default messages while icons are registered', () => {

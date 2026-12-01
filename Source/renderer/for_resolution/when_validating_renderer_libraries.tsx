@@ -56,7 +56,7 @@ describe('when validating renderer libraries', () => {
         const error = renderLibraryError(library);
 
         error.code.should.equal(unstable_adapterErrorCodes.missingRequirement);
-        error.diagnostic.slotId.should.equal('common.button');
+        error.diagnostic.slotId!.should.equal('common.button');
     });
 
     it('should reject an unsupported promised profile slot', () => {

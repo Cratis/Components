@@ -143,6 +143,9 @@ jobs:
             - name: Typecheck stories
               run: yarn workspace @cratis/components run typecheck-stories
 
+            - name: Typecheck specs
+              run: yarn workspace @cratis/components run typecheck-specs
+
             - name: Build published Source artifact
               run: yarn workspace @cratis/components run g:build
 

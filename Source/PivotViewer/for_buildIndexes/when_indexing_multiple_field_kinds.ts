@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 import { buildIndexes, buildStore } from '../engine/store';
+import type { FieldValue } from '../engine/types';
 
 describe('when indexing numeric categorical and boolean columns', () => {
     const store = buildStore([
@@ -9,7 +10,7 @@ describe('when indexing numeric categorical and boolean columns', () => {
         { amount: NaN, category: 'Alpha', enabled: false },
         { amount: 10, category: 'Beta', enabled: null },
         { amount: Infinity, category: '', enabled: true },
-    ], new Map([
+    ], new Map<string, (item: { amount: number; category: string; enabled: boolean | null }) => FieldValue>([
         ['amount', item => item.amount],
         ['category', item => item.category],
         ['enabled', item => item.enabled],

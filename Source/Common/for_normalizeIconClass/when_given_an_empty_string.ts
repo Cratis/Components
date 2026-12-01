@@ -11,6 +11,6 @@ describe('when normalizeIconClass is given a whitespace-only string', () => {
     });
 
     it('should_not_produce_a_warning', () => {
-        (result.warning === undefined).should.be.true;
+        ((result as { warning?: unknown }).warning === undefined).should.be.true;
     });
 });

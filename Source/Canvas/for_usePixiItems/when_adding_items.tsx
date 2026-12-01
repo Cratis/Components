@@ -22,7 +22,7 @@ describe('when adding items', () => {
     it('should keep the containers by item id', () => [...context.sprites.keys()].should.deep.equal(['first', 'second']));
     it('should add the containers to the world', () => context.world.children.should.deep.equal([context.sprites.get('first'), context.sprites.get('second')]));
     it('should place each container at its item position', () => [context.sprites.get('second')!.x, context.sprites.get('second')!.y].should.deep.equal([30, 40]));
-    it('should make the containers interactive', () => context.sprites.get('first')!.eventMode.should.equal('static'));
+    it('should make the containers interactive', () => context.sprites.get('first')!.eventMode!.should.equal('static'));
     it('should render the stage once', () => context.render.mock.calls.should.deep.equal([[context.stage]]));
 
     it('should report a pointer down on a container with its item', () => {

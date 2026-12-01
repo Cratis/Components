@@ -56,7 +56,7 @@ describe('when the only hidden step is the last of two and the dialog is on the 
         html = renderToStaticMarkup(React.createElement(
             StepperCommandDialog<TestCommand>,
             {
-                command: TestCommand as unknown as new () => object,
+                command: TestCommand as unknown as new () => TestCommand,
                 visible: true,
                 title: 'Test Dialog',
             },
@@ -89,7 +89,7 @@ describe('when the hidden step is the last of three and the dialog is on the fir
         html = renderToStaticMarkup(React.createElement(
             StepperCommandDialog<TestCommand>,
             {
-                command: TestCommand as unknown as new () => object,
+                command: TestCommand as unknown as new () => TestCommand,
                 visible: true,
                 title: 'Test Dialog',
             },

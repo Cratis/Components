@@ -52,7 +52,7 @@ const importedStylesheets = (): string[] =>
     ].map((match) => match[1]);
 
 const insideForcedColors = (rule: Rule): boolean => {
-    let parent = rule.parent;
+    let parent: postcss.Node | undefined = rule.parent;
     while (parent) {
         if (
             parent.type === 'atrule' &&

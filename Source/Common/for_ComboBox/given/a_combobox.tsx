@@ -22,6 +22,7 @@ interface ComboBoxFixtureOptions extends Omit<
 > {
     options?: ComboBoxOption[];
     initialValue?: string | null;
+    onChange?: ComboBoxProps['onChange'];
 }
 
 export interface MountedComboBox extends MountedPrimitive {

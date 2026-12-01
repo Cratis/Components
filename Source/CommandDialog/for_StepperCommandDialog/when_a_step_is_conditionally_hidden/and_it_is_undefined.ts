@@ -49,7 +49,7 @@ const panel = (header: string) => React.createElement(StepperPanel, { header, ke
 const renderDialog = (...children: React.ReactNode[]) => renderToStaticMarkup(React.createElement(
     StepperCommandDialog<TestCommand>,
     {
-        command: TestCommand as unknown as new () => object,
+        command: TestCommand as unknown as new () => TestCommand,
         visible: true,
         title: 'Test Dialog',
     },

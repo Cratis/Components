@@ -5,7 +5,7 @@
 
 import { expect } from 'chai';
 import { act } from 'react';
-import { afterEach, beforeEach, describe, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect as expectMock, it, vi } from 'vitest';
 import type {
     ColumnFilterElement,
     ColumnFilterElementOptions,
@@ -109,7 +109,7 @@ describe('when rendering a custom filter element', () => {
     it('should store function values without invoking React updater semantics', async () => {
         const functionValue = vi.fn(() => 'computed');
         await act(async () => latestOptions.onChange(functionValue));
-        expect(functionValue).not.toHaveBeenCalled();
+        expectMock(functionValue).not.toHaveBeenCalled();
         expect(latestOptions.value).to.equal(functionValue);
     });
 });

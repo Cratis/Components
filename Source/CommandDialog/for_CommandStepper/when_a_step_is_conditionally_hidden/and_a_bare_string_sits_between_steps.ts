@@ -54,7 +54,7 @@ const panel = (header: string) => React.createElement(StepperPanel, { header, ke
 
 const renderStepper = (...children: React.ReactNode[]) => renderToStaticMarkup(React.createElement(
     CommandStepper<TestCommand>,
-    { command: TestCommand as unknown as new () => object },
+    { command: TestCommand as unknown as new () => TestCommand },
     ...children
 ));
 

@@ -10,7 +10,7 @@ import { paxRecord, tarBlock, writeArchive, type TarRecord } from './given/a_tar
 
 let directory: string;
 
-const entriesOf = (records: TarRecord[], trailer?: Buffer) =>
+const entriesOf = (records: TarRecord[], trailer?: Buffer<ArrayBuffer>) =>
     [...(readTarEntries(writeArchive(directory, records, trailer)) as Map<string, Buffer>)]
         .map(([name, content]) => [name, content.toString('utf8')]);
 
@@ -101,11 +101,12 @@ describe('when reading tar entries', () => {
         ['an unreadable length', `abc ${paxRecord('path', 'package/pax.js')}`],
         ['a zero length', `0 path=package/pax.js\n${paxRecord('path', 'package/pax.js')}`],
         ['no length separator', 'path=package/pax.js'],
-    ])('should refuse a PAX header with %s', (_, pax) =>
+    ])('should refuse a PAX header with %s', (_, pax) => {
         (() => entriesOf([
             { name: 'PaxHeader', type: 'x', content: pax },
             { name: 'package/header.js', content: 'content' },
-        ])).should.throw(/Malformed PAX header record at byte \d+/));
+        ])).should.throw(/Malformed PAX header record at byte \d+/);
+    });
 
     it('should keep the last content of a repeated name at its first position', () =>
         entriesOf([

@@ -16,13 +16,13 @@ describe('when reordering items that do not fill the last row', () => {
     });
 
     it('should place the partial items at the start of the top row', () => {
-        result[0].should.equal(3);
-        result[1].should.equal(4);
+        result[0]!.should.equal(3);
+        result[1]!.should.equal(4);
     });
 
     it('should place the first items in the bottom row', () => {
-        result[3].should.equal(0);
-        result[4].should.equal(1);
-        result[5].should.equal(2);
+        result[3]!.should.equal(0);
+        result[4]!.should.equal(1);
+        result[5]!.should.equal(2);
     });
 });

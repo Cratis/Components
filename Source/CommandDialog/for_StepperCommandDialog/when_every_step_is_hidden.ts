@@ -63,7 +63,7 @@ const step = (header: string) => React.createElement(StepperPanel, { header }, `
 const aWizard = (...steps: (React.ReactElement | false)[]) => React.createElement(
     StepperCommandDialog<TestCommand>,
     {
-        command: TestCommand as unknown as new () => object,
+        command: TestCommand as unknown as new () => TestCommand,
         visible: true,
         title: 'Test Dialog',
     },

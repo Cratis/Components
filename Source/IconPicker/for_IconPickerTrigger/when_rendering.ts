@@ -27,8 +27,9 @@ describe('when rendering', () => {
         it('should not be labelled by another element', () => rendered.trigger().hasAttribute('aria-labelledby').should.be.false);
         it('should be described by the host', () => rendered.trigger().getAttribute('aria-describedby')!.should.equal('hint'));
         it('should not be marked read-only to assistive technology', () => rendered.trigger().hasAttribute('aria-disabled').should.be.false);
-        it.each(['data-disabled', 'data-invalid', 'data-readonly', 'data-open', 'data-missing'])('should not carry %s', attribute =>
-            rendered.trigger().hasAttribute(attribute).should.be.false);
+        it.each(['data-disabled', 'data-invalid', 'data-readonly', 'data-open', 'data-missing'])('should not carry %s', attribute => {
+            rendered.trigger().hasAttribute(attribute).should.be.false;
+        });
     });
 
     describe('nothing, named by a host element', () => {
@@ -61,8 +62,9 @@ describe('when rendering', () => {
 
         it('should be marked read-only to assistive technology', () => rendered.trigger().getAttribute('aria-disabled')!.should.equal('true'));
         it('should be disabled', () => rendered.trigger().disabled.should.be.true);
-        it.each(['data-disabled', 'data-invalid', 'data-readonly', 'data-open'])('should carry %s', attribute =>
-            rendered.trigger().getAttribute(attribute)!.should.equal('true'));
+        it.each(['data-disabled', 'data-invalid', 'data-readonly', 'data-open'])('should carry %s', attribute => {
+            rendered.trigger().getAttribute(attribute)!.should.equal('true');
+        });
     });
 });
 

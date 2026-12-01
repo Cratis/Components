@@ -18,7 +18,7 @@ export class a_card {
 
     constructor() {
         // Keep Pixi's geometry and event handling, replacing only canvas gradient rasterization.
-        vi.spyOn(PIXI.FillGradient.prototype, 'buildGradient').mockImplementation(function () {
+        vi.spyOn(PIXI.FillGradient.prototype, 'buildGradient').mockImplementation(function (this: PIXI.FillGradient) {
             this.texture = PIXI.Texture.WHITE;
         });
     }

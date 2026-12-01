@@ -110,7 +110,7 @@ const aWizard = () => React.createElement(
     StepperCommandDialog<TestCommand>,
     {
         // SAFETY: The test command implements the runtime command constructor contract.
-        command: TestCommand as unknown as new () => object,
+        command: TestCommand as unknown as new () => TestCommand,
         visible: true,
         title: 'Test Dialog',
         onCancel,

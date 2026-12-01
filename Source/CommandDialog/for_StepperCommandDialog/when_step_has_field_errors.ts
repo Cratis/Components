@@ -75,7 +75,7 @@ describe('when a step contains a field with a validation error', () => {
             StepperCommandDialog<TestCommand>,
             {
                 // SAFETY: The generated command proxy constructor is erased by this SSR harness only.
-                command: TestCommand as unknown as new () => object,
+                command: TestCommand as unknown as new () => TestCommand,
                 visible: true,
                 title: 'Test Dialog',
             },

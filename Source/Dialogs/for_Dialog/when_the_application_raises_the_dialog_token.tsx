@@ -36,11 +36,13 @@ describe('when the application raises the dialog z-index token', () => {
                     title: 'Opened from the overlay',
                     visible: true,
                     buttons: null,
+                    children: undefined,
                 }),
                 React.createElement(Dialog, {
                     title: 'Opened from the first dialog',
                     visible: true,
                     buttons: null,
+                    children: undefined,
                 }),
             ),
         );

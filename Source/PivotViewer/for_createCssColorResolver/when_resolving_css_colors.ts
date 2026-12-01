@@ -4,7 +4,7 @@
 // @vitest-environment jsdom
 
 import { expect } from 'chai';
-import { afterEach, describe, it, vi } from 'vitest';
+import { afterEach, describe, expect as expectCalls, it, vi } from 'vitest';
 import { createCssColorResolver } from '../components/pivot/colorResolver';
 
 const fallback = '#fallback';
@@ -109,7 +109,7 @@ describe('when resolving css colors', () => {
     it('should_rasterize_supported_modern_colors_through_a_canvas', () => {
         vi.stubGlobal('CSS', { supports: () => true });
         vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
-            fakeCanvasContext('oklch(0.5 0.1 200)') as unknown as CanvasRenderingContext2D,
+            fakeCanvasContext('oklch(0.5 0.1 200)') as unknown as ReturnType<HTMLCanvasElement['getContext']>,
         );
         expect(resolveComputedColor('oklch(0.5 0.1 200)')).to.equal('#0102fe80');
     });
@@ -117,7 +117,7 @@ describe('when resolving css colors', () => {
     it('should_fall_back_when_the_canvas_cannot_serialize_the_color', () => {
         vi.stubGlobal('CSS', { supports: () => true });
         vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
-            fakeCanvasContext('something-else') as unknown as CanvasRenderingContext2D,
+            fakeCanvasContext('something-else') as unknown as ReturnType<HTMLCanvasElement['getContext']>,
         );
         expect(resolveComputedColor('oklch(0.5 0.1 200)')).to.equal(fallback);
     });
@@ -147,7 +147,7 @@ describe('when resolving css colors', () => {
         resolve('red', fallback);
         resolve('blue', fallback);
 
-        expect(getContext).toHaveBeenCalledTimes(1);
+        expectCalls(getContext).toHaveBeenCalledTimes(1);
     });
 
     it('should_remove_the_probe_from_the_host_element', () => {

@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 import { clearSpritePool, destroySprite, getSpritePoolSize } from '../components/pivot/sprites';
 import type { CardSprite } from '../components/pivot/constants';
 import { a_card } from './given/a_card';
+import type { FederatedPointerEvent } from 'pixi.js';
 
 describe('when recycling a pooled card sprite', () => {
     let context: a_card;
@@ -59,7 +60,7 @@ describe('when recycling a pooled card sprite', () => {
 
     it('should use only the replacement event context without accumulating click handlers', () => {
         const event = { stopPropagation: vi.fn(), nativeEvent: { type: 'click' } };
-        recycled.container.emit('click', event);
+        recycled.container.emit('click', event as unknown as FederatedPointerEvent);
         context.onCardClick.mock.calls.should.deep.equal([[context.items[0], event.nativeEvent, '0']]);
         previousClick.mock.calls.should.have.lengthOf(0);
         recycled.container.listenerCount('click').should.equal(1);

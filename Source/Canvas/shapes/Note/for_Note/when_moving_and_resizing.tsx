@@ -3,8 +3,7 @@
 
 // @vitest-environment jsdom
 
-import { expect } from 'chai';
-import { afterEach, describe, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { unmountPrimitive } from '../../../../Common/for_Primitives/given/a_primitive_dom';
 import { mountNote, pointAt } from './given/a_note';
 

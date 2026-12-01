@@ -21,7 +21,7 @@ const execution = vi.hoisted(() => ({
         hasExceptions: false,
         exceptionMessages: ['Example exception'],
         exceptionStackTrace: 'Example stack trace',
-        validationResults: [],
+        validationResults: [] as { property: string; message: string }[],
     },
 }));
 
@@ -85,7 +85,7 @@ export const render = async (
     await act(async () => {
         root.render(React.createElement(
             CommandStepper<SampleCommand>,
-            { command: SampleCommand as unknown as new () => object, ...props },
+            { command: SampleCommand as unknown as new () => SampleCommand, ...props },
             children,
         ));
     });
@@ -107,7 +107,8 @@ export const click = async (stepper: InlineStepperInTheDom, label: string) => {
 };
 
 export const activeStep = (stepper: InlineStepperInTheDom) =>
-    stepper.container.querySelector('[data-cratis-part="root"]')?.getAttribute('data-value');
+    // Specs assert on the active step directly; a missing root fails them at runtime exactly as before.
+    stepper.container.querySelector('[data-cratis-part="root"]')?.getAttribute('data-value') as string;
 
 export const submitButton = (stepper: InlineStepperInTheDom): HTMLButtonElement => {
     const button = Array.from(stepper.container.querySelectorAll('button'))

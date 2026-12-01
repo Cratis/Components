@@ -46,17 +46,17 @@ describe('when header actions are supplied to a command dialog', () => {
                         context = received;
                         return React.createElement('button', { type: 'button' }, 'Feedback');
                     },
+                    children: React.createElement(
+                        CommandDialog<TestCommand>,
+                        {
+                            command: TestCommand,
+                            title: 'Example Project',
+                            headerActions: React.createElement('button', { type: 'button' }, 'Help'),
+                            sliceLocation: { module: 'Example', feature: 'Feature', slice: 'Slice' },
+                        },
+                        React.createElement('p', null, 'Body'),
+                    ),
                 },
-                React.createElement(
-                    CommandDialog<TestCommand>,
-                    {
-                        command: TestCommand,
-                        title: 'Example Project',
-                        headerActions: React.createElement('button', { type: 'button' }, 'Help'),
-                        sliceLocation: { module: 'Example', feature: 'Feature', slice: 'Slice' },
-                    },
-                    React.createElement('p', null, 'Body'),
-                ),
             ),
         );
     });

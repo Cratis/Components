@@ -58,6 +58,7 @@ describe('when no icons are registered', () => {
                     <Dialog title='Default dialog'>Body</Dialog>
                     <TagGroup
                         value={['alpha']}
+                        onChange={() => undefined}
                         aria-label='Tags'
                         removeLabel={(entry) => `Remove ${entry}`}
                     />
@@ -70,6 +71,7 @@ describe('when no icons are registered', () => {
                     <ComboBox
                         options={[{ key: 'frontend', label: 'Frontend' }]}
                         value='frontend'
+                        onChange={() => undefined}
                         aria-label='Stack'
                     />
                     <DataTableCore

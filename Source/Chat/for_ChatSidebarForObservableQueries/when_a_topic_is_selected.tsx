@@ -40,7 +40,7 @@ class MessagesQuery extends ObservableQueryFor<ChatMessage[], object> {
 
 let sidebar: ChatSidebarInTheDom;
 let queryCache: QueryInstanceCache;
-let selections: [ChatIdentifier, ChatTopic | undefined][];
+let selections: [ChatIdentifier | undefined, ChatTopic | undefined][];
 let requestedTopicIds: (ChatIdentifier | undefined)[];
 
 beforeEach(async () => {
@@ -73,8 +73,8 @@ afterEach(async () => {
 describe('when a topic is selected', () => {
     it('should forward the selection to the host', () => {
         selections.length.should.equal(1);
-        selections[0][0].should.equal('topic-1');
-        selections[0][1]!.name.should.equal('Example topic');
+        selections[0][0]!.should.equal('topic-1');
+        selections[0][1]!.name!.should.equal('Example topic');
     });
 
     it('should ask for message arguments for the open topic', () => {

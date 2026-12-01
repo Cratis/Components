@@ -3,6 +3,7 @@
 
 import { buildStore, buildIndexes, applyFilters } from '../engine/store';
 import { computeFilterOptions } from '../utils/utils';
+import type { FieldValue } from '../engine/types';
 import type { PivotFilter } from '../types';
 
 interface SampleItem {
@@ -16,7 +17,7 @@ describe('when filtering a boolean field by a missing value', () => {
         label: 'Enabled',
         getValue: item => item.enabled,
     };
-    const store = buildStore(items, new Map([['enabled', filter.getValue]]));
+    const store = buildStore(items, new Map([['enabled', filter.getValue as (item: SampleItem) => FieldValue]]));
     const indexes = buildIndexes(store, ['enabled']);
     let nullIds: number[];
     let undefinedIds: number[];

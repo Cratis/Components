@@ -17,12 +17,14 @@ describe('when ToolbarButton is inside a draggable Toolbar and is rendered', () 
     beforeEach(() => {
         const element = React.createElement(
             Toolbar,
-            { draggable: true },
-            React.createElement(ToolbarButton, {
-                icon: 'product-icons product-pencil',
-                title: 'Draw',
-                data: { tool: 'pencil' },
-            }),
+            {
+                draggable: true,
+                children: React.createElement(ToolbarButton, {
+                    icon: 'product-icons product-pencil',
+                    title: 'Draw',
+                    data: { tool: 'pencil' },
+                }),
+            },
         );
         html = renderToStaticMarkup(element);
     });

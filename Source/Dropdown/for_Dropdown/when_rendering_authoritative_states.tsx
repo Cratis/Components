@@ -10,6 +10,9 @@ import { afterEach, beforeEach, describe, it } from 'vitest';
 import { CratisComponentsProvider } from '../../Common/CratisComponentsProvider';
 import { Dropdown } from '../Dropdown';
 
+/** The `pt` attribute types omit `data-testid`, so spec destinations are built as plain attribute records. */
+const testId = (id: string): Record<string, string> => ({ 'data-testid': id });
+
 const options = [
     { label: 'One', value: 'one' },
     { label: 'Two', value: 'two', disabled: true },
@@ -58,8 +61,8 @@ describe('when Dropdown renders authoritative states', () => {
                 invalid
                 disabled
                 pt={{
-                    root: { 'data-testid': 'dropdown-root' },
-                    trigger: { 'data-testid': 'dropdown-trigger' },
+                    root: testId('dropdown-root'),
+                    trigger: testId('dropdown-trigger'),
                 }}
             />,
         );
@@ -86,9 +89,9 @@ describe('when Dropdown renders authoritative states', () => {
                 value='one'
                 options={options}
                 pt={{
-                    root: { 'data-testid': 'dropdown-root' },
-                    trigger: { 'data-testid': 'dropdown-trigger' },
-                    option: { 'data-testid': 'dropdown-option' },
+                    root: testId('dropdown-root'),
+                    trigger: testId('dropdown-trigger'),
+                    option: testId('dropdown-option'),
                 }}
             />,
         );
@@ -133,7 +136,7 @@ describe('when Dropdown renders authoritative states', () => {
                 multiple
                 value={['two']}
                 options={options}
-                pt={{ multiple: { 'data-testid': 'multiple-control' } }}
+                pt={{ multiple: testId('multiple-control') }}
             />,
         );
 

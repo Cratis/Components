@@ -36,13 +36,13 @@ const BRIDGE_SELECTORS = [
 
 const rules = (root: postcss.Root): Rule[] => {
     const found: Rule[] = [];
-    root.walkRules((rule) => found.push(rule));
+    root.walkRules((rule) => { found.push(rule); });
     return found;
 };
 
 const declarations = (root: postcss.Root): Declaration[] => {
     const found: Declaration[] = [];
-    root.walkDecls((decl) => found.push(decl));
+    root.walkDecls((decl) => { found.push(decl); });
     return found;
 };
 
