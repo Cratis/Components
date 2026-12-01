@@ -37,6 +37,24 @@ describe.each([
     });
 });
 
+const buttonClassOf = (html: string) => {
+    const match = /<button[^>]*\sclass="([^"]*)"[^>]*data-cratis-part="button"/.exec(html);
+    if (!match) throw new Error('The rendered markup holds no toolbar button');
+    return match[1];
+};
+
+describe('when rendering a text tile and an icon tile', () => {
+    let textTileClass: string;
+    let iconTileClass: string;
+
+    beforeEach(() => {
+        textTileClass = buttonClassOf(renderToStaticMarkup(<ToolbarButton title='Zoom' text='120%' icon='zoom-icon' />));
+        iconTileClass = buttonClassOf(renderToStaticMarkup(<ToolbarButton title='Zoom' icon='zoom-icon' />));
+    });
+
+    it('should lay the text tile out differently from the icon tile', () => textTileClass.should.not.equal(iconTileClass));
+});
+
 describe('when rendering a ToolbarButton with text in list mode', () => {
     let html: string;
 

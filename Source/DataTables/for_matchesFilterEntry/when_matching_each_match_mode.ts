@@ -57,6 +57,12 @@ describe.each([
     });
 });
 
+describe('when matching with an unknown match mode', () => {
+    it('should not match the value', () => {
+        matchesFilterEntry('Example', { value: 'Example', matchMode: 'sample.unregistered' }).should.equal(false);
+    });
+});
+
 describe('when matching with a registered custom match mode', () => {
     let received: unknown[];
     let result: boolean;
