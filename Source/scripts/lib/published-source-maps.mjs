@@ -34,46 +34,52 @@ function mapFor(entries, entry) {
     return { generated, map, mapEntry };
 }
 
-/** Verify the references and original source bytes of every map actually shipped. */
-export function assertPackedSourceMaps(entries, rewrittenFiles) {
-    let rewrittenJavaScript = 0;
-    let rewrittenDeclarations = 0;
-    for (const entry of entries.keys()) {
-        if (!entry.startsWith(esmPrefix) || !/\.(?:js|d\.ts)$/u.test(entry)) continue;
-        const generated = text(entries, entry);
-        if (!generated.match(mappingReference)) {
-            assert.ok(!rewrittenFiles.has(entry), `${entry} was rewritten without a map`);
-            continue;
-        }
-        const { map, mapEntry } = mapFor(entries, entry);
-        if (rewrittenFiles.has(entry)) {
-            if (entry.endsWith('.d.ts')) rewrittenDeclarations++;
-            else rewrittenJavaScript++;
-        }
-        if (entry.endsWith('.d.ts')) {
-            assert.ok(
-                !Object.hasOwn(map, 'sourcesContent'),
-                `${mapEntry} must not embed sourcesContent in a declaration map`,
-            );
-            // Declaration maps remain useful when the original sources exist in a linked workspace.
-            continue;
-        }
-        for (const [index, source] of map.sources.entries()) {
-            const resolved = path.posix.normalize(
-                path.posix.join(
-                    path.posix.dirname(mapEntry),
-                    map.sourceRoot ?? '',
-                    source,
-                ),
-            );
-            assert.ok(
-                entries.has(resolved) || typeof map.sourcesContent?.[index] === 'string',
-                `${mapEntry} cannot resolve source ${source} in the archive and has no sourcesContent`,
-            );
-        }
+const isEsmEntry = (entry) => entry.startsWith(esmPrefix);
+const isGeneratedEsmEntry = (entry) => isEsmEntry(entry) && /\.(?:js|d\.ts)$/u.test(entry);
+const isDeclaration = (entry) => entry.endsWith('.d.ts');
+
+function assertSourcesResolve(entries, map, mapEntry) {
+    for (const [index, source] of map.sources.entries()) {
+        const resolved = path.posix.normalize(
+            path.posix.join(
+                path.posix.dirname(mapEntry),
+                map.sourceRoot ?? '',
+                source,
+            ),
+        );
+        assert.ok(
+            entries.has(resolved) || typeof map.sourcesContent?.[index] === 'string',
+            `${mapEntry} cannot resolve source ${source} in the archive and has no sourcesContent`,
+        );
     }
+}
+
+function assertGeneratedMapContent(entries, entry) {
+    const { map, mapEntry } = mapFor(entries, entry);
+    if (!isDeclaration(entry)) {
+        assertSourcesResolve(entries, map, mapEntry);
+        return;
+    }
+    assert.ok(
+        !Object.hasOwn(map, 'sourcesContent'),
+        `${mapEntry} must not embed sourcesContent in a declaration map`,
+    );
+    // Declaration maps remain useful when the original sources exist in a linked workspace.
+}
+
+/** Check one generated file's map and report whether it is a rewritten file that has one. */
+function isCheckedRewrittenFile(entries, entry, rewrittenFiles) {
+    if (!text(entries, entry).match(mappingReference)) {
+        assert.ok(!rewrittenFiles.has(entry), `${entry} was rewritten without a map`);
+        return false;
+    }
+    assertGeneratedMapContent(entries, entry);
+    return rewrittenFiles.has(entry);
+}
+
+function assertMapsReferenced(entries) {
     for (const entry of entries.keys()) {
-        if (!entry.startsWith(esmPrefix) || !entry.endsWith('.map')) continue;
+        if (!isEsmEntry(entry) || !entry.endsWith('.map')) continue;
         const generatedEntry = entry.slice(0, -4);
         assert.ok(entries.has(generatedEntry), `${entry} is orphaned`);
         assert.ok(
@@ -81,14 +87,51 @@ export function assertPackedSourceMaps(entries, rewrittenFiles) {
             `${entry} is unreferenced`,
         );
     }
+}
+
+function assertEveryRewrittenFileChecked(counts, rewrittenFiles) {
     assert.equal(
-        rewrittenJavaScript + rewrittenDeclarations,
+        counts.rewrittenJavaScript + counts.rewrittenDeclarations,
         rewrittenFiles.size,
         'Not every rewritten file was found in the packed artifact',
     );
-    assert.ok(rewrittenJavaScript > 0, 'No rewritten JavaScript was checked');
-    assert.ok(rewrittenDeclarations > 0, 'No rewritten declarations were checked');
-    return { rewrittenJavaScript, rewrittenDeclarations };
+    assert.ok(counts.rewrittenJavaScript > 0, 'No rewritten JavaScript was checked');
+    assert.ok(counts.rewrittenDeclarations > 0, 'No rewritten declarations were checked');
+}
+
+/** Verify the references and original source bytes of every map actually shipped. */
+export function assertPackedSourceMaps(entries, rewrittenFiles) {
+    const counts = { rewrittenJavaScript: 0, rewrittenDeclarations: 0 };
+    for (const entry of entries.keys()) {
+        if (!isGeneratedEsmEntry(entry) || !isCheckedRewrittenFile(entries, entry, rewrittenFiles)) continue;
+        counts[isDeclaration(entry) ? 'rewrittenDeclarations' : 'rewrittenJavaScript']++;
+    }
+    assertMapsReferenced(entries);
+    assertEveryRewrittenFileChecked(counts, rewrittenFiles);
+    return counts;
+}
+
+const describeToken = ({ entry, token, line, column }) => `${entry}:${line}:${column} (${token})`;
+
+function assertExactSegment(traceMap, at) {
+    assert.ok(
+        decodedMappings(traceMap)[at.line - 1]?.some(
+            (segment) => segment[0] === at.column,
+        ),
+        `${describeToken(at)} has no exact segment`,
+    );
+}
+
+function assertOriginalPosition(traceMap, at, expected) {
+    const position = originalPositionFor(traceMap, {
+        line: at.line,
+        column: at.column,
+    });
+    assert.deepEqual(
+        { source: position.source, line: position.line, column: position.column },
+        expected,
+        `${describeToken(at)} has a stale or incorrect source mapping`,
+    );
 }
 
 /** Check an exact original source position, not merely whether the map parses or has a segment. */
@@ -107,22 +150,11 @@ export function assertMappedToken(
     const column = line.indexOf(token);
     assert.ok(column >= 0, `${entry}:${generatedLine} is missing ${token}`);
     const traceMap = new TraceMap(map);
-    if (tokenOffset) {
-        assert.ok(
-            decodedMappings(traceMap)[generatedLine - 1]?.some(
-                (segment) => segment[0] === column + tokenOffset,
-            ),
-            `${entry}:${generatedLine}:${column + tokenOffset} (${token}) has no exact segment`,
-        );
-    }
-    const position = originalPositionFor(traceMap, {
-        line: generatedLine,
-        column: column + tokenOffset,
+    const at = { entry, token, line: generatedLine, column: column + tokenOffset };
+    if (tokenOffset) assertExactSegment(traceMap, at);
+    assertOriginalPosition(traceMap, at, {
+        source: path.posix.relative(path.posix.dirname(entry), sourceEntry),
+        line: sourceLine,
+        column: sourceColumn,
     });
-    const expectedSource = path.posix.relative(path.posix.dirname(entry), sourceEntry);
-    assert.deepEqual(
-        { source: position.source, line: position.line, column: position.column },
-        { source: expectedSource, line: sourceLine, column: sourceColumn },
-        `${entry}:${generatedLine}:${column + tokenOffset} (${token}) has a stale or incorrect source mapping`,
-    );
 }
