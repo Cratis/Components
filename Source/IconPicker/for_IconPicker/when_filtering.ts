@@ -50,6 +50,8 @@ describe('when filtering', () => {
         });
 
         it('should list the uncategorized icons', () => tileNames().should.deep.equal(['Plain glyph']));
+        it('should state the uncategorized group by its label', () =>
+            document.body.querySelector('[data-cratis-part="summary"]')!.textContent!.should.equal('1 icon in Other'));
     });
 
     describe('by a library', () => {

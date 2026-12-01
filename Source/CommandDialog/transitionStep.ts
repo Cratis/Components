@@ -16,24 +16,22 @@ type StepTransition = {
     onChangeStep?: (event: StepperChangeEvent) => void;
 };
 
+const isWithinSteps = (index: number, stepCount: number) => index >= 0 && index < stepCount;
+
+/** A linear stepper is navigated only from its footer, and never forward past an invalid step. */
+const isMoveAllowed = ({ index, currentStep, isCurrentStepInvalid, linear, fromHeader = false }: StepTransition) => {
+    const isHeaderBlocked = fromHeader && linear;
+    const isForwardBlocked = index > currentStep && isCurrentStepInvalid;
+    return !isHeaderBlocked && !isForwardBlocked;
+};
+
+const canMoveTo = (transition: StepTransition) =>
+    isWithinSteps(transition.index, transition.stepCount) && transition.index !== transition.currentStep && isMoveAllowed(transition);
+
 /** One navigation gate for both wizard footers and their step headers. */
-export const transitionStep = ({
-    index,
-    currentStep,
-    stepCount,
-    isCurrentStepInvalid,
-    linear,
-    fromHeader = false,
-    visitedSteps,
-    onActiveStepChange,
-    onVisitedStepsChange,
-    onChangeStep,
-}: StepTransition) => {
-    if (
-        index < 0 || index >= stepCount || index === currentStep ||
-        (fromHeader && linear) || (index > currentStep && isCurrentStepInvalid) ||
-        !onActiveStepChange
-    ) {
+export const transitionStep = (transition: StepTransition) => {
+    const { index, currentStep, visitedSteps, onActiveStepChange, onVisitedStepsChange, onChangeStep } = transition;
+    if (!onActiveStepChange || !canMoveTo(transition)) {
         return;
     }
 
