@@ -22,6 +22,18 @@ const counts = {
 };
 const failures = [];
 const anchorsByFile = new Map();
+const keepScanning = Symbol('keep scanning');
+const enclosedDestinationBreaks = new Set(['\n', '\r', '<']);
+const bracketDepthChanges = new Map([['[', 1], [']', -1]]);
+const parenthesisDepthChanges = new Map([['(', 1], [')', -1]]);
+const titleClosings = new Map([['"', '"'], ["'", "'"], ['(', ')']]);
+const quoteCharacters = new Set(['"', "'"]);
+const tagMarkupReaders = new Map([
+    ['{', tag => { tag.braceDepth += 1; }],
+    ['}', tag => { tag.braceDepth = Math.max(tag.braceDepth - 1, 0); }],
+    ['<', tag => { tag.depth += 1; }],
+    ['>', closeTag]
+]);
 
 if (selfTestMode) {
     runSelfTests();
@@ -179,122 +191,94 @@ function collectInlineLinkDestinations(content, destinations) {
     }
 }
 
-function parseInlineLink(content, labelStart) {
-    let bracketDepth = 1;
-    let position = labelStart + 1;
-
-    while (position < content.length && bracketDepth > 0) {
-        const character = content[position];
-        if (character === '\\') {
-            position += 2;
+/**
+ * Visits each character from start, skipping backslash escapes, until visit returns anything but keepScanning.
+ * Returns that outcome, or undefined when the content ends first.
+ */
+function scanUnescaped(content, start, visit) {
+    for (let position = start; position < content.length; position += 1) {
+        if (content[position] === '\\') {
+            position += 1;
             continue;
         }
-        if (character === '[') {
-            bracketDepth += 1;
-        } else if (character === ']') {
-            bracketDepth -= 1;
+        const outcome = visit(content[position], position);
+        if (outcome !== keepScanning) {
+            return outcome;
         }
-        position += 1;
     }
+    return undefined;
+}
 
-    if (bracketDepth !== 0 || content[position] !== '(') {
+function parseInlineLink(content, labelStart) {
+    let bracketDepth = 1;
+    const labelEnd = scanUnescaped(content, labelStart + 1, (character, position) => {
+        bracketDepth += bracketDepthChanges.get(character) ?? 0;
+        return bracketDepth === 0 ? position + 1 : keepScanning;
+    });
+
+    if (labelEnd === undefined || content[labelEnd] !== '(') {
         return undefined;
     }
 
-    return parseInlineDestination(content, position);
+    return parseInlineDestination(content, labelEnd);
 }
 
 function parseInlineDestination(content, openingParenthesis) {
-    let position = skipMarkdownWhitespace(content, openingParenthesis + 1);
-    const destinationStart = position;
+    const destinationStart = skipMarkdownWhitespace(content, openingParenthesis + 1);
+    return content[destinationStart] === '<'
+        ? parseEnclosedDestination(content, destinationStart + 1)
+        : parseBareDestination(content, destinationStart);
+}
 
-    if (content[position] === '<') {
-        position += 1;
-        const enclosedStart = position;
-        while (position < content.length) {
-            const character = content[position];
-            if (character === '\\') {
-                position += 2;
-                continue;
-            }
-            if (character === '\n' || character === '\r' || character === '<') {
-                return undefined;
-            }
-            if (character === '>') {
-                return finishInlineDestination(content, position + 1, enclosedStart, position);
-            }
-            position += 1;
+function parseEnclosedDestination(content, enclosedStart) {
+    return scanUnescaped(content, enclosedStart, (character, position) => {
+        if (character === '>') {
+            return finishInlineDestination(content, position + 1, enclosedStart, position);
         }
-        return undefined;
-    }
+        return enclosedDestinationBreaks.has(character) ? undefined : keepScanning;
+    });
+}
 
+function parseBareDestination(content, destinationStart) {
     let parenthesisDepth = 0;
-    while (position < content.length) {
-        const character = content[position];
-        if (character === '\\') {
-            position += 2;
-            continue;
+    return scanUnescaped(content, destinationStart, (character, position) => {
+        if (isMarkdownWhitespace(character)) {
+            return parenthesisDepth === 0
+                ? finishInlineDestination(content, position, destinationStart, position)
+                : undefined;
         }
-        if (character === '(') {
-            parenthesisDepth += 1;
-        } else if (character === ')') {
-            if (parenthesisDepth === 0) {
-                return {
-                    target: content.slice(destinationStart, position),
-                    end: position + 1
-                };
-            }
-            parenthesisDepth -= 1;
-        } else if (isMarkdownWhitespace(character)) {
-            if (parenthesisDepth !== 0) {
-                return undefined;
-            }
-            return finishInlineDestination(content, position, destinationStart, position);
+        if (character === ')' && parenthesisDepth === 0) {
+            return inlineDestination(content, destinationStart, position, position + 1);
         }
-        position += 1;
-    }
-
-    return undefined;
+        parenthesisDepth += parenthesisDepthChanges.get(character) ?? 0;
+        return keepScanning;
+    });
 }
 
 function finishInlineDestination(content, tailStart, destinationStart, destinationEnd) {
-    const positionAfterWhitespace = skipMarkdownWhitespace(content, tailStart);
-    if (content[positionAfterWhitespace] === ')') {
-        return {
-            target: content.slice(destinationStart, destinationEnd),
-            end: positionAfterWhitespace + 1
-        };
-    }
-    if (positionAfterWhitespace === tailStart) {
+    const titleStart = skipMarkdownWhitespace(content, tailStart);
+    const closingParenthesis = content[titleStart] === ')' ? titleStart : findTitleEnd(content, tailStart, titleStart);
+    return content[closingParenthesis] === ')'
+        ? inlineDestination(content, destinationStart, destinationEnd, closingParenthesis + 1)
+        : undefined;
+}
+
+/** Returns the position after the title and its trailing whitespace, or undefined without a well-formed title. */
+function findTitleEnd(content, tailStart, titleStart) {
+    const titleClosing = titleClosings.get(content[titleStart]);
+    if (titleStart === tailStart || titleClosing === undefined) {
         return undefined;
     }
 
-    const titleOpening = content[positionAfterWhitespace];
-    const titleClosing = titleOpening === '(' ? ')' : titleOpening;
-    if (titleOpening !== '"' && titleOpening !== "'" && titleOpening !== '(') {
-        return undefined;
-    }
+    return scanUnescaped(content, titleStart + 1, (character, position) =>
+        character === titleClosing ? skipMarkdownWhitespace(content, position + 1) : keepScanning);
+}
 
-    let position = positionAfterWhitespace + 1;
-    while (position < content.length) {
-        if (content[position] === '\\') {
-            position += 2;
-            continue;
-        }
-        if (content[position] === titleClosing) {
-            position = skipMarkdownWhitespace(content, position + 1);
-            if (content[position] === ')') {
-                return {
-                    target: content.slice(destinationStart, destinationEnd),
-                    end: position + 1
-                };
-            }
-            return undefined;
-        }
-        position += 1;
-    }
-
-    return undefined;
+function inlineDestination(content, destinationStart, destinationEnd, end) {
+    return {
+        target: content.slice(destinationStart, destinationEnd),
+        end
+    };
 }
 
 function skipMarkdownWhitespace(content, start) {
@@ -373,43 +357,68 @@ function checkDestination(sourceFile, content, destination) {
 }
 
 function checkLocalDestination(sourceFile, target, lineNumber) {
-    const hashIndex = target.indexOf('#');
-    const queryIndex = target.indexOf('?');
-    const pathEnd = [hashIndex, queryIndex].filter(index => index >= 0)
-        .reduce((current, index) => Math.min(current, index), target.length);
-    const encodedPath = target.slice(0, pathEnd);
-    const encodedFragment = hashIndex >= 0
-        ? target.slice(hashIndex + 1, queryIndex > hashIndex ? queryIndex : target.length)
-        : undefined;
+    const problem = findLocalDestinationProblem(sourceFile, target);
+    if (problem) {
+        failures.push(`${displayPath(sourceFile)}:${lineNumber} ${problem}`);
+    }
+}
 
-    let targetPath;
-    let fragment;
-    try {
-        targetPath = decodeURIComponent(encodedPath);
-        fragment = encodedFragment === undefined ? undefined : decodeURIComponent(encodedFragment);
-    } catch {
-        failures.push(`${displayPath(sourceFile)}:${lineNumber} has invalid URL encoding in "${target}"`);
-        return;
+function findLocalDestinationProblem(sourceFile, target) {
+    const decoded = decodeLocalTarget(target);
+    if (!decoded) {
+        return `has invalid URL encoding in "${target}"`;
     }
 
-    const unresolvedPath = targetPath.length === 0
+    const unresolvedPath = decoded.path.length === 0
         ? sourceFile
-        : path.resolve(path.dirname(sourceFile), targetPath);
-    const relativeToDocumentation = path.relative(documentationRoot, unresolvedPath);
-    if (relativeToDocumentation === '..' || relativeToDocumentation.startsWith(`..${path.sep}`) || path.isAbsolute(relativeToDocumentation)) {
-        failures.push(`${displayPath(sourceFile)}:${lineNumber} escapes the scan root with "${target}"`);
-        return;
+        : path.resolve(path.dirname(sourceFile), decoded.path);
+    if (isOutsideDocumentationRoot(path.relative(documentationRoot, unresolvedPath))) {
+        return `escapes the scan root with "${target}"`;
     }
 
     const resolvedFile = resolveDocumentationFile(unresolvedPath);
     if (!resolvedFile) {
-        failures.push(`${displayPath(sourceFile)}:${lineNumber} cannot resolve "${target}"`);
-        return;
+        return `cannot resolve "${target}"`;
     }
 
-    if (fragment && !anchorsFor(resolvedFile).has(fragment)) {
-        failures.push(`${displayPath(sourceFile)}:${lineNumber} cannot find anchor "#${fragment}" in ${displayPath(resolvedFile)}`);
+    if (decoded.fragment && !anchorsFor(resolvedFile).has(decoded.fragment)) {
+        return `cannot find anchor "#${decoded.fragment}" in ${displayPath(resolvedFile)}`;
     }
+    return undefined;
+}
+
+/** Splits a local target into its decoded path and fragment, or returns undefined when either is badly encoded. */
+function decodeLocalTarget(target) {
+    const { encodedPath, encodedFragment } = splitLocalTarget(target);
+    try {
+        return {
+            path: decodeURIComponent(encodedPath),
+            fragment: encodedFragment === undefined ? undefined : decodeURIComponent(encodedFragment)
+        };
+    } catch {
+        return undefined;
+    }
+}
+
+function splitLocalTarget(target) {
+    const hashIndex = target.indexOf('#');
+    const queryIndex = target.indexOf('?');
+    const pathEnd = [hashIndex, queryIndex].filter(index => index >= 0)
+        .reduce((current, index) => Math.min(current, index), target.length);
+    return {
+        encodedPath: target.slice(0, pathEnd),
+        encodedFragment: hashIndex >= 0
+            ? target.slice(hashIndex + 1, queryIndex > hashIndex ? queryIndex : target.length)
+            : undefined
+    };
+}
+
+function isOutsideDocumentationRoot(relativeToDocumentation) {
+    return isParentPath(relativeToDocumentation) || path.isAbsolute(relativeToDocumentation);
+}
+
+function isParentPath(relativePath) {
+    return relativePath === '..' || relativePath.startsWith(`..${path.sep}`);
 }
 
 function resolveDocumentationFile(unresolvedPath) {
@@ -424,26 +433,33 @@ function resolveDocumentationFile(unresolvedPath) {
 
 function isExactCaseFile(candidate) {
     const relative = path.relative(documentationRoot, candidate);
-    if (relative === '' || relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+    if (relative === '' || isOutsideDocumentationRoot(relative)) {
         return false;
     }
 
     let current = documentationRoot;
     for (const segment of relative.split(path.sep)) {
-        let entries;
-        try {
-            entries = fs.readdirSync(current);
-        } catch {
-            return false;
-        }
-        if (!entries.includes(segment)) {
+        if (!directoryHasEntry(current, segment)) {
             return false;
         }
         current = path.join(current, segment);
     }
 
+    return isFile(current);
+}
+
+/** Compares entry names exactly, so a link with the wrong case fails on case-insensitive file systems too. */
+function directoryHasEntry(directory, name) {
     try {
-        return fs.statSync(current).isFile();
+        return fs.readdirSync(directory).includes(name);
+    } catch {
+        return false;
+    }
+}
+
+function isFile(file) {
+    try {
+        return fs.statSync(file).isFile();
     } catch {
         return false;
     }
@@ -487,56 +503,57 @@ function slugifyHeading(heading) {
 
 function stripHeadingTags(heading) {
     const output = [];
-    const pendingTag = [];
-    let tagDepth = 0;
-    let braceDepth = 0;
-    let quote;
-    let escaped = false;
+    const tag = { depth: 0, braceDepth: 0, quote: undefined, escaped: false, pending: [] };
 
     for (const character of heading) {
-        if (tagDepth === 0) {
-            if (character === '<') {
-                tagDepth = 1;
-                pendingTag.push(character);
-            } else {
-                output.push(character);
-            }
-            continue;
-        }
-
-        pendingTag.push(character);
-        if (escaped) {
-            escaped = false;
-            continue;
-        }
-        if (quote) {
-            if (character === '\\') {
-                escaped = true;
-            } else if (character === quote) {
-                quote = undefined;
-            }
-            continue;
-        }
-        if (character === '"' || character === "'") {
-            quote = character;
-        } else if (character === '{') {
-            braceDepth += 1;
-        } else if (character === '}' && braceDepth > 0) {
-            braceDepth -= 1;
-        } else if (character === '<') {
-            tagDepth += 1;
-        } else if (character === '>' && (tagDepth > 1 || braceDepth === 0)) {
-            tagDepth -= 1;
-            if (tagDepth === 0) {
-                pendingTag.length = 0;
-            }
+        if (tag.depth === 0 && character !== '<') {
+            output.push(character);
+        } else {
+            readTagCharacter(tag, character);
         }
     }
 
-    if (pendingTag.length > 0) {
-        output.push(...pendingTag);
-    }
+    output.push(...tag.pending);
     return output.join('');
+}
+
+/** Advances the tag state by one character; a tag's pending text is dropped once its outermost '>' closes it. */
+function readTagCharacter(tag, character) {
+    tag.pending.push(character);
+    if (tag.depth === 0) {
+        tag.depth = 1;
+    } else if (tag.escaped) {
+        tag.escaped = false;
+    } else if (tag.quote) {
+        readQuotedTagCharacter(tag, character);
+    } else {
+        readTagMarkupCharacter(tag, character);
+    }
+}
+
+function readQuotedTagCharacter(tag, character) {
+    if (character === '\\') {
+        tag.escaped = true;
+    } else if (character === tag.quote) {
+        tag.quote = undefined;
+    }
+}
+
+function readTagMarkupCharacter(tag, character) {
+    if (quoteCharacters.has(character)) {
+        tag.quote = character;
+        return;
+    }
+    tagMarkupReaders.get(character)?.(tag);
+}
+
+function closeTag(tag) {
+    if (tag.depth > 1 || tag.braceDepth === 0) {
+        tag.depth -= 1;
+        if (tag.depth === 0) {
+            tag.pending.length = 0;
+        }
+    }
 }
 
 function maskFencedCode(content) {
