@@ -8,6 +8,8 @@ import { flushSync } from 'react-dom';
 export const useSubmissionFlight = () => {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const inFlight = useRef(false);
+    // Counted, because unguarded submissions may overlap and each one gives its own run back.
+    const runningRef = useRef(0);
     const mounted = useRef(true);
 
     useEffect(() => {
@@ -18,16 +20,18 @@ export const useSubmissionFlight = () => {
     const begin = (exclusive: boolean) => {
         if (exclusive && (!mounted.current || inFlight.current)) return false;
         if (exclusive) inFlight.current = true;
+        runningRef.current++;
         if (mounted.current) setIsSubmitting(true);
         return true;
     };
 
     const finish = () => {
         inFlight.current = false;
+        runningRef.current = Math.max(0, runningRef.current - 1);
         // Result and exception callbacks must observe an idle dialog, even within a React event batch.
         // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- The busy prop must settle before consumer callbacks.
         if (mounted.current) flushSync(() => setIsSubmitting(false));
     };
 
-    return { isSubmitting, begin, finish, isMounted: () => mounted.current };
+    return { isSubmitting, begin, finish, isMounted: () => mounted.current, isRunning: () => runningRef.current > 0 };
 };

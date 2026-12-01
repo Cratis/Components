@@ -69,5 +69,5 @@ export const useCommandExecution = <TCommand extends object, TResponse>(
         return result;
     };
 
-    return { run, isSubmitting: submission.isSubmitting, isMounted: submission.isMounted };
+    return { run, isSubmitting: submission.isSubmitting, isMounted: submission.isMounted, isRunning: submission.isRunning };
 };

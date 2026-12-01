@@ -5,6 +5,7 @@
 import React, { act, createRef, useImperativeHandle } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, it, vi } from 'vitest';
+import type { ICommandResult } from '@cratis/arc/commands';
 import type { CommandFormHandle } from '@cratis/arc.react/commands';
 import { StepperCommandDialog } from '../StepperCommandDialog';
 import { StepperPanel } from '../StepperPanel';
@@ -46,35 +47,42 @@ vi.mock('@cratis/arc.react/commands', () => {
 
 class SampleCommand { name = 'Example'; }
 
-describe('when executing a stepper dialog through the form ref while the submit button waits for the confirmation', () => {
+describe.each([
+    ['waits for the confirmation', true],
+    ['runs the command without a confirmation', false],
+])('when executing a stepper dialog through the form ref while the submit button %s', (_name, guarded) => {
     let root: Root;
     let container: HTMLDivElement;
-    let resolveGuard!: (approved: boolean) => void;
-    let outcome: string;
+    let settle!: () => void;
+    let result: ICommandResult<unknown>;
     const formRef = createRef<CommandFormHandle>();
 
     beforeEach(async () => {
         (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-        state.execute.mockReset().mockResolvedValue({ isSuccess: true, response: {} });
-        state.independentExecute.mockReset().mockResolvedValue({ isSuccess: true, response: {} });
+        const succeeded = { isSuccess: true, response: {} };
+        state.execute.mockReset().mockResolvedValue(succeeded);
+        state.independentExecute.mockReset().mockResolvedValue(succeeded);
+        const confirmBeforeExecute = guarded
+            ? () => new Promise<boolean>((resolve) => { settle = () => resolve(true); })
+            : undefined;
+        if (!guarded) state.execute.mockReturnValue(new Promise<object>((resolve) => { settle = () => resolve(succeeded); }));
         container = document.createElement('div');
         document.body.appendChild(container);
         root = createRoot(container);
         await act(async () => root.render(
             <StepperCommandDialog<SampleCommand> command={SampleCommand} title='Example' formRef={formRef}
-                confirmBeforeExecute={() => new Promise<boolean>((resolve) => { resolveGuard = resolve; })}>
+                confirmBeforeExecute={confirmBeforeExecute}>
                 <StepperPanel header='Only Step'>Example content</StepperPanel>
             </StepperCommandDialog>,
         ));
         await act(async () => { state.submit!(); });
-        await act(async () => {
-            outcome = await formRef.current!.execute().then(() => 'resolved', () => 'rejected');
-        });
-        await act(async () => resolveGuard(true));
+        await act(async () => { result = await formRef.current!.execute(); });
+        await act(async () => settle());
     });
     afterEach(async () => { await act(async () => root.unmount()); container.remove(); });
 
-    it('should turn the second submission away', () => { outcome.should.equal('rejected'); });
+    it('should resolve a result that did not succeed', () => { result.isSuccess.should.equal(false); });
+    it('should not report an exception', () => { result.hasExceptions.should.equal(false); });
     it('should execute the command once', () => { state.execute.mock.calls.length.should.equal(1); });
     it('should not execute apart from the dialog', () => { state.independentExecute.mock.calls.length.should.equal(0); });
 });

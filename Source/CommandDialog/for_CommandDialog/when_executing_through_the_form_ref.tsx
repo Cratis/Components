@@ -5,6 +5,7 @@
 import React, { act, createRef, useImperativeHandle } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, it, vi } from 'vitest';
+import type { ICommandResult } from '@cratis/arc/commands';
 import type { CommandFormHandle } from '@cratis/arc.react/commands';
 import { CommandDialog } from '../CommandDialog';
 
@@ -14,6 +15,8 @@ const state = vi.hoisted(() => ({
     execute: vi.fn(),
     independentExecute: vi.fn(),
     closeDialog: vi.fn(),
+    onSuccess: vi.fn(),
+    onFailed: vi.fn(),
 }));
 
 vi.mock('../../Dialogs/Dialog', () => ({
@@ -52,46 +55,96 @@ describe('when executing through the form ref', () => {
         state.execute.mockReset().mockResolvedValue(state.commandResult);
         state.independentExecute.mockReset().mockResolvedValue(state.commandResult);
         state.closeDialog.mockReset();
+        state.onSuccess.mockReset();
+        state.onFailed.mockReset();
         container = document.createElement('div');
         document.body.appendChild(container);
         root = createRoot(container);
         await act(async () => root.render(
-            <CommandDialog<SampleCommand> command={SampleCommand} title='Example' formRef={formRef} confirmBeforeExecute={guard} />,
+            <CommandDialog<SampleCommand> command={SampleCommand} title='Example' formRef={formRef} confirmBeforeExecute={guard}
+                onSuccess={state.onSuccess} onFailed={state.onFailed} />,
         ));
     };
     afterEach(async () => { await act(async () => root.unmount()); container.remove(); });
 
     describe('and the confirm button is waiting for the confirmation', () => {
         let resolveGuard!: (approved: boolean) => void;
-        let outcome: string;
+        let result: ICommandResult<unknown>;
 
         beforeEach(async () => {
             await mount(() => new Promise<boolean>((resolve) => { resolveGuard = resolve; }));
             await act(async () => { void state.confirm!(); });
-            await act(async () => {
-                outcome = await formRef.current!.execute().then(() => 'resolved', () => 'rejected');
-            });
+            await act(async () => { result = await formRef.current!.execute(); });
             await act(async () => resolveGuard(true));
         });
 
-        it('should turn the second submission away', () => { outcome.should.equal('rejected'); });
+        it('should resolve a result that did not succeed', () => { result.isSuccess.should.equal(false); });
+        it('should not report an exception', () => { result.hasExceptions.should.equal(false); });
         it('should execute the command once', () => { state.execute.mock.calls.length.should.equal(1); });
         it('should not execute apart from the dialog', () => { state.independentExecute.mock.calls.length.should.equal(0); });
     });
 
     describe('and the confirmation is declined', () => {
-        let outcome: string;
+        let result: ICommandResult<unknown>;
 
         beforeEach(async () => {
             await mount(async () => false);
+            await act(async () => { result = await formRef.current!.execute(); });
+        });
+
+        it('should not execute the command', () => { state.execute.mock.calls.length.should.equal(0); });
+        it('should not execute apart from the dialog', () => { state.independentExecute.mock.calls.length.should.equal(0); });
+        it('should resolve a result that did not succeed', () => { result.isSuccess.should.equal(false); });
+        it('should not report an exception', () => { result.hasExceptions.should.equal(false); });
+        it('should not report a validation failure', () => { result.isValid.should.equal(true); });
+        it('should not report an authorization failure', () => { result.isAuthorized.should.equal(true); });
+        it('should not report a failure to the caller', () => { state.onFailed.mock.calls.length.should.equal(0); });
+    });
+
+    describe('and the command throws', () => {
+        let outcome: string;
+
+        beforeEach(async () => {
+            await mount();
+            state.execute.mockRejectedValue(new Error('Example failure'));
             await act(async () => {
                 outcome = await formRef.current!.execute().then(() => 'resolved', () => 'rejected');
             });
         });
 
-        it('should not execute the command', () => { state.execute.mock.calls.length.should.equal(0); });
-        it('should not execute apart from the dialog', () => { state.independentExecute.mock.calls.length.should.equal(0); });
-        it('should report that the command did not run', () => { outcome.should.equal('rejected'); });
+        it('should reject', () => { outcome.should.equal('rejected'); });
+    });
+
+    describe.each([
+        ['another execution through the form ref', () => { void formRef.current!.execute(); }],
+        ['the confirm button', () => { void state.confirm!(); }],
+    ])('and %s is already running the command without a confirmation', (_name, start) => {
+        let complete!: (result: object) => void;
+        let result: ICommandResult<unknown>;
+
+        beforeEach(async () => {
+            await mount();
+            state.execute.mockReturnValue(new Promise<object>((resolve) => { complete = resolve; }));
+            await act(async () => start());
+            await act(async () => { result = await formRef.current!.execute(); });
+            await act(async () => complete(state.commandResult));
+        });
+
+        it('should resolve a result that did not succeed', () => { result.isSuccess.should.equal(false); });
+        it('should execute the command once', () => { state.execute.mock.calls.length.should.equal(1); });
+    });
+
+    describe('and it is executed again from the success callback', () => {
+        let again: ICommandResult<unknown>;
+
+        beforeEach(async () => {
+            await mount();
+            state.onSuccess.mockImplementationOnce(async () => { again = await formRef.current!.execute(); });
+            await act(async () => { await formRef.current!.execute(); });
+        });
+
+        it('should resolve a result that did not succeed', () => { again.isSuccess.should.equal(false); });
+        it('should execute the command once', () => { state.execute.mock.calls.length.should.equal(1); });
     });
 
     describe('and the command succeeds', () => {

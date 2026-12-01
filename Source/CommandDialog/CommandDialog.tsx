@@ -122,6 +122,7 @@ const CommandDialogWrapper = <TCommand extends object, TResponse = object>({
         setCommandResult,
         isValid: isCommandFormValid,
         commandVersion,
+        customFieldErrors,
     } = useCommandFormContext<TCommand>();
     const commandInstance = useCommandInstance<TCommand>();
     const submission = useCommandExecution<TCommand, TResponse>(
@@ -181,7 +182,15 @@ const CommandDialogWrapper = <TCommand extends object, TResponse = object>({
             release();
         }
     };
-    useRoutedFormHandle(formRef, innerFormRef, executeThroughDialog, submission.isSubmitting);
+    useRoutedFormHandle<TResponse>(formRef, innerFormRef, {
+        submit: executeThroughDialog,
+        isSubmitting: submission.isSubmitting,
+        isRunning: submission.isRunning,
+        customFieldErrors,
+        publishResult: (result) => { if (submission.isMounted()) setCommandResult(result); },
+        onFailed,
+        onValidationFailure,
+    });
 
     const processChildren = (nodes: React.ReactNode): React.ReactNode => {
         return React.Children.map(nodes, (child) => {

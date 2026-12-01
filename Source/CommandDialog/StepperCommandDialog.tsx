@@ -222,6 +222,7 @@ const StepperCommandDialogWrapper = <TCommand extends object, TResponse = object
         isValid: isCommandFormValid,
         getFieldError,
         commandVersion,
+        customFieldErrors,
     } = useCommandFormContext<TCommand>();
     const commandInstance = useCommandInstance<TCommand>();
     const submission = useCommandExecution<TCommand, TResponse>(
@@ -308,7 +309,15 @@ const StepperCommandDialogWrapper = <TCommand extends object, TResponse = object
             release();
         }
     };
-    useRoutedFormHandle(formRef, innerFormRef, handleSubmit, isBusy);
+    useRoutedFormHandle<TResponse>(formRef, innerFormRef, {
+        submit: handleSubmit,
+        isSubmitting: isBusy,
+        isRunning: submission.isRunning,
+        customFieldErrors,
+        publishResult: (result) => { if (submission.isMounted()) setCommandResult(result); },
+        onFailed,
+        onValidationFailure,
+    });
 
     const footer = (
         <div
