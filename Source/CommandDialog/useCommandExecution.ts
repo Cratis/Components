@@ -7,6 +7,16 @@ import { reportConfirmationError, type ConfirmBeforeExecute } from './confirmBef
 import { commandValuesUnchanged, snapshotCommandValues } from './commandValuesUnchanged';
 import { useSubmissionFlight } from './useSubmissionFlight';
 
+/** Approval only counts while mounted, when it is exactly `true` and the approved values are unchanged. */
+const approvalHolds = (mounted: boolean, approved: boolean, command: object, approvedValues: Record<string, string>) =>
+    mounted && approved === true && commandValuesUnchanged(command, approvedValues);
+
+const executeCommand = <TResponse>(command: object) =>
+    // SAFETY: Arc command instances expose execute at runtime; the wrapper's public type omits it.
+    (command as unknown as {
+        execute: () => Promise<ICommandResult<TResponse>>;
+    }).execute();
+
 /** Owns one submission from transform through execution, releasing busy before result callbacks. */
 export const useCommandExecution = <TCommand extends object, TResponse>(
     commandInstance: TCommand,
@@ -28,27 +38,18 @@ export const useCommandExecution = <TCommand extends object, TResponse>(
                 values = applied instanceof Promise ? await applied : applied;
                 setCommandValues(values);
             }
+            // A declined, stale or failed confirmation stops the submission before execution.
+            let confirmed = confirmBeforeExecute === undefined;
             if (confirmBeforeExecute) {
-                let approved = false;
-                let valuesUnchanged = false;
                 try {
                     const approvedValues = snapshotCommandValues(commandInstance);
-                    approved = await confirmBeforeExecute(values);
-                    if (submission.isMounted() && approved === true) {
-                        valuesUnchanged = commandValuesUnchanged(commandInstance, approvedValues);
-                    }
+                    const approved = await confirmBeforeExecute(values);
+                    confirmed = approvalHolds(submission.isMounted(), approved, commandInstance, approvedValues);
                 } catch (error) {
                     confirmationError = { error };
                 }
-                if (confirmationError === undefined &&
-                    (!submission.isMounted() || approved !== true || !valuesUnchanged)) return undefined;
             }
-            if (confirmationError === undefined) {
-                // SAFETY: Arc command instances expose execute at runtime; the wrapper's public type omits it.
-                result = await (commandInstance as unknown as {
-                    execute: () => Promise<ICommandResult<TResponse>>;
-                }).execute();
-            }
+            if (confirmed) result = await executeCommand<TResponse>(commandInstance);
         } finally {
             submission.finish();
         }
