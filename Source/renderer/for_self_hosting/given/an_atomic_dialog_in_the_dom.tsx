@@ -28,10 +28,11 @@ export const anAtomicDialogInTheDom = (adapter: ComponentType<CratisDialogSlotPr
     const root: Root = createRoot(container);
     return {
         container,
-        render: (children) =>
-            act(() => {
+        render: async (children) => {
+            await act(() => {
                 root.render(<CratisComponentsProvider library={library}>{children}</CratisComponentsProvider>);
-            }),
+            });
+        },
         unmount: () => {
             act(() => root.unmount());
             container.remove();

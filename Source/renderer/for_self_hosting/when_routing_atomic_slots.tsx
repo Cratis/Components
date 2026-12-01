@@ -16,7 +16,8 @@ import {
     TablePaginator,
     type TablePaginatorProps,
 } from '../../DataTables/TablePaginator';
-import { Dialog, type DialogProps } from '../../Dialogs/Dialog';
+import { Dialog } from '../../Dialogs/Dialog';
+import type { CratisDialogSlotProps } from '../../Dialogs/DialogHost';
 import { Dropdown, type DropdownProps } from '../../Dropdown/Dropdown';
 import {
     unstable_AdapterError,
@@ -61,7 +62,7 @@ describe('when routing atomic slots', () => {
             'dropdown.select': atomicDeclaration(
                 adapter<DropdownProps<unknown>>('dropdown.select'),
             ),
-            'dialogs.dialog': atomicDeclaration(adapter<DialogProps>('dialogs.dialog')),
+            'dialogs.dialog': atomicDeclaration(adapter<CratisDialogSlotProps>('dialogs.dialog')),
             'display.datePicker': atomicDeclaration(
                 adapter<DatePickerInputProps>('display.datePicker'),
             ),
@@ -98,7 +99,7 @@ describe('when routing atomic slots', () => {
                 onClick={() => onChange?.('adapter', { source: 'user' })}
             />
         );
-        const AdapterDialog = ({ onCancel }: DialogProps) => (
+        const AdapterDialog = ({ onCancel }: CratisDialogSlotProps) => (
             <button type='button' data-adapter-dialog onClick={() => void onCancel?.()} />
         );
         const AdapterDatePicker = ({ onChange }: DatePickerInputProps) => (
