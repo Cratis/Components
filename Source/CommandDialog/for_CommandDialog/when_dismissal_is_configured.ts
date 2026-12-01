@@ -72,7 +72,7 @@ describe('when dismissal is configured on a command dialog', () => {
                     CratisComponentsProvider,
                     null,
                     React.createElement(CommandDialog<TestCommand>, {
-                        command: TestCommand as unknown as new () => object,
+                        command: TestCommand as unknown as new () => TestCommand,
                         title: 'Register',
                         visible: true,
                         ...props,

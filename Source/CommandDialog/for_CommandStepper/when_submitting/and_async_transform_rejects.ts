@@ -68,7 +68,7 @@ describe('when an inline stepper async transform rejects', () => {
         root = createRoot(container);
         await act(async () => {
             root.render(React.createElement(CommandStepper<SampleCommand>, {
-                command: SampleCommand as unknown as new () => object,
+                command: SampleCommand as unknown as new () => SampleCommand,
                 onBeforeExecute: () => pendingTransform,
             }));
         });
@@ -96,7 +96,7 @@ describe('when an inline stepper async transform rejects', () => {
     });
 
     it('should propagate the transform error without executing the command', () => {
-        receivedError.should.equal(transformError);
+        (receivedError as Error).should.equal(transformError);
         executeCalls.should.equal(0);
     });
 });

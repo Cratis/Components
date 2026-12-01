@@ -71,7 +71,7 @@ describe('when the hidden step sits between two rendered steps', () => {
                 StepperCommandDialog<TestCommand>,
                 {
                     // SAFETY: The generated command proxy constructor is erased by this SSR harness only.
-                    command: TestCommand as unknown as new () => object,
+                    command: TestCommand as unknown as new () => TestCommand,
                     visible: true,
                     title: 'Test Dialog',
                 },

@@ -3,7 +3,7 @@
 
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 
 const { commandFormValidity, executeCommand } = vi.hoisted(() => ({
     commandFormValidity: { isValid: true },
@@ -74,7 +74,7 @@ describe('when StepperCommandDialog has an external isValid=false gate on the la
         const element = React.createElement(
             StepperCommandDialog<TestCommand>,
             {
-                command: TestCommand as unknown as new () => object,
+                command: TestCommand as unknown as new () => TestCommand,
                 visible: true,
                 title: 'Test Dialog',
                 isValid: false,
@@ -86,7 +86,7 @@ describe('when StepperCommandDialog has an external isValid=false gate on the la
 
     it('should_not_show_submit_button_when_externally_invalid', () => {
         html.should.not.include('>Submit<');
-        executeCommand.should.not.have.been.called;
+        expect(executeCommand).not.toHaveBeenCalled();
     });
 });
 
@@ -98,7 +98,7 @@ describe('when StepperCommandDialog has an invalid command form on the last step
         const element = React.createElement(
             StepperCommandDialog<TestCommand>,
             {
-                command: TestCommand as unknown as new () => object,
+                command: TestCommand as unknown as new () => TestCommand,
                 visible: true,
                 title: 'Test Dialog',
             },
@@ -109,7 +109,7 @@ describe('when StepperCommandDialog has an invalid command form on the last step
 
     it('should_not_show_submit_button_when_isValid_is_not_provided', () => {
         html.should.not.include('>Submit<');
-        executeCommand.should.not.have.been.called;
+        expect(executeCommand).not.toHaveBeenCalled();
     });
 });
 
@@ -121,7 +121,7 @@ describe('when StepperCommandDialog has isValid=true and an invalid command form
         const element = React.createElement(
             StepperCommandDialog<TestCommand>,
             {
-                command: TestCommand as unknown as new () => object,
+                command: TestCommand as unknown as new () => TestCommand,
                 visible: true,
                 title: 'Test Dialog',
                 isValid: true,
@@ -133,7 +133,7 @@ describe('when StepperCommandDialog has isValid=true and an invalid command form
 
     it('should_not_show_submit_button_when_command_form_is_invalid', () => {
         html.should.not.include('>Submit<');
-        executeCommand.should.not.have.been.called;
+        expect(executeCommand).not.toHaveBeenCalled();
     });
 });
 
@@ -145,7 +145,7 @@ describe('when StepperCommandDialog has a valid command form on the last step', 
         const element = React.createElement(
             StepperCommandDialog<TestCommand>,
             {
-                command: TestCommand as unknown as new () => object,
+                command: TestCommand as unknown as new () => TestCommand,
                 visible: true,
                 title: 'Test Dialog',
             },
@@ -156,6 +156,6 @@ describe('when StepperCommandDialog has a valid command form on the last step', 
 
     it('should_show_submit_button_and_execute', () => {
         html.should.include('>Submit<');
-        executeCommand.should.have.been.calledOnce;
+        expect(executeCommand).toHaveBeenCalledOnce();
     });
 });

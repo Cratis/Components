@@ -60,7 +60,7 @@ describe('when a field carries only the legacy displayName', () => {
         const element = React.createElement(
             CommandDialog,
             {
-                command: TestCommand as unknown as new () => object,
+                command: TestCommand as unknown as new () => TestCommand,
                 visible: true,
                 title: 'Test Dialog',
             },

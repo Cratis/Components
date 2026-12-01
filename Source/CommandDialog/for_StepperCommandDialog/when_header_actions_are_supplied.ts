@@ -50,7 +50,7 @@ describe('when header actions are supplied to a stepper command dialog', () => {
             React.createElement(
                 StepperCommandDialog<TestCommand>,
                 {
-                    command: TestCommand as unknown as new () => object,
+                    command: TestCommand as unknown as new () => TestCommand,
                     title: 'Example wizard',
                     headerActions,
                     hideGlobalHeaderActions: true,
