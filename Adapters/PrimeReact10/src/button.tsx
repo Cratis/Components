@@ -148,6 +148,25 @@ const ButtonLabel = ({
     );
 };
 
+// SAFETY: PrimeReact 10.9.9's Button runtime forwards its ref to the native
+// button although its legacy declaration still describes a class component.
+// Only that verified native node crosses the Cratis ref boundary.
+const nativeButton = (value: unknown): HTMLButtonElement | null =>
+    typeof HTMLButtonElement !== 'undefined' && value instanceof HTMLButtonElement
+        ? value
+        : null;
+
+const primeAppearance = (appearance: ResolvedButtonAppearance) => ({
+    text: appearance.variant === 'ghost',
+    link: appearance.variant === 'link',
+    outlined: appearance.variant === 'outline',
+    severity: primeSeverity(appearance.severity),
+    rounded: appearance.shape === 'pill',
+});
+
+const primeSize = (size: NonNullable<ButtonProps['size']>) =>
+    size === 'normal' ? undefined : size;
+
 export const PrimeButtonSlot = forwardRef<HTMLButtonElement, ButtonProps>(
     function PrimeButtonSlot(props, ref) {
         const { options, rest } = splitAppearance(props);
@@ -171,15 +190,7 @@ export const PrimeButtonSlot = forwardRef<HTMLButtonElement, ButtonProps>(
         const state = buttonState({ disabled, loading, icon, label, children });
         const nativeButtonRef = useCallback(
             (value: unknown) => {
-                // SAFETY: PrimeReact 10.9.9's Button runtime forwards its ref to the native
-                // button although its legacy declaration still describes a class component.
-                // Only that verified native node crosses the Cratis ref boundary.
-                const button =
-                    typeof HTMLButtonElement !== 'undefined' &&
-                    value instanceof HTMLButtonElement
-                        ? value
-                        : null;
-                assignRef(ref, button);
+                assignRef(ref, nativeButton(value));
             },
             [ref],
         );
@@ -191,12 +202,8 @@ export const PrimeButtonSlot = forwardRef<HTMLButtonElement, ButtonProps>(
                 type={type}
                 disabled={state.disabled}
                 loading={state.loading}
-                text={appearance.variant === 'ghost'}
-                link={appearance.variant === 'link'}
-                outlined={appearance.variant === 'outline'}
-                severity={primeSeverity(appearance.severity)}
-                rounded={appearance.shape === 'pill'}
-                size={size === 'normal' ? undefined : size}
+                {...primeAppearance(appearance)}
+                size={primeSize(size)}
                 className={classNames(
                     'cratis-primereact10-button',
                     pt?.root?.className,
