@@ -9,6 +9,9 @@ const valueType = (value) => {
     if (typeof value === 'number' && Number.isInteger(value)) return 'integer';
     return typeof value === 'object' ? 'object' : typeof value;
 };
+/** An integer is also a number, as in JSON Schema; `integer` stays strict. */
+const matchesType = (value, type) =>
+    valueType(value) === type || (type === 'number' && valueType(value) === 'integer');
 const sameJson = (left, right) => JSON.stringify(left) === JSON.stringify(right);
 
 const decodePointerSegment = (encodedSegment) =>
@@ -100,7 +103,9 @@ const checkProperty = (value, key, rule, { add, nest, location }) => {
     if (rule.propertyNames)
         nest(key, rule.propertyNames, `${location}.${key} (property name)`);
     const propertyRule = ownPropertyRule(rule, key);
-    if (propertyRule) nest(value[key], propertyRule, `${location}.${key}`);
+    if (propertyRule === false) add(`property '${key}' is not allowed`);
+    else if (propertyRule === true) return;
+    else if (propertyRule) nest(value[key], propertyRule, `${location}.${key}`);
     else if (rule.additionalProperties === false) add(`unknown property '${key}'`);
     else if (isRecord(rule.additionalProperties))
         nest(value[key], rule.additionalProperties, `${location}.${key}`);
@@ -158,7 +163,7 @@ export const validateAgainstSchema = (candidate, schema) => {
             passes: (nestedValue, nestedRule) =>
                 validate(nestedValue, nestedRule, location).length === 0,
         };
-        if (rule.type && valueType(value) !== rule.type) {
+        if (rule.type && !matchesType(value, rule.type)) {
             check.add(`expected ${rule.type}, got ${valueType(value)}`);
             return problems;
         }

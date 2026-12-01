@@ -37,8 +37,11 @@ describe('when validating against a schema', () => {
             .should.deep.equal([`$: expected string, got ${type}`]);
     });
 
-    it('should not treat an integer as a number', () =>
-        validateAgainstSchema(1, { type: 'number' }).should.deep.equal(['$: expected number, got integer']));
+    it('should treat an integer as a number', () =>
+        validateAgainstSchema(1, { type: 'number' }).should.deep.equal([]));
+
+    it('should not treat a fraction as an integer', () =>
+        validateAgainstSchema(1.5, { type: 'integer' }).should.deep.equal(['$: expected integer, got number']));
 
     it('should compare constants and enumerations as JSON', () => {
         validateAgainstSchema({ a: [1] }, { const: { a: [1] }, enum: [{ a: [1] }] }).should.deep.equal([]);
@@ -119,10 +122,13 @@ describe('when validating against a schema', () => {
             "$: unknown property 'constructor'",
         ]));
 
-    it('should treat a property declared with a falsy rule as additional', () =>
-        validateAgainstSchema({ a: 1 }, { properties: { a: false }, additionalProperties: false }).should.deep.equal([
-            "$: unknown property 'a'",
+    it('should reject a property declared with a false rule even when additional properties are allowed', () =>
+        validateAgainstSchema({ a: 1 }, { properties: { a: false } }).should.deep.equal([
+            "$: property 'a' is not allowed",
         ]));
+
+    it('should accept a property declared with a true rule', () =>
+        validateAgainstSchema({ a: 1 }, { properties: { a: true }, additionalProperties: false }).should.deep.equal([]));
 
     it('should require properties to be own', () =>
         validateAgainstSchema(Object.create({ name: 'x' }), { required: ['name'] }).should.deep.equal([

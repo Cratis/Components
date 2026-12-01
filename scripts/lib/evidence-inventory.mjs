@@ -51,10 +51,19 @@ const readSnapshot = (snapshotPath, updateCommand) => {
 
 const isInventoryObject = value => Boolean(value) && !Array.isArray(value) && typeof value === 'object';
 
+const validateGroups = committed => {
+    try {
+        normalizeInventory(committed);
+    } catch (error) {
+        throw new Error(describeError(error).replace(/\.$/, ''));
+    }
+};
+
 const parseSnapshot = (snapshotPath, committedBytes, updateCommand) => {
     try {
         const committed = JSON.parse(committedBytes);
         if (!isInventoryObject(committed)) throw new Error('Expected an object of identity arrays.');
+        validateGroups(committed);
         return committed;
     } catch (error) {
         throw new Error(`Invalid inventory ${snapshotPath}: ${describeError(error)}. Run ${updateCommand}.`);
