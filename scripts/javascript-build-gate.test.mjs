@@ -282,6 +282,7 @@ test('workflow has unfiltered ordinary PRs and preserves the original push filte
             - 'release.md'
             - 'run-task-on-workspaces.js'
             - 'package.json'
+            - 'eslint.config.mjs'
             - 'rollup.config.mjs'
             - 'yarn.lock'
             - '.yarnrc.yml'
