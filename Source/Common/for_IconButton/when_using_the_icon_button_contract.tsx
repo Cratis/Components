@@ -12,6 +12,7 @@ import { IconButton } from '../IconButton';
 import {
     mountPrimitive,
     unmountPrimitive,
+    testId,
 } from '../for_Primitives/given/a_primitive_dom';
 
 describe('when using the IconButton contract', () => {
@@ -24,7 +25,7 @@ describe('when using the IconButton contract', () => {
                 icon={<span>+</span>}
                 aria-label='Add item'
                 onClick={onClick}
-                pt={{ root: { 'data-testid': 'icon-action' } }}
+                pt={{ root: testId('icon-action') }}
             />,
         );
         try {

@@ -9,6 +9,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, it } from 'vitest';
 import { CratisComponentsProvider } from '../CratisComponentsProvider';
 import { DatePickerInput } from '../DatePickerInput';
+import { testId } from '../for_Primitives/given/a_primitive_dom';
 
 describe('when DatePickerInput renders authoritative states', () => {
     let container: HTMLDivElement;
@@ -91,7 +92,7 @@ describe('when DatePickerInput renders authoritative states', () => {
                     root: { 'data-testid': 'date-root' },
                     group: { 'data-testid': 'date-group' },
                     input: { 'data-testid': 'date-input' },
-                    trigger: { 'data-testid': 'date-trigger' },
+                    trigger: testId('date-trigger'),
                 }}
             />,
         );

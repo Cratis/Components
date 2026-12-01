@@ -76,6 +76,7 @@ describe('when every first-cut icon is overridden through the provider', () => {
                     <Dialog title='Sentinel dialog'>Body</Dialog>
                     <TagGroup
                         value={['alpha']}
+                        onChange={() => undefined}
                         aria-label='Tags'
                         removeLabel={(entry) => `Remove ${entry}`}
                     />
@@ -100,6 +101,7 @@ describe('when every first-cut icon is overridden through the provider', () => {
                     <ComboBox
                         options={[{ key: 'frontend', label: 'Frontend' }]}
                         value='frontend'
+                        onChange={() => undefined}
                         aria-label='Stack'
                     />
                     <DataTableCore

@@ -11,6 +11,7 @@ import { Radio } from '../Radio';
 import {
     mountPrimitive,
     unmountPrimitive,
+    testId,
 } from '../for_Primitives/given/a_primitive_dom';
 
 describe('when using the native Radio contract', () => {
@@ -26,7 +27,7 @@ describe('when using the native Radio contract', () => {
                     name='frequency'
                     value='weekly'
                     onChange={onChange}
-                    pt={{ indicator: { 'data-testid': 'weekly-indicator' } }}
+                    pt={{ indicator: testId('weekly-indicator') }}
                 />
             </form>,
         );
