@@ -107,9 +107,10 @@ test('a malformed snapshot is reported with the update command', () => {
     });
 });
 
-test('an invalid snapshot group is reported by its group name, not the snapshot path', () => {
+test('an invalid snapshot group is reported with the snapshot path and the regenerate command', () => {
     withSnapshot('{"g":"a"}', snapshot => {
-        assert.throws(() => checkInventory(snapshot, { g: ['a'] }, 'yarn fix'), /^Error: Invalid inventory group 'g': expected nonempty string identities\.$/);
+        assert.throws(() => checkInventory(snapshot, { g: ['a'] }, 'yarn fix'), error =>
+            error.message === `Invalid inventory ${snapshot}: Invalid inventory group 'g': expected nonempty string identities. Run yarn fix.`);
     });
 });
 
