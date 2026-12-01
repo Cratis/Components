@@ -2,9 +2,10 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { chromium } from 'playwright';
 import { afterEach, describe, it } from 'vitest';
 
 const repositoryRoot = path.resolve(import.meta.dirname, '../..');
@@ -22,6 +23,9 @@ const copiedFiles = [
 const adapterPackages = ['Source', 'Adapters/Mui', 'Adapters/PrimeReact10'];
 const refs = ['cratis-built-in', 'cratis-mui', 'cratis-primereact10'];
 const roots: string[] = [];
+
+/** The browser cases need Chromium; CI installs it only after the preflight specs run. */
+const withBrowser = it.skipIf(!existsSync(chromium.executablePath()));
 
 /** How the fake composed Storybook misbehaves, if at all. */
 type Fault = {
@@ -142,7 +146,7 @@ describe('when verifying the composed manager', () => {
         for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
     });
 
-    it('should verify unsupported links, every manager link, the embedded manager, every preview and the renderer switch, in that order', () =>
+    withBrowser('should verify unsupported links, every manager link, the embedded manager, every preview and the renderer switch, in that order', () =>
         run(composedStorybook()).should.deep.equal({
             status: 0,
             stdout: [
@@ -166,21 +170,21 @@ describe('when verifying the composed manager', () => {
     ])('should fail before opening a browser when %s', (_, fault, error) =>
         run(composedStorybook(fault)).should.deep.equal({ status: 1, stdout: [], error }), 60_000);
 
-    it('should fail when an unsupported link selects a renderer', () =>
+    withBrowser('should fail when an unsupported link selects a renderer', () =>
         run(composedStorybook({ unsupportedSelectsFirst: true })).should.deep.equal({
             status: 1,
             stdout: [],
             error: "Unsupported URL selected 'cratis-built-in' (preview: 'undefined'); check whether the URL contract changed.",
         }), 120_000);
 
-    it('should fail a manager link whose page reports errors', () =>
+    withBrowser('should fail a manager link whose page reports errors', () =>
         run(composedStorybook({ managerPageError: 'manager broke' })).should.deep.equal({
             status: 1,
             stdout: verifiedUnsupported,
             error: `cratis-built-in manager link (${managerLink('cratis-built-in')}) did not resolve 'cratis-built-in' story '${storyId}': Page errors: manager broke`,
         }), 120_000);
 
-    it('should fail a manager link whose renderer options differ from the committed inventory', () =>
+    withBrowser('should fail a manager link whose renderer options differ from the committed inventory', () =>
         run(composedStorybook({ extraSnapshotOption: 'cratis-extra: Extra renderer' })).should.deep.equal({
             status: 1,
             stdout: verifiedUnsupported,
@@ -191,14 +195,14 @@ describe('when verifying the composed manager', () => {
             ].join('\n'),
         }), 120_000);
 
-    it('should fail when the embedded manager selects another renderer', () =>
+    withBrowser('should fail when the embedded manager selects another renderer', () =>
         run(composedStorybook({ embedSelects: 'cratis-primereact10' })).should.deep.equal({
             status: 1,
             stdout: [...verifiedUnsupported, ...verifiedManagerLinks],
             error: "locator.evaluate: Error: Embedded manager selected 'cratis-primereact10' rather than 'cratis-mui'.",
         }), 120_000);
 
-    it.each([
+    withBrowser.each([
         ['its story', '?id=renamed'],
         ['its renderer', `/renderers/cratis-mui/iframe.html?id=${storyId}`],
     ])('should fail a direct preview that does not keep %s', (_, previewRewritesTo) =>
