@@ -8,6 +8,7 @@ import type {
     RangeValues,
     CustomFilterValues,
 } from './types';
+import { setOwn } from './ownEntries';
 import { buildFilterValues, buildRangeValues } from './utils';
 
 /**
@@ -44,7 +45,7 @@ const carryFilterValues = (previous: FilterValues, filters: FilterDefinition[] |
     const next = buildFilterValues(filters);
     filters?.forEach((filter) => {
         if (Object.hasOwn(previous, filter.key) && previous[filter.key]) {
-            next[filter.key] = new Set(previous[filter.key]);
+            setOwn(next, filter.key, new Set(previous[filter.key]));
         }
     });
     return next;
@@ -55,7 +56,7 @@ const carryRangeValues = (previous: RangeValues, filters: FilterDefinition[] | u
     const next = buildRangeValues(filters);
     filters?.forEach((filter) => {
         if (filter.type === 'number' && Object.hasOwn(previous, filter.key)) {
-            next[filter.key] = previous[filter.key];
+            setOwn(next, filter.key, previous[filter.key]);
         }
     });
     return next;

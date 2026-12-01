@@ -69,7 +69,7 @@ export interface ToolbarSectionProps {
 
 type SectionSize = { width: number; height: number };
 type TimeoutRef = MutableRefObject<ReturnType<typeof setTimeout> | null>;
-type ContextRefs = MutableRefObject<Record<string, HTMLDivElement | null>>;
+type ContextRefs = MutableRefObject<Map<string, HTMLDivElement | null>>;
 
 const contextsIn = (children: ReactNode) =>
     Children.toArray(children).filter(
@@ -188,7 +188,7 @@ const renderContext = (
         <div
             key={name}
             {...pt?.context}
-            ref={(element) => { contextRefs.current[name] = element; }}
+            ref={(element) => { contextRefs.current.set(name, element); }}
             className={contextClassName(flexClass, isActive, pt?.context)}
             data-cratis-part='toolbar-context'
             data-context-name={name}
@@ -223,7 +223,7 @@ export const ToolbarSection = ({
     orientation = 'vertical',
     pt,
 }: ToolbarSectionProps) => {
-    const contextRefs = useRef<Record<string, HTMLDivElement | null>>({});
+    const contextRefs = useRef<Map<string, HTMLDivElement | null>>(new Map());
     const resizeObserverRef = useRef<ResizeObserver | null>(null);
     const mutationObserverRef = useRef<MutationObserver | null>(null);
     const transitionTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -239,7 +239,7 @@ export const ToolbarSection = ({
 
     /** Measure the given context's natural dimensions and update the section size. */
     const measureAndSetSize = useCallback((contextName: string) => {
-        const ref = contextRefs.current[contextName];
+        const ref = contextRefs.current.get(contextName);
         if (ref) {
             setSize({
                 width: ref.offsetWidth,
@@ -270,7 +270,7 @@ export const ToolbarSection = ({
     useEffect(
         () =>
             observeActiveContext(
-                contextRefs.current[effectiveContext],
+                contextRefs.current.get(effectiveContext),
                 () => measureAndSetSize(effectiveContext),
                 resizeObserverRef,
                 mutationObserverRef,

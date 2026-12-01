@@ -96,6 +96,17 @@ describe('when the active context changes size', () => {
         });
     });
 
+    ['constructor', 'toString', '__proto__'].forEach((name) => {
+        describe(`and the active context is ${name} without being registered`, () => {
+            beforeEach(async () => {
+                rendered = await renderSection({ activeContext: name });
+            });
+
+            it('should not size the section', () => rendered.section().style.width.should.equal(''));
+            it('should watch nothing', () => watchers.should.be.empty);
+        });
+    });
+
     describe('and content changes cannot be observed', () => {
         beforeEach(async () => {
             // SAFETY: removes the observer to stand in for an environment without one.
