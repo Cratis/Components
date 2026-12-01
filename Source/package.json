@@ -297,6 +297,7 @@
         "verify-provider-context-identity": "node ./scripts/verify-provider-context-identity.mjs",
         "verify-renderer-contracts": "node ./scripts/verify-renderer-contracts.mjs",
         "typecheck-stories": "node ../scripts/run-typescript.mjs -p tsconfig.stories.json && yarn workspace @cratis/components.storybook typecheck",
+        "typecheck-specs": "node ../scripts/run-typescript.mjs -p tsconfig.specs.json",
         "test-storybook": "yarn workspace @cratis/components.storybook test-storybook",
         "test-storybook:light": "yarn workspace @cratis/components.storybook test-storybook:light",
         "test-storybook:dark": "yarn workspace @cratis/components.storybook test-storybook:dark",
