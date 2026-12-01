@@ -14,6 +14,8 @@ import {
     unstable_isKnownSlot,
     unstable_resolveLibraryInput,
     unstable_validateUiLibrary,
+    type unstable_RendererLayer,
+    type unstable_ResolvedLibraryInput,
 } from './resolve';
 import {
     unstable_RendererContext,
@@ -41,6 +43,73 @@ const invalidOnlyDiagnostic = (
     remedy: 'Use only slot identifiers declared by the installed Components version.',
 });
 
+const unknownOnlyDiagnostics = (
+    library: unstable_UiLibrary,
+    only: readonly unstable_SlotId[] | undefined,
+): unstable_AdapterDiagnostic[] =>
+    (only ?? [])
+        .filter((slotId) => !unstable_isKnownSlot(slotId))
+        .map((slotId) => invalidOnlyDiagnostic(library, slotId));
+
+const scopeDiagnostics = (
+    selected: unstable_ResolvedLibraryInput,
+    only: readonly unstable_SlotId[] | undefined,
+): readonly unstable_AdapterDiagnostic[] => {
+    if (!selected.library)
+        return Object.freeze([]) as readonly unstable_AdapterDiagnostic[];
+    return Object.freeze([
+        ...selected.references.flatMap((reference) =>
+            unstable_validateUiLibrary(reference),
+        ),
+        ...unknownOnlyDiagnostics(selected.library, only),
+    ]);
+};
+
+const scopeLayer = (
+    selected: unstable_ResolvedLibraryInput,
+    acceptedOnly: readonly unstable_SlotId[] | undefined,
+): unstable_RendererLayer | undefined =>
+    selected.library
+        ? unstable_createRendererLayer(selected.library, acceptedOnly)
+        : undefined;
+
+const stackLayers = (
+    parent: unstable_RendererContextValue | undefined,
+    layer: unstable_RendererLayer | undefined,
+): readonly unstable_RendererLayer[] | undefined =>
+    parent && layer ? Object.freeze([...parent.layers, layer]) : undefined;
+
+const scopedContext = (
+    parent: unstable_RendererContextValue | undefined,
+    layers: readonly unstable_RendererLayer[] | undefined,
+    slots: unstable_RendererContextValue['slots'] | undefined,
+): unstable_RendererContextValue | undefined =>
+    parent && layers && slots
+        ? Object.freeze({
+              ...parent,
+              layers,
+              slots,
+          })
+        : undefined;
+
+const reportWhenDegrading = (
+    parent: unstable_RendererContextValue | undefined,
+    diagnostics: readonly unstable_AdapterDiagnostic[],
+) => {
+    if (parent?.libraryMode === 'degrade') {
+        diagnostics.forEach(parent.reportDiagnostic);
+    }
+};
+
+const throwWhenStrict = (
+    parent: unstable_RendererContextValue | undefined,
+    diagnostics: readonly unstable_AdapterDiagnostic[],
+) => {
+    if ((parent?.libraryMode ?? 'strict') === 'strict' && diagnostics.length > 0) {
+        throw new unstable_AdapterError(diagnostics[0]);
+    }
+};
+
 /**
  * Applies a renderer locally. The nearest matching scope wins; `only` lets all other slots continue
  * through outer scopes and the application provider.
@@ -56,54 +125,26 @@ export const unstable_RendererScope = ({
     const selected = useMemo(() => unstable_resolveLibraryInput(use), [use]);
     const acceptedOnly = useMemo(() => only?.filter(unstable_isKnownSlot), [only]);
     const layer = useMemo(
-        () =>
-            selected.library
-                ? unstable_createRendererLayer(selected.library, acceptedOnly)
-                : undefined,
+        () => scopeLayer(selected, acceptedOnly),
         [acceptedOnly, selected],
     );
-    const diagnostics = useMemo(() => {
-        if (!selected.library)
-            return Object.freeze([]) as readonly unstable_AdapterDiagnostic[];
-        return Object.freeze([
-            ...selected.references.flatMap((reference) =>
-                unstable_validateUiLibrary(reference),
-            ),
-            ...(only ?? [])
-                .filter((slotId) => !unstable_isKnownSlot(slotId))
-                .map((slotId) => invalidOnlyDiagnostic(selected.library!, slotId)),
-        ]);
-    }, [only, selected]);
+    const diagnostics = useMemo(() => scopeDiagnostics(selected, only), [only, selected]);
 
     useEffect(() => {
-        if (parent?.libraryMode === 'degrade') {
-            diagnostics.forEach(parent.reportDiagnostic);
-        }
+        reportWhenDegrading(parent, diagnostics);
     }, [diagnostics, parent]);
 
-    const layers = useMemo(
-        () => (parent && layer ? Object.freeze([...parent.layers, layer]) : undefined),
-        [layer, parent],
-    );
+    const layers = useMemo(() => stackLayers(parent, layer), [layer, parent]);
     const slots = useMemo(
         () => (layers ? unstable_createResolvedSlotTable(layers) : undefined),
         [layers],
     );
     const value = useMemo<unstable_RendererContextValue | undefined>(
-        () =>
-            parent && layers && slots
-                ? Object.freeze({
-                      ...parent,
-                      layers,
-                      slots,
-                  })
-                : undefined,
+        () => scopedContext(parent, layers, slots),
         [layers, parent, slots],
     );
 
-    if ((parent?.libraryMode ?? 'strict') === 'strict' && diagnostics.length > 0) {
-        throw new unstable_AdapterError(diagnostics[0]);
-    }
+    throwWhenStrict(parent, diagnostics);
 
     const LibraryProvider = selected.library?.Provider;
 

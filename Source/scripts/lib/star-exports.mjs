@@ -13,31 +13,47 @@ const isRelative = (specifier) => specifier.startsWith('.');
  * @param {ts.SourceFile} sourceFile The module to inspect.
  * @returns {Map<string, boolean>} Name to whether it is reachable only as a type.
  */
-export const typeOnlyStarExports = (checker, sourceFile) => collect(checker, sourceFile, false, new Set());
+export const typeOnlyStarExports = (checker, sourceFile) => collect({ checker, visiting: new Set() }, sourceFile, false);
 
-const collect = (checker, sourceFile, typeOnly, visiting) => {
-    const result = new Map();
-    if (visiting.has(sourceFile)) return result;
-    visiting.add(sourceFile);
-    const merge = (name, onlyAsType) => result.set(name, result.has(name) ? result.get(name) && onlyAsType : onlyAsType);
-    for (const statement of sourceFile.statements) {
-        if (!ts.isExportDeclaration(statement) || statement.exportClause || !statement.moduleSpecifier) continue;
-        const moduleSymbol = checker.getSymbolAtLocation(statement.moduleSpecifier);
-        if (!moduleSymbol) continue;
-        const onlyAsType = typeOnly || statement.isTypeOnly;
-        const target = moduleSymbol.declarations?.find(ts.isSourceFile);
-        // A cycle adds no names that are not already reached another way.
-        if (target && visiting.has(target)) continue;
-        const internal = target && ts.isStringLiteral(statement.moduleSpecifier) && isRelative(statement.moduleSpecifier.text);
-        // Names from deeper star exports of an internal module carry their own path's marking.
-        const deeper = internal ? collect(checker, target, onlyAsType, visiting) : new Map();
-        for (const exported of checker.getExportsOfModule(moduleSymbol)) {
-            const name = exported.getName();
-            // A name the target exports or declares itself shadows its own star exports.
-            const ownExport = (exported.declarations ?? []).some((declaration) => declaration.getSourceFile() === target);
-            merge(name, deeper.has(name) && !ownExport ? deeper.get(name) : onlyAsType);
-        }
+const isStarExport = (statement) => ts.isExportDeclaration(statement) && !statement.exportClause && Boolean(statement.moduleSpecifier);
+
+const isRelativeSpecifier = (specifier) => ts.isStringLiteral(specifier) && isRelative(specifier.text);
+
+const merge = (result, name, onlyAsType) => result.set(name, result.has(name) ? result.get(name) && onlyAsType : onlyAsType);
+
+const declaredIn = (exported, target) => (exported.declarations ?? []).some((declaration) => declaration.getSourceFile() === target);
+
+const markExports = (checker, moduleSymbol, reached, result) => {
+    for (const exported of checker.getExportsOfModule(moduleSymbol)) {
+        const name = exported.getName();
+        // A name the target exports or declares itself shadows its own star exports.
+        const ownExport = declaredIn(exported, reached.target);
+        const fromDeeper = reached.deeper.has(name) && !ownExport;
+        merge(result, name, fromDeeper ? reached.deeper.get(name) : reached.onlyAsType);
     }
-    visiting.delete(sourceFile);
+};
+
+const collectStarExport = (walk, statement, typeOnly, result) => {
+    const { checker, visiting } = walk;
+    const moduleSymbol = checker.getSymbolAtLocation(statement.moduleSpecifier);
+    if (!moduleSymbol) return;
+    const onlyAsType = typeOnly || statement.isTypeOnly;
+    const target = moduleSymbol.declarations?.find(ts.isSourceFile);
+    // A cycle adds no names that are not already reached another way.
+    if (target && visiting.has(target)) return;
+    const internal = target && isRelativeSpecifier(statement.moduleSpecifier);
+    // Names from deeper star exports of an internal module carry their own path's marking.
+    const deeper = internal ? collect(walk, target, onlyAsType) : new Map();
+    markExports(checker, moduleSymbol, { target, deeper, onlyAsType }, result);
+};
+
+const collect = (walk, sourceFile, typeOnly) => {
+    const result = new Map();
+    if (walk.visiting.has(sourceFile)) return result;
+    walk.visiting.add(sourceFile);
+    for (const statement of sourceFile.statements) {
+        if (isStarExport(statement)) collectStarExport(walk, statement, typeOnly, result);
+    }
+    walk.visiting.delete(sourceFile);
     return result;
 };
