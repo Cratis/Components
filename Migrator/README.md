@@ -84,7 +84,7 @@ Each of these is left completely untouched, and reported as a diagnostic instead
 - A side-effect-only import — `import '@cratis/components';`. There is no binding to infer a
   subpath from.
 - A named import of a symbol that is neither an approved setup symbol nor a known namespace
-  (for example a member like `Button` that only exists _inside_ a namespace, not at the
+  (for example a member like `Button` that only exists *inside* a namespace, not at the
   root). The whole import statement is left untouched rather than partially migrated.
 - The Components 3.6 `Compatibility` namespace and its direct pass-through exports. They
   are recognized known removals, not unknown symbols: Components 4 has no compatibility
@@ -98,7 +98,7 @@ Each of these is left completely untouched, and reported as a diagnostic instead
   namespace re-export of the whole package — `export * as Components from
 '@cratis/components';`. Both are exactly as ambiguous as a whole-package namespace import:
   which subpath each later access needs cannot be determined from the re-export alone. A
-  _named_ re-export (`export { Canvas } from '@cratis/components';`) is not in this list —
+  *named* re-export (`export { Canvas } from '@cratis/components';`) is not in this list —
   see [What it rewrites](#what-it-rewrites).
 
 Existing subpath imports and re-exports (`@cratis/components/Canvas`, …) are never touched —
