@@ -36,28 +36,32 @@ const generatedBuildDirectories = [
     'Adapters/Designsystemet/dist',
 ];
 
+const valueFlags = new Map([
+    ['--output', 'output'],
+    ['--commit', 'commit'],
+]);
+
+const readFlagValue = (arguments_, index) => {
+    const value = arguments_[index + 1];
+    if (!value || value.startsWith('--'))
+        throw new Error(`Missing value for ${arguments_[index]}.`);
+    return value;
+};
+
 const parseArguments = (arguments_) => {
-    let output;
-    let commit;
+    const parsed = {};
     for (let index = 0; index < arguments_.length; index += 1) {
         const argument = arguments_[index];
-        if (argument === '--output' || argument === '--commit') {
-            const value = arguments_[index + 1];
-            if (!value || value.startsWith('--'))
-                throw new Error(`Missing value for ${argument}.`);
-            if (argument === '--output') output = value;
-            else commit = value;
-            index += 1;
-            continue;
-        }
-        throw new Error(`Unknown argument '${argument}'.`);
+        if (!valueFlags.has(argument)) throw new Error(`Unknown argument '${argument}'.`);
+        parsed[valueFlags.get(argument)] = readFlagValue(arguments_, index);
+        index += 1;
     }
-    if (!output) {
+    if (!parsed.output) {
         throw new Error(
             'Usage: node scripts/generate-release-evidence.mjs --output <directory> [--commit <40-hex>].',
         );
     }
-    return { output, commit };
+    return { output: parsed.output, commit: parsed.commit };
 };
 
 const run = (command, arguments_, options = {}) => {
@@ -146,6 +150,33 @@ const loadCompatibilityMetadata = () => {
     return manifest;
 };
 
+const addWorkspace = (workspaces, rootDirectory, relativeDirectory) => {
+    const manifestPath = path.join(rootDirectory, relativeDirectory, 'package.json');
+    if (!fs.existsSync(manifestPath)) return;
+    const manifest = readJsonFile(manifestPath, `${relativeDirectory} package.json`);
+    if (typeof manifest.name !== 'string' || workspaces.has(manifest.name)) {
+        throw new Error(
+            `Invalid or duplicate workspace '${manifest.name ?? relativeDirectory}'.`,
+        );
+    }
+    workspaces.set(manifest.name, {
+        directory: path.join(rootDirectory, relativeDirectory),
+        manifest,
+    });
+};
+
+const expandWorkspacePattern = (rootDirectory, workspacePattern) => {
+    if (typeof workspacePattern !== 'string')
+        throw new Error('Workspace patterns must be strings.');
+    if (!workspacePattern.endsWith('/*')) return [workspacePattern];
+    const relativeParent = workspacePattern.slice(0, -2);
+    return fs
+        .readdirSync(path.join(rootDirectory, relativeParent), { withFileTypes: true })
+        .sort((left, right) => left.name.localeCompare(right.name))
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => path.join(relativeParent, entry.name));
+};
+
 export const discoverWorkspaces = (rootDirectory = repositoryDirectory) => {
     const rootPackage = readJsonFile(
         path.join(rootDirectory, 'package.json'),
@@ -154,34 +185,12 @@ export const discoverWorkspaces = (rootDirectory = repositoryDirectory) => {
     if (!Array.isArray(rootPackage.workspaces))
         throw new Error('Root workspaces must be an array.');
     const workspaces = new Map();
-    const addWorkspace = (relativeDirectory) => {
-        const manifestPath = path.join(rootDirectory, relativeDirectory, 'package.json');
-        if (!fs.existsSync(manifestPath)) return;
-        const manifest = readJsonFile(manifestPath, `${relativeDirectory} package.json`);
-        if (typeof manifest.name !== 'string' || workspaces.has(manifest.name)) {
-            throw new Error(
-                `Invalid or duplicate workspace '${manifest.name ?? relativeDirectory}'.`,
-            );
-        }
-        workspaces.set(manifest.name, {
-            directory: path.join(rootDirectory, relativeDirectory),
-            manifest,
-        });
-    };
     for (const workspacePattern of rootPackage.workspaces) {
-        if (typeof workspacePattern !== 'string')
-            throw new Error('Workspace patterns must be strings.');
-        if (workspacePattern.endsWith('/*')) {
-            const relativeParent = workspacePattern.slice(0, -2);
-            const parent = path.join(rootDirectory, relativeParent);
-            for (const entry of fs
-                .readdirSync(parent, { withFileTypes: true })
-                .sort((left, right) => left.name.localeCompare(right.name))) {
-                if (entry.isDirectory())
-                    addWorkspace(path.join(relativeParent, entry.name));
-            }
-        } else {
-            addWorkspace(workspacePattern);
+        for (const relativeDirectory of expandWorkspacePattern(
+            rootDirectory,
+            workspacePattern,
+        )) {
+            addWorkspace(workspaces, rootDirectory, relativeDirectory);
         }
     }
     return workspaces;
@@ -206,28 +215,25 @@ export const prepareOutputDirectory = (outputArgument) => {
     return { outputDirectory, created };
 };
 
+const removeRecursively = (target) => fs.rmSync(target, { recursive: true, force: true });
+
+const clearDirectory = (directory) => {
+    for (const entry of fs.readdirSync(directory)) {
+        removeRecursively(path.join(directory, entry));
+    }
+};
+
 export const cleanFailureState = (
     outputDirectory,
     outputCreated,
     rootDirectory = repositoryDirectory,
 ) => {
     for (const relativeDirectory of generatedBuildDirectories) {
-        fs.rmSync(path.join(rootDirectory, relativeDirectory), {
-            recursive: true,
-            force: true,
-        });
+        removeRecursively(path.join(rootDirectory, relativeDirectory));
     }
-    if (outputDirectory) {
-        if (outputCreated) fs.rmSync(outputDirectory, { recursive: true, force: true });
-        else {
-            for (const entry of fs.readdirSync(outputDirectory)) {
-                fs.rmSync(path.join(outputDirectory, entry), {
-                    recursive: true,
-                    force: true,
-                });
-            }
-        }
-    }
+    if (!outputDirectory) return;
+    if (outputCreated) removeRecursively(outputDirectory);
+    else clearDirectory(outputDirectory);
 };
 
 export const buildPublishableShape = (releasePackages, execute = run) => {
