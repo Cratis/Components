@@ -170,6 +170,8 @@ The `Tabs` accessible label belongs to its tab list. The `ComboBox` accessible l
 
 `GlyphMenu` exposes only the accessible label shared by its trigger and menu, not its items, selected value, callbacks, or disabled state. `Region` has no presentation descriptor: its name and geometry are canvas data, while selection, dragging, and resizing control interaction.
 
+Every marked component is either described, delegates to another component's descriptor, or is recorded as having no presentation properties. Components driven by host data or state, such as `DataPage`, `PivotViewer`, `ChatConversation` and `PropertyControls`, and internal sub-parts such as `EmojiPicker` and `ColumnFilterMenu`, have no descriptor of their own.
+
 Progress values, numeric input values and constraints, tab items, selected values, and callbacks are not exposed as editable presentation properties.
 
 ### Describe your own component

@@ -9,14 +9,13 @@
  * - `delegatesTo`: the root carries another component's marker, so that component's descriptor is
  *   what the picker shows; the target must itself be `described`.
  * - `notApplicable`: the component has no presentation props; the reason is recorded.
- * - `pending`: not classified yet. This list only shrinks: a component that gains a descriptor
- *   must move to `described`, and a new marked component can never be added here.
+ *
+ * Every marked component must be classified; there is no unclassified state.
  */
 export type ComponentPresentationCoverage =
     | { described: true }
     | { delegatesTo: string }
-    | { notApplicable: string }
-    | { pending: true };
+    | { notApplicable: string };
 
 export const componentPresentationCoverage: Readonly<Record<string, ComponentPresentationCoverage>> = {
     ActionMenubar: { described: true },
@@ -28,28 +27,28 @@ export const componentPresentationCoverage: Readonly<Record<string, ComponentPre
     Canvas: { described: true },
     CanvasMinimap: { described: true },
     ChatComposer: { described: true },
-    ChatConversation: { pending: true },
-    ChatMessageBody: { pending: true },
+    ChatConversation: { notApplicable: 'Its props are messages, status, author lookups, render callbacks, mention data and send handlers; the only plain flags (quickReply, autoFocus) are behavior, and its message, composer and typing visuals are described on their own components.' },
+    ChatMessageBody: { notApplicable: 'Internal sub-part of a chat message bubble; its props are the message body text and mention data.' },
     ChatMessageBubble: { described: true },
     ChatSidebar: { described: true },
-    ChatTopicList: { pending: true },
+    ChatTopicList: { notApplicable: 'Its props are topics, status, author lookups, render callbacks and handlers (data and callbacks); its labels are an object of localized strings.' },
     Checkbox: { described: true },
     CheckboxField: { described: true },
     CheckboxListFilter: { described: true },
     Chip: { described: true },
     ChipsField: { described: true },
     ColorPickerField: { described: true },
-    ColumnFilterMenu: { pending: true },
+    ColumnFilterMenu: { notApplicable: 'Internal sub-part of a data table column header, driven by the column filter state; its props are field, value, match modes and callbacks.' },
     ComboBox: { described: true },
     CommandStepper: { described: true },
-    DataPage: { pending: true },
-    DataTableCore: { pending: true },
+    DataPage: { notApplicable: 'Its props are a query, its arguments, selection state, details components and callbacks (data and host state); its title is the Page title property.' },
+    DataTableCore: { notApplicable: 'Internal renderer of a loaded data table page; its props are rows, columns, state and callbacks bound to host state, with column presentation described on DataTableColumn.' },
     DatePickerInput: { described: true },
     Dialog: { described: true },
     Dropdown: { described: true },
-    EmojiPicker: { pending: true },
-    EventsView: { pending: true },
-    FailedReply: { pending: true },
+    EmojiPicker: { notApplicable: 'Internal sub-part of the reaction picker; its props are the own-emoji value, a pick callback and a localized labels object.' },
+    EventsView: { notApplicable: 'Its props are the events to show, a parts object and a localized labels object (data and styling hooks); none is a plain presentation value.' },
+    FailedReply: { notApplicable: 'Internal sub-part of a chat message; its props are the failed message, a report URL builder and a localized labels object.' },
     FilterPanel: { described: true },
     FloatingToolbar: { described: true },
     FormElement: { notApplicable: 'Its props are ReactNode content (icon, children) with nothing to preview.' },
@@ -58,34 +57,34 @@ export const componentPresentationCoverage: Readonly<Record<string, ComponentPre
     IconPicker: { described: true },
     InputTextField: { described: true },
     MarkdownEditor: { described: true },
-    MentionSuggestions: { pending: true },
+    MentionSuggestions: { notApplicable: 'Internal sub-part of the chat composer; its props are candidates, the highlighted index and selection callbacks driven by the composer.' },
     Menu: { described: true },
     MenuItem: { described: true },
     Message: { described: true },
-    MessageReactions: { pending: true },
+    MessageReactions: { notApplicable: 'Internal sub-part of a chat message; its props are the reaction data driven by the message.' },
     NumberField: { described: true },
     NumberInput: { described: true },
     NumberInputField: { delegatesTo: 'NumberInput' },
     NumericInput: { described: true },
     ObjectContentEditor: { notApplicable: 'Its only presentation-like prop is editMode, a read/edit mode the host binds to its own save flow; the rest is data (object, schema, timestamp) and callbacks.' },
     ObjectNavigationalBar: { described: true },
-    OrderedItemEditor: { pending: true },
+    OrderedItemEditor: { notApplicable: 'Its props are items, capabilities, validation, icon catalogs and a change callback (data and host state); no plain presentation value.' },
     Page: { described: true },
     PasswordField: { described: true },
     PersonAvatarCircle: { described: true },
-    PivotViewer: { pending: true },
+    PivotViewer: { notApplicable: 'Its props are data, dimensions, filters, render callbacks and theme color objects; none is a plain presentation value (the title, labels and loading flag are host state or localized content).' },
     PresentationPropertyEditor: { notApplicable: 'Picker chrome: the editor for picked presentation properties; describing its own presentation is not a meaningful pick target.' },
     ProgressBar: { described: true },
     ProgressSpinner: { described: true },
-    PropertyControls: { pending: true },
-    PropertyTypeGlyph: { pending: true },
+    PropertyControls: { notApplicable: 'Its props are property groups, values, validation and a change callback bound to host state; readOnly is a mode the host binds to its own save flow.' },
+    PropertyTypeGlyph: { notApplicable: 'Internal icon whose only prop is the property type, derived from the schema being shown.' },
     Radio: { described: true },
     RadioButtonField: { described: true },
     RadioGroupField: { described: true },
     RangeHistogramFilter: { described: true },
     RatingField: { described: true },
-    ReactionPicker: { pending: true },
-    Region: { pending: true },
+    ReactionPicker: { notApplicable: 'Internal popover driven by its chat message; its props are reactions, an anchor ref, memory and callbacks.' },
+    Region: { notApplicable: 'Its props are canvas data (name and geometry) plus selection callbacks; dragging and resizing are interaction, not presentation.' },
     SchemaEditor: { described: true },
     Skeleton: { described: true },
     SliderField: { described: true },
