@@ -3,6 +3,8 @@
 
 import { useId, type HTMLAttributes, type InputHTMLAttributes } from 'react';
 import { asCommandFormField, type WrappedFieldProps } from '@cratis/arc.react/commands';
+import { useComponentPresentation } from '../../configuration/identity/useComponentPresentation';
+import { ratingFieldDescriptor, type RatingFieldPresentationProps } from './fieldDescriptors';
 import {
     useFieldAccessibility,
     type FieldAccessibilityProps,
@@ -40,7 +42,13 @@ interface RatingFieldComponentProps
 
 /** A star rating bound to a number property on an Arc command. */
 export const RatingField = asCommandFormField<RatingFieldComponentProps>(
-    (props) => {
+    (fieldProps) => {
+        const [presented, marker] = useComponentPresentation<RatingFieldPresentationProps>(
+            ratingFieldDescriptor,
+            fieldProps,
+            fieldProps.id,
+        );
+        const props = { ...fieldProps, ...presented };
         const generatedName = useId();
         const name = props.name ?? generatedName;
         const accessibility = useFieldAccessibility(props, {
@@ -66,7 +74,7 @@ export const RatingField = asCommandFormField<RatingFieldComponentProps>(
                     .join(' ')}
                 onBlur={props.onBlur}
                 data-cratis-part='root'
-                data-cratis-component='RatingField'
+                {...marker}
                 data-disabled={props.pt?.input?.disabled || undefined}
                 data-invalid={props.invalid || undefined}
             >

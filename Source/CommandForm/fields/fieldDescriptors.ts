@@ -78,3 +78,78 @@ export const passwordFieldDescriptor = describeComponent<PasswordFieldPresentati
     { name: 'hideLabel', label: 'Hide label', type: 'string', defaultValue: 'Hide password' },
     ariaLabel,
 ]);
+
+/** Presentation props of {@link CheckboxField} that a preview can change. */
+export interface CheckboxFieldPresentationProps {
+    label?: string;
+    'aria-label'?: string;
+}
+
+/** Presentation props of {@link ToggleSwitchField} that a preview can change. */
+export interface ToggleSwitchFieldPresentationProps {
+    label?: string;
+    'aria-label'?: string;
+}
+
+/** Presentation props of {@link RadioButtonField} that a preview can change. */
+export interface RadioButtonFieldPresentationProps {
+    label?: string;
+    'aria-label'?: string;
+}
+
+/** Presentation props of {@link RadioGroupField} that a preview can change. */
+export interface RadioGroupFieldPresentationProps {
+    layout?: 'horizontal' | 'vertical';
+    'aria-label'?: string;
+}
+
+/** Presentation props of {@link RatingField} that a preview can change. */
+export interface RatingFieldPresentationProps {
+    stars?: number;
+    'aria-label'?: string;
+}
+
+/** Presentation props of {@link SliderField} that a preview can change. */
+export interface SliderFieldPresentationProps {
+    min?: number;
+    max?: number;
+    step?: number;
+    'aria-label'?: string;
+}
+
+const label = { name: 'label', label: 'Label', type: 'string', description: 'Text shown beside the control.' } as const;
+
+/** Presentation props of {@link CheckboxField}. */
+export const checkboxFieldDescriptor = describeComponent<CheckboxFieldPresentationProps>('CheckboxField', [label, ariaLabel]);
+
+/** Presentation props of {@link ToggleSwitchField}. */
+export const toggleSwitchFieldDescriptor = describeComponent<ToggleSwitchFieldPresentationProps>('ToggleSwitchField', [label, ariaLabel]);
+
+/** Presentation props of {@link RadioButtonField}. */
+export const radioButtonFieldDescriptor = describeComponent<RadioButtonFieldPresentationProps>('RadioButtonField', [label, ariaLabel]);
+
+/** Presentation props of {@link RadioGroupField}. */
+export const radioGroupFieldDescriptor = describeComponent<RadioGroupFieldPresentationProps>('RadioGroupField', [
+    {
+        name: 'layout',
+        label: 'Layout',
+        type: 'enum',
+        values: ['horizontal', 'vertical'],
+        defaultValue: 'vertical',
+    },
+    ariaLabel,
+]);
+
+/** Presentation props of {@link RatingField}. */
+export const ratingFieldDescriptor = describeComponent<RatingFieldPresentationProps>('RatingField', [
+    { name: 'stars', label: 'Stars', type: 'number', defaultValue: 5 },
+    ariaLabel,
+]);
+
+/** Presentation props of {@link SliderField}. */
+export const sliderFieldDescriptor = describeComponent<SliderFieldPresentationProps>('SliderField', [
+    { name: 'min', label: 'Minimum', type: 'number', defaultValue: 0 },
+    { name: 'max', label: 'Maximum', type: 'number', defaultValue: 100 },
+    { name: 'step', label: 'Step', type: 'number', defaultValue: 1 },
+    ariaLabel,
+]);

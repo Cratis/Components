@@ -12,6 +12,9 @@ import { unstable_useSlot } from '../../renderer/RendererContext';
 import { renderSlot } from '../../renderer/renderSlot';
 import type { unstable_SlotDeclaration } from '../../renderer/slots';
 import type { RadioProps } from '../../Common/Radio';
+import { useComponentPresentation } from '../../configuration/identity/useComponentPresentation';
+import type { ComponentMarkerAttributes } from '../../configuration/identity/ComponentMarkerAttributes';
+import { radioButtonFieldDescriptor, type RadioButtonFieldPresentationProps } from './fieldDescriptors';
 import { joinClassNames, userChange, type ChoiceState } from './fieldSlotHelpers';
 import {
     useFieldAccessibility,
@@ -134,7 +137,9 @@ const RadioButtonFieldCore = ({
     invalid,
     className,
     pt,
-}: RadioProps) => {
+    'data-cratis-component-id': componentId,
+    'data-cratis-component-instance': componentInstance,
+}: RadioProps & Partial<ComponentMarkerAttributes>) => {
     const state: ChoiceState = { disabled: pt?.input?.disabled, invalid, selected: checked };
     return (
         <label
@@ -143,6 +148,8 @@ const RadioButtonFieldCore = ({
             onBlur={onBlur as FocusEventHandler<Element> | undefined}
             data-cratis-part='root'
             data-cratis-component='RadioButtonField'
+            data-cratis-component-id={componentId}
+            data-cratis-component-instance={componentInstance}
             data-disabled={state.disabled || undefined}
             data-invalid={state.invalid || undefined}
             data-selected={state.selected || undefined}
@@ -175,7 +182,13 @@ const coreRadioButtonDeclaration = Object.freeze({
 
 /** A single radio option bound to a string or number property on an Arc command. */
 export const RadioButtonField = asCommandFormField<RadioButtonFieldComponentProps>(
-    (props) => {
+    (fieldProps) => {
+        const [presented, marker] = useComponentPresentation<RadioButtonFieldPresentationProps>(
+            radioButtonFieldDescriptor,
+            fieldProps,
+            fieldProps.id,
+        );
+        const props = { ...fieldProps, ...presented };
         const accessibility = useFieldAccessibility(props, {
             id: props.pt?.input?.id,
             ariaLabel: props.pt?.input?.['aria-label'] ?? props.label,
@@ -186,6 +199,7 @@ export const RadioButtonField = asCommandFormField<RadioButtonFieldComponentProp
         return (
             <>
                 {renderSlot(declaration, {
+                    ...marker,
                     id: accessibility.controlId,
                     'aria-label': accessibility.ariaLabel,
                     'aria-describedby': accessibility.ariaDescribedBy,
