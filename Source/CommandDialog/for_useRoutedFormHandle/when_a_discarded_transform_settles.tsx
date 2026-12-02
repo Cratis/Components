@@ -13,7 +13,7 @@ describe.each(dialogs)('when the %s form is edited while an async transform is p
             let finish!: (values: SampleCommand) => void;
             await form.render(dialog, () => new Promise<SampleCommand>(resolve => { finish = resolve; }) as unknown as SampleCommand);
             await act(async () => { void form.formRef.current!.execute(); });
-            await act(async () => form.context.setCommandValues({ code: 'edited' }));
+            await act(async () => form.context.setCommandValues({ code: 'edited' } as SampleCommand));
             await act(async () => finish(Object.assign(Object.create(Object.getPrototypeOf(form.context.commandInstance)), form.context.commandInstance, { code: 'transformed' })));
         });
 
