@@ -38,6 +38,166 @@ interface ReadModelViewProps {
     labels?: TimeMachineLabels;
 }
 
+type FlipHandler = (event: React.MouseEvent<HTMLButtonElement>) => void;
+
+/** The class names that tell the two faces of a version window apart. */
+interface WindowFaceLayout {
+    face: string;
+    chrome: string;
+    content: string;
+}
+
+const frontFaceLayout: WindowFaceLayout = {
+    face: 'version-window-face version-window-face--front',
+    chrome: 'window-chrome',
+    content: 'window-content',
+};
+
+const backFaceLayout: WindowFaceLayout = {
+    face: 'version-window-face version-window-face--back',
+    chrome: 'window-chrome window-chrome--back',
+    content: 'window-content window-content--events',
+};
+
+/** What one face of a version window shows. */
+interface WindowFace {
+    layout: WindowFaceLayout;
+    title: React.ReactNode;
+    flipLabel: string;
+    regionLabel: string;
+    isFlipped: boolean;
+    onFlip: FlipHandler;
+    children: React.ReactNode;
+}
+
+const renderWindowFace = ({ layout, title, flipLabel, regionLabel, isFlipped, onFlip, children }: WindowFace) => (
+    <div className={layout.face}>
+        <div className={layout.chrome}>
+            <div className="window-controls">
+                <span className="control close"></span>
+                <span className="control minimize"></span>
+                <span className="control maximize"></span>
+            </div>
+            <div className="window-title">{title}</div>
+            <div className="window-actions">
+                <button
+                    type="button"
+                    className="window-flip-button"
+                    onClick={onFlip}
+                    aria-label={flipLabel}
+                    aria-pressed={isFlipped}
+                    data-pressed={isFlipped || undefined}
+                >
+                    {isFlipped ? (
+                        <FaArrowRotateLeft aria-hidden='true' />
+                    ) : (
+                        <FaArrowRotateRight aria-hidden='true' />
+                    )}
+                </button>
+            </div>
+        </div>
+        <div
+            className={layout.content}
+            role="group"
+            aria-label={regionLabel}
+            tabIndex={0}
+        >
+            {children}
+        </div>
+    </div>
+);
+
+/** Only the active version prepares its events, so the windows behind it never show them all at once. */
+const eventsFor = (version: Version, isActive: boolean) =>
+    isActive && version.events?.length
+        ? version.events.map(event => ({
+            ...event,
+            occurred: new Date(event.occurred)
+        }))
+        : [];
+
+const renderEventList = (versionId: string, events: ReturnType<typeof eventsFor>) => (
+    <div className="snapshot-event-list">
+        {events.map((event, eventIndex) => (
+            <div key={`${versionId}-${event.sequenceNumber ?? eventIndex}`} className="snapshot-event">
+                <div className="snapshot-event-header">
+                    <span className="snapshot-event-name">{event.type}</span>
+                    <span className="snapshot-event-timestamp">{event.occurred.toLocaleString()}</span>
+                </div>
+                <Properties data={event.content} align="left" />
+            </div>
+        ))}
+    </div>
+);
+
+const windowStyle = (depth: number) => ({
+    '--depth': depth,
+    '--z-offset': -depth * 150,
+    '--scale': 1 - depth * 0.05,
+    '--opacity': 1 - depth * 0.12,
+} as React.CSSProperties);
+
+/** Everything one version window needs to render itself. */
+interface VersionWindow {
+    version: Version;
+    index: number;
+    depth: number;
+    isActive: boolean;
+    isSelected: boolean;
+    isFlipped: boolean;
+    onFlip: FlipHandler;
+    labels: TimeMachineLabels;
+    onVersionSelect: (index: number) => void;
+    onHoveringCardChange: (isHovering: boolean) => void;
+}
+
+const renderVersionWindow = ({
+    version,
+    index,
+    depth,
+    isActive,
+    isSelected,
+    isFlipped,
+    onFlip,
+    labels,
+    onVersionSelect,
+    onHoveringCardChange,
+}: VersionWindow) => (
+    <div
+        key={version.id}
+        className={`version-window ${isActive ? 'active' : ''} ${isFlipped ? 'flipped' : ''}`}
+        style={windowStyle(depth)}
+        onClick={() => onVersionSelect(index)}
+        data-selected={isSelected || undefined}
+        onMouseEnter={() => onHoveringCardChange(true)}
+        onMouseLeave={() => onHoveringCardChange(false)}
+    >
+        <div className="version-window-inner">
+            {renderWindowFace({
+                layout: frontFaceLayout,
+                title: version.label,
+                flipLabel: labels.showRelatedEvents,
+                regionLabel: labels.readModelSnapshotRegion,
+                isFlipped,
+                onFlip,
+                children: version.content,
+            })}
+            {renderWindowFace({
+                layout: backFaceLayout,
+                title: labels.relatedEventsRegion,
+                flipLabel: labels.showReadModelSnapshot,
+                regionLabel: labels.relatedEventsRegion,
+                isFlipped,
+                onFlip,
+                children: renderEventList(version.id, eventsFor(version, isActive)),
+            })}
+        </div>
+    </div>
+);
+
+/** Only the shown version and the nine behind it are rendered. */
+const isWithinView = (depth: number) => depth >= 0 && depth < 10;
+
 /**
  * Visual representation of a read-model's version history as a row of
  * flippable "window" cards. Each card shows the read-model state at that
@@ -57,14 +217,11 @@ export const ReadModelView: React.FC<ReadModelViewProps> = ({
     labels = defaultTimeMachineLabels,
 }) => {
     const displayIndex = hoveredIndex ?? selectedIndex;
-    const [flippedMap, setFlippedMap] = useState<Record<string, boolean>>({});
+    const [flippedVersions, setFlippedVersions] = useState<ReadonlyMap<string, boolean>>(() => new Map());
 
     const toggleFlip = (id: string) => (event: React.MouseEvent<HTMLButtonElement>) => {
         event.stopPropagation();
-        setFlippedMap(previous => ({
-            ...previous,
-            [id]: !previous[id]
-        }));
+        setFlippedVersions(previous => new Map(previous).set(id, !previous.get(id)));
     };
 
     return (
@@ -81,118 +238,20 @@ export const ReadModelView: React.FC<ReadModelViewProps> = ({
                 <div className="windows-container">
                     {versions.map((version, index) => {
                         const depth = index - displayIndex;
-                        const isActive = index === displayIndex;
-                        const isSelected = index === selectedIndex;
-                        const isVisible = depth >= 0 && depth < 10;
-                        const isFlipped = flippedMap[version.id] ?? false;
+                        if (!isWithinView(depth)) return null;
 
-                        if (!isVisible) return null;
-
-                        // Only prepare events for the active version to avoid showing all events at once
-                        const events = isActive && version.events?.length
-                            ? version.events.map(event => ({
-                                ...event,
-                                occurred: new Date(event.occurred)
-                            }))
-                            : [];
-
-                        return (
-                            <div
-                                key={version.id}
-                                className={`version-window ${isActive ? 'active' : ''} ${isFlipped ? 'flipped' : ''}`}
-                                style={{
-                                    '--depth': depth,
-                                    '--z-offset': -depth * 150,
-                                    '--scale': 1 - depth * 0.05,
-                                    '--opacity': 1 - depth * 0.12,
-                                } as React.CSSProperties}
-                                onClick={() => onVersionSelect(index)}
-                                data-selected={isSelected || undefined}
-                                onMouseEnter={() => onHoveringCardChange(true)}
-                                onMouseLeave={() => onHoveringCardChange(false)}
-                            >
-                                <div className="version-window-inner">
-                                    <div className="version-window-face version-window-face--front">
-                                        <div className="window-chrome">
-                                            <div className="window-controls">
-                                                <span className="control close"></span>
-                                                <span className="control minimize"></span>
-                                                <span className="control maximize"></span>
-                                            </div>
-                                            <div className="window-title">{version.label}</div>
-                                            <div className="window-actions">
-                                                <button
-                                                    type="button"
-                                                    className="window-flip-button"
-                                                    onClick={toggleFlip(version.id)}
-                                                    aria-label={labels.showRelatedEvents}
-                                                    aria-pressed={isFlipped}
-                                                    data-pressed={isFlipped || undefined}
-                                                >
-                                                    {isFlipped ? (
-                                                        <FaArrowRotateLeft aria-hidden='true' />
-                                                    ) : (
-                                                        <FaArrowRotateRight aria-hidden='true' />
-                                                    )}
-                                                </button>
-                                            </div>
-                                        </div>
-                                        <div
-                                            className="window-content"
-                                            role="group"
-                                            aria-label={labels.readModelSnapshotRegion}
-                                            tabIndex={0}
-                                        >
-                                            {version.content}
-                                        </div>
-                                    </div>
-                                    <div className="version-window-face version-window-face--back">
-                                        <div className="window-chrome window-chrome--back">
-                                            <div className="window-controls">
-                                                <span className="control close"></span>
-                                                <span className="control minimize"></span>
-                                                <span className="control maximize"></span>
-                                            </div>
-                                            <div className="window-title">{labels.relatedEventsRegion}</div>
-                                            <div className="window-actions">
-                                                <button
-                                                    type="button"
-                                                    className="window-flip-button"
-                                                    onClick={toggleFlip(version.id)}
-                                                    aria-label={labels.showReadModelSnapshot}
-                                                    aria-pressed={isFlipped}
-                                                    data-pressed={isFlipped || undefined}
-                                                >
-                                                    {isFlipped ? (
-                                                        <FaArrowRotateLeft aria-hidden='true' />
-                                                    ) : (
-                                                        <FaArrowRotateRight aria-hidden='true' />
-                                                    )}
-                                                </button>
-                                            </div>
-                                        </div>
-                                        <div
-                                            className="window-content window-content--events"
-                                            role="group"
-                                            aria-label={labels.relatedEventsRegion}
-                                            tabIndex={0}
-                                        >
-                                            <div className="snapshot-event-list">
-                                                {events.map((event, eventIndex) => (
-                                                    <div key={`${version.id}-${event.sequenceNumber ?? eventIndex}`} className="snapshot-event">
-                                                        <div className="snapshot-event-header">
-                                                            <span className="snapshot-event-name">{event.type}</span>
-                                                            <span className="snapshot-event-timestamp">{event.occurred.toLocaleString()}</span>
-                                                        </div>
-                                                        <Properties data={event.content} align="left" />
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        );
+                        return renderVersionWindow({
+                            version,
+                            index,
+                            depth,
+                            isActive: index === displayIndex,
+                            isSelected: index === selectedIndex,
+                            isFlipped: flippedVersions.get(version.id) ?? false,
+                            onFlip: toggleFlip(version.id),
+                            labels,
+                            onVersionSelect,
+                            onHoveringCardChange,
+                        });
                     })}
                 </div>
             </div>

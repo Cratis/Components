@@ -76,3 +76,37 @@ for (const result of [[], {}]) {
         );
     });
 }
+
+for (const [description, entry] of [
+    ['a number entry', 1],
+    ['a nested array entry', []],
+    ['a string entry', 'text'],
+]) {
+    test(`rejects ${description} as package metadata`, () => {
+        assert.throws(
+            () => parseNpmPackResult(JSON.stringify([entry]), packageName),
+            /invalid package metadata/u,
+        );
+    });
+}
+
+test('keeps extra package metadata and accepts a package without files entries', () => {
+    const extended = { ...packed, files: [], size: 12, integrity: 'sha512-x' };
+    assert.deepEqual(parseNpmPackResult(JSON.stringify([extended]), packageName), extended);
+});
+
+test('reads indented JSON that follows an earlier unparseable bracket line', () => {
+    const output = `  [ not json\n\t${JSON.stringify([packed], null, 2)}`;
+    assert.deepEqual(parseNpmPackResult(output, packageName), packed);
+});
+
+test('names the expected package in every metadata failure', () => {
+    assert.throws(
+        () => parseNpmPackResult(JSON.stringify([]), '@cratis/other'),
+        /exactly one package for '@cratis\/other'\./u,
+    );
+    assert.throws(
+        () => parseNpmPackResult(JSON.stringify([packed]), '@cratis/other'),
+        /invalid package metadata for '@cratis\/other'\./u,
+    );
+});

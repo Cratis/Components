@@ -11,6 +11,7 @@ import { Checkbox } from '../Checkbox';
 import {
     mountPrimitive,
     unmountPrimitive,
+    testId,
 } from '../for_Primitives/given/a_primitive_dom';
 
 describe('when using the native Checkbox contract', () => {
@@ -24,7 +25,7 @@ describe('when using the native Checkbox contract', () => {
                 name='archived'
                 value='yes'
                 onChange={onChange}
-                pt={{ box: { 'data-testid': 'checkbox-box' } }}
+                pt={{ box: testId('checkbox-box') }}
             />,
         );
         try {

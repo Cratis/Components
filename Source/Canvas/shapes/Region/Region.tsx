@@ -3,6 +3,7 @@
 
 import type React from 'react';
 import { useCallback, useRef } from 'react';
+import { handleShapeSelectKey } from '../handleShapeSelectKey';
 import type { HandleKey } from './HandleKey';
 import { useRegionMembership } from './useRegionMembership';
 import { useRegionEditing } from './useRegionEditing';
@@ -101,7 +102,7 @@ export interface RegionProps {
  * Without an `ArcContext.Provider` (or with items that carry no `id`) all of this is silently inert.
  */
 export const Region = (props: RegionProps) => {
-    const { region, selected, children } = props;
+    const { region, selected, children, onSelect } = props;
     const regionRef = useRef<HTMLDivElement>(null);
     const editing = useRegionEditing(props);
     useRegionMembership(region);
@@ -122,6 +123,10 @@ export const Region = (props: RegionProps) => {
             <div
                 ref={regionRef}
                 data-cratis-component='Region'
+                role='group'
+                aria-label={region.name.trim() || 'Region'}
+                tabIndex={0}
+                onKeyDown={(event) => handleShapeSelectKey(event, region.id, onSelect)}
                 className={`canvas-region${selected ? ' canvas-region--selected' : ''}`}
                 style={{ width: region.width, height: region.height }}
                 onPointerDown={handlePointerDown}

@@ -8,6 +8,7 @@ import { expect } from 'chai';
 import { afterEach, beforeEach, describe, it, vi } from 'vitest';
 import { ObservableQueryFor } from '@cratis/arc/queries';
 import { Column } from '../../DataTables/Column';
+import type { DataTableSelectionChangeEvent } from '../../DataTables/DataTableSelectionChangeEvent';
 import { CratisComponentsProvider } from '../../Common/CratisComponentsProvider';
 import { DataPage } from '../DataPage';
 import { render, selectFirstRow, unmount, type DataPageInTheDom } from './given/a_data_page';
@@ -50,10 +51,10 @@ describe.each([PersonsQuery, ObservablePersonsQuery])('when query rows change fo
     let page: DataPageInTheDom;
     let selection: Person | null | undefined;
     let dataKey: string | undefined;
-    let onSelectionChange: ReturnType<typeof vi.fn> | undefined;
+    let onSelectionChange: ReturnType<typeof vi.fn<(event: DataTableSelectionChangeEvent<Person>) => void>> | undefined;
 
     const element = () => (
-        <DataPage query={query} title='Sample people' emptyMessage='No people' dataKey={dataKey}
+        <DataPage query={query as typeof PersonsQuery} title='Sample people' emptyMessage='No people' dataKey={dataKey}
             selection={selection} onSelectionChange={onSelectionChange} detailsComponent={Details}>
             <DataPage.Columns><Column field='name' header='Name' /></DataPage.Columns>
         </DataPage>

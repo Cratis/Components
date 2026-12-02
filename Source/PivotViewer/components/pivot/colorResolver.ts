@@ -9,6 +9,12 @@ export type CssColorResolver = (
     element?: Element,
 ) => string;
 
+/** A color source to resolve and the color to use when it cannot be resolved. */
+interface ColorRequest {
+    cssValue: string;
+    fallback: string;
+}
+
 const byteAsHex = (value: number) => value.toString(16).padStart(2, '0');
 const clamp = (value: number, maximum: number) => Math.max(0, Math.min(maximum, value));
 const parseChannel = (value: string) =>
@@ -23,30 +29,27 @@ const parseAlpha = (value: string | undefined) => {
     return clamp(parsed, 1);
 };
 
-const expandShortHex = (hex: string) =>
-    hex.length <= 4
-        ? hex
-              .split('')
-              .map((character) => character + character)
-              .join('')
-        : hex;
+interface Rgba {
+    red: number;
+    green: number;
+    blue: number;
+    alpha: number;
+}
 
-const colorFromHex = (value: string): string | undefined => {
+const formatRgba = ({ red, green, blue, alpha }: Rgba) => `rgba(${red},${green},${blue},${alpha})`;
+
+/** The color of a `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa` serialization, if it is one. */
+const rgbaFromHex = (value: string): Rgba | undefined => {
     const hex = value.match(/^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i)?.[1];
     if (!hex) return undefined;
 
-    const expanded = expandShortHex(hex);
-    const red = Number.parseInt(expanded.slice(0, 2), 16);
-    const green = Number.parseInt(expanded.slice(2, 4), 16);
-    const blue = Number.parseInt(expanded.slice(4, 6), 16);
-    const alpha =
-        expanded.length === 8 ? Number.parseInt(expanded.slice(6, 8), 16) / 255 : 1;
-    return `rgba(${red},${green},${blue},${alpha})`;
+    const expanded = hex.length <= 4 ? hex.replace(/./gu, '$&$&') : hex;
+    const [red, green, blue, alpha] = expanded.match(/../gu)!.map((byte) => Number.parseInt(byte, 16));
+    return { red, green, blue, alpha: alpha === undefined ? 1 : alpha / 255 };
 };
 
 /** Splits the inside of `rgb(...)`/`rgba(...)` into channel texts and an optional alpha text. */
-const splitFunctionalComponents = (functional: string) => {
-    const slashParts = functional.split(/\s*\/\s*/u);
+const splitFunctionalComponents = (slashParts: string[]) => {
     const commaSeparated = slashParts[0].includes(',');
     const parts = commaSeparated
         ? slashParts[0].split(',').map((part) => part.trim())
@@ -56,11 +59,11 @@ const splitFunctionalComponents = (functional: string) => {
     return { parts, alphaPart };
 };
 
-const colorFromRgbFunction = (value: string): string | undefined => {
+const rgbaFromRgbFunction = (value: string): Rgba | undefined => {
     const functional = value.match(/^rgba?\((.*)\)$/i)?.[1];
     if (!functional) return undefined;
 
-    const { parts, alphaPart } = splitFunctionalComponents(functional);
+    const { parts, alphaPart } = splitFunctionalComponents(functional.split(/\s*\/\s*/u));
     if (parts.length !== 3) return undefined;
 
     const channels = parts.map(parseChannel);
@@ -69,11 +72,8 @@ const colorFromRgbFunction = (value: string): string | undefined => {
         return undefined;
 
     const [red, green, blue] = channels.map(Math.round);
-    return `rgba(${red},${green},${blue},${alpha})`;
+    return { red, green, blue, alpha };
 };
-
-const colorFromSimpleSerialization = (value: string): string | undefined =>
-    colorFromHex(value) ?? colorFromRgbFunction(value);
 
 const colorFromCanvas = (
     context: CanvasRenderingContext2D,
@@ -118,7 +118,7 @@ const createCanvasContext = (): CanvasRenderingContext2D | null => {
 };
 
 /** A hidden element whose computed color is the resolved value, or `undefined` when the value is rejected. */
-const createProbe = (cssValue: string): HTMLSpanElement | undefined => {
+const createProbe = ({ cssValue }: ColorRequest): HTMLSpanElement | undefined => {
     const probe = document.createElement('span');
     probe.style.position = 'absolute';
     probe.style.visibility = 'hidden';
@@ -129,14 +129,14 @@ const createProbe = (cssValue: string): HTMLSpanElement | undefined => {
 
 const colorFromProbe = (
     probe: HTMLSpanElement,
-    fallback: string,
+    { fallback }: ColorRequest,
     getContext: () => CanvasRenderingContext2D | null,
 ): string => {
     const resolved = getComputedStyle(probe).color;
     if (!resolved) return fallback;
 
-    const simpleColor = colorFromSimpleSerialization(resolved);
-    if (simpleColor) return simpleColor;
+    const simpleColor = rgbaFromHex(resolved) ?? rgbaFromRgbFunction(resolved);
+    if (simpleColor) return formatRgba(simpleColor);
 
     if (!isColorSupported(resolved)) return fallback;
 
@@ -168,13 +168,14 @@ export function createCssColorResolver(): CssColorResolver {
         const host = element ?? document.body ?? document.documentElement;
         if (!host) return fallback;
 
-        const probe = createProbe(cssValue);
+        const request: ColorRequest = { cssValue, fallback };
+        const probe = createProbe(request);
         if (!probe) return fallback;
 
         host.append(probe);
 
         try {
-            return colorFromProbe(probe, fallback, getContext);
+            return colorFromProbe(probe, request, getContext);
         } finally {
             probe.remove();
         }

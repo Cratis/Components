@@ -50,11 +50,11 @@ describe('when a child takes a render function', () => {
         const element = React.createElement(
             CommandDialog,
             {
-                command: TestCommand as unknown as new () => object,
+                command: TestCommand as unknown as new () => TestCommand,
                 visible: true,
                 title: 'Test Dialog',
             },
-            React.createElement(Render, null, () => React.createElement('p', null, 'Evidence'))
+            React.createElement(Render, { children: () => React.createElement('p', null, 'Evidence') })
         );
         try {
             html = renderToStaticMarkup(element);

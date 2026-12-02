@@ -6,9 +6,11 @@ import type React from 'react';
 import { animateZoomAndScroll, smoothScrollTo } from '../utils/animations';
 import type { Layout } from '../utils/cardPosition';
 import type { ViewMode } from '../components/Toolbar';
-import { getCardPositionFromLayout, resolveLayoutItemId } from '../utils/idResolution';
+import { getCardPositionFromLayout, resolveLayoutItemId, type CardPosition } from '../utils/idResolution';
 import { createCardPositionCallbacks } from '../utils/cardPosition';
 import { BASE_CARD_WIDTH, BASE_CARD_HEIGHT } from '../utils/constants';
+
+type PreSelectionState = { zoom: number; scrollLeft: number; scrollTop: number };
 
 interface UseDetailPanelCloseParams<TItem extends object> {
     selectedItem: TItem | null;
@@ -25,6 +27,99 @@ interface UseDetailPanelCloseParams<TItem extends object> {
     setIsZooming: (zooming: boolean) => void;
     setSelectedItem: (item: TItem | null) => void;
     setPreSelectionState: (state: null) => void;
+}
+
+type DetailPanelCloseSetters<TItem extends object> = Pick<
+    UseDetailPanelCloseParams<TItem>,
+    'setSelectedItem' | 'setPreSelectionState'
+>;
+
+interface ZoomBackParams<TItem extends object>
+    extends DetailPanelCloseSetters<TItem>,
+        Pick<UseDetailPanelCloseParams<TItem>, 'zoomLevel' | 'viewMode' | 'containerDimensions' | 'grouping' | 'setZoomLevel' | 'setIsZooming'> {
+    container: HTMLDivElement;
+    itemId: string | number;
+    cardPosition: CardPosition;
+    preSelectionState: PreSelectionState;
+}
+
+/** Only grouped mode with a changed zoom and a known card position animates back; everything else scrolls. */
+function canZoomBack(
+    viewMode: ViewMode,
+    preSelectionZoom: number,
+    zoomLevel: number,
+    cardPosition: CardPosition | null,
+): cardPosition is CardPosition {
+    const zoomChanged = Math.abs(preSelectionZoom - zoomLevel) > 0.001;
+    return viewMode !== 'collection' && zoomChanged && !!cardPosition;
+}
+
+function scrollBack<TItem extends object>(
+    container: HTMLDivElement,
+    preSelectionState: PreSelectionState,
+    { setSelectedItem, setPreSelectionState }: DetailPanelCloseSetters<TItem>,
+) {
+    setSelectedItem(null);
+    smoothScrollTo(
+        container,
+        preSelectionState.scrollLeft,
+        preSelectionState.scrollTop,
+        true,
+    );
+    setPreSelectionState(null);
+}
+
+function zoomBack<TItem extends object>({
+    container,
+    itemId,
+    cardPosition,
+    preSelectionState,
+    zoomLevel,
+    viewMode,
+    containerDimensions,
+    grouping,
+    setZoomLevel,
+    setIsZooming,
+    setSelectedItem,
+    setPreSelectionState,
+}: ZoomBackParams<TItem>) {
+    // Calculate target position for animation (zooming out)
+    const targetZoom = preSelectionState.zoom;
+    const targetContainerWidth = containerDimensions.width / targetZoom;
+    const targetContainerHeight = containerDimensions.height;
+
+    const callbacks = createCardPositionCallbacks(
+        itemId,
+        // SAFETY: `grouping` is typed `unknown` in this hook's params to avoid a circular
+        // type import; it is always the GroupingResult produced by the engine, which is
+        // exactly what createCardPositionCallbacks expects.
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        grouping as unknown as any,
+        viewMode,
+        targetContainerWidth,
+        targetContainerHeight,
+    );
+
+    const targetCardPosition = callbacks.getCardPositionAtZoom(targetZoom);
+
+    setIsZooming(true);
+
+    animateZoomAndScroll({
+        container,
+        cardPosition,
+        targetCardPosition,
+        getCardPositionAtZoom: callbacks.getCardPositionAtZoom,
+        startZoom: zoomLevel,
+        targetZoom,
+        targetScrollLeft: preSelectionState.scrollLeft,
+        targetScrollTop: preSelectionState.scrollTop,
+        onUpdate: setZoomLevel,
+        onComplete: () => {
+            setIsZooming(false);
+            setSelectedItem(null);
+            setPreSelectionState(null);
+        },
+    });
 }
 
 export function useDetailPanelClose<TItem extends object>({
@@ -67,70 +162,25 @@ export function useDetailPanelClose<TItem extends object>({
             return;
         }
 
-        // Collection mode: just scroll back
-        if (viewMode === 'collection') {
-            setSelectedItem(null);
-            smoothScrollTo(
-                container,
-                preSelectionState.scrollLeft,
-                preSelectionState.scrollTop,
-                true,
-            );
-            setPreSelectionState(null);
+        // Collection mode, an unchanged zoom or an unknown card position: just scroll back
+        if (!canZoomBack(viewMode, preSelectionState.zoom, zoomLevel, cardPosition)) {
+            scrollBack(container, preSelectionState, { setSelectedItem, setPreSelectionState });
             return;
         }
 
-        // Grouped mode: check if zoom changed
-        const zoomChanged = Math.abs(preSelectionState.zoom - zoomLevel) > 0.001;
-
-        if (!zoomChanged || !cardPosition) {
-            setSelectedItem(null);
-            smoothScrollTo(
-                container,
-                preSelectionState.scrollLeft,
-                preSelectionState.scrollTop,
-                true,
-            );
-            setPreSelectionState(null);
-            return;
-        }
-
-        // Calculate target position for animation (zooming out)
-        const targetZoom = preSelectionState.zoom;
-        const targetContainerWidth = containerDimensions.width / targetZoom;
-        const targetContainerHeight = containerDimensions.height;
-
-        const callbacks = createCardPositionCallbacks(
-            itemId,
-            // SAFETY: `grouping` is typed `unknown` in this hook's params to avoid a circular
-            // type import; it is always the GroupingResult produced by the engine, which is
-            // exactly what createCardPositionCallbacks expects.
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            grouping as unknown as any,
-            viewMode,
-            targetContainerWidth,
-            targetContainerHeight,
-        );
-
-        const targetCardPosition = callbacks.getCardPositionAtZoom(targetZoom);
-
-        setIsZooming(true);
-
-        animateZoomAndScroll({
+        zoomBack({
             container,
+            itemId,
             cardPosition,
-            targetCardPosition,
-            getCardPositionAtZoom: callbacks.getCardPositionAtZoom,
-            startZoom: zoomLevel,
-            targetZoom,
-            targetScrollLeft: preSelectionState.scrollLeft,
-            targetScrollTop: preSelectionState.scrollTop,
-            onUpdate: setZoomLevel,
-            onComplete: () => {
-                setIsZooming(false);
-                setSelectedItem(null);
-                setPreSelectionState(null);
-            },
+            preSelectionState,
+            zoomLevel,
+            viewMode,
+            containerDimensions,
+            grouping,
+            setZoomLevel,
+            setIsZooming,
+            setSelectedItem,
+            setPreSelectionState,
         });
     }, [
         preSelectionState,

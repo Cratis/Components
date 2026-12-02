@@ -56,6 +56,26 @@ export interface ToolbarFanOutItemProps {
 }
 
 /**
+ * A settled panel has `clip-path: none`, which cannot interpolate — closing
+ * straight from it would snap the panel shut instead of wiping it closed.
+ * Put an equivalent inset back and let the browser observe it (the forced
+ * reflow) before React removes the visible class, so the close transition
+ * has an interpolable starting value.
+ */
+const restoreInterpolableClipPath = (panel: HTMLDivElement | null) => {
+    if (!panel?.classList.contains('toolbar-fanout-panel--settled')) return;
+    panel.style.setProperty('clip-path', 'inset(0 0 0 0 round 1rem)');
+    panel.style.setProperty('transition', 'none');
+    void panel.offsetWidth;
+    panel.style.removeProperty('transition');
+    panel.style.removeProperty('clip-path');
+};
+
+/** Whether the panel itself, not a nested element, finished its clip-path reveal. */
+const isClipPathTransitionOf = (event: React.TransitionEvent<HTMLDivElement>, panel: HTMLDivElement | null) =>
+    event.target === panel && event.propertyName === 'clip-path';
+
+/**
  * A toolbar button that fans out a horizontal panel of sub-tool buttons when clicked.
  *
  * Place this inside a vertical {@link Toolbar}. When the button is clicked, a pill-shaped
@@ -89,20 +109,8 @@ export const ToolbarFanOutItem = ({
     const generatedPanelId = useId();
     const panelId = pt?.panel?.id ?? generatedPanelId;
 
-    // A settled panel has `clip-path: none`, which cannot interpolate — closing
-    // straight from it would snap the panel shut instead of wiping it closed.
-    // Put an equivalent inset back and let the browser observe it (the forced
-    // reflow) before React removes the visible class, so the close transition
-    // has an interpolable starting value.
     const collapse = useCallback(() => {
-        const panel = panelRef.current;
-        if (panel && panel.classList.contains('toolbar-fanout-panel--settled')) {
-            panel.style.setProperty('clip-path', 'inset(0 0 0 0 round 1rem)');
-            panel.style.setProperty('transition', 'none');
-            void panel.offsetWidth;
-            panel.style.removeProperty('transition');
-            panel.style.removeProperty('clip-path');
-        }
+        restoreInterpolableClipPath(panelRef.current);
         setIsSettled(false);
         setIsExpanded(false);
     }, []);
@@ -116,11 +124,7 @@ export const ToolbarFanOutItem = ({
     };
 
     const handleTransitionEnd = (event: React.TransitionEvent<HTMLDivElement>) => {
-        if (
-            event.target === panelRef.current &&
-            event.propertyName === 'clip-path' &&
-            isExpanded
-        ) {
+        if (isClipPathTransitionOf(event, panelRef.current) && isExpanded) {
             setIsSettled(true);
         }
     };

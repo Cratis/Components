@@ -52,6 +52,13 @@ function hasFixedContainingStyle(rootStyle: CSSStyleDeclaration): boolean {
         willChangePattern.test(rootStyle.willChange);
 }
 
+/** The modal root's rect, computed style and the edges of the fixed containing block its probe sees. */
+interface ModalRootMeasurements {
+    rootRect: DOMRect;
+    rootEdges: ProbeEdges;
+    rootStyle: CSSStyleDeclaration;
+}
+
 /**
  * A fixed probe spans its containing block, not the Dialog's overflow box.
  * Compare all four edges to the root's padding box: a side dialog can share
@@ -59,13 +66,9 @@ function hasFixedContainingStyle(rootStyle: CSSStyleDeclaration): boolean {
  * Comparing to innerWidth/innerHeight instead would mistake classic scrollbars
  * (excluded from the layout viewport) for a transformed containing block.
  */
-function edgesMatchPaddingBox(
-    rootEdges: ProbeEdges,
-    rootRect: DOMRect,
-    rootStyle: CSSStyleDeclaration,
-    scaleX: number,
-    scaleY: number,
-): boolean {
+function edgesMatchPaddingBox({ rootEdges, rootRect, rootStyle }: ModalRootMeasurements): boolean {
+    const scaleX = rootEdges.origin.width;
+    const scaleY = rootEdges.origin.height;
     // Lazy checks: each edge is read only when the previous edges matched.
     const edgeChecks: Array<() => boolean> = [
         () => Math.abs(rootEdges.origin.left - (rootRect.left + parseFloat(rootStyle.borderLeftWidth) * scaleX)) <= edgeTolerance,
@@ -92,6 +95,33 @@ function hasLayout(rect: DOMRect): boolean {
     return rect.right > rect.left && rect.bottom > rect.top;
 }
 
+/** Reads the modal root's rect, its probe's containing block (or the panel probe's) and its style. */
+function measureModalRoot(
+    modalRoot: HTMLElement,
+    rootProbe: HTMLDivElement | null,
+    edges: ProbeEdges,
+): ModalRootMeasurements {
+    const rootRect = modalRoot.getBoundingClientRect();
+    const rootEdges = rootProbe ? measureProbe(rootProbe) : edges;
+    const rootStyle = getComputedStyle(modalRoot);
+    return { rootRect, rootEdges, rootStyle };
+}
+
+/** Whether the modal root, or a containing block between it and the portal, owns the panel's fixed containing block. */
+function ownsFixedContainingBlock(
+    root: ModalRootMeasurements,
+    rootProbe: HTMLDivElement | null,
+    edges: ProbeEdges,
+): boolean {
+    // Axis-aligned bounding rects lose the padding origin under rotation/skew.
+    // The root's own containing-block properties cover those cases; the probe
+    // comparison below still handles nested portal containers geometrically.
+    const rootOwnsBlock = hasFixedContainingStyle(root.rootStyle) || edgesMatchPaddingBox(root);
+    // Evaluated even when the root owns the block, as the probe edges are always compared.
+    const descendantOwnsBlock = rootProbe !== null && edgesDiffer(edges, root.rootEdges);
+    return rootOwnsBlock || descendantOwnsBlock;
+}
+
 /** The modal's rect when the modal or the portal's descendant block owns the fixed containing block. */
 function resolveModalClip(
     targets: PlacementTargets,
@@ -99,20 +129,9 @@ function resolveModalClip(
 ): DOMRect | null {
     const { modalRoot, portalContainer, rootProbe } = targets;
     if (!modalRoot || !modalRoot.contains(portalContainer)) return null;
-    const rootRect = modalRoot.getBoundingClientRect();
-    const rootEdges = rootProbe ? measureProbe(rootProbe) : edges;
-    const rootStyle = getComputedStyle(modalRoot);
-    const rootScaleX = rootEdges.origin.width;
-    const rootScaleY = rootEdges.origin.height;
-    // Axis-aligned bounding rects lose the padding origin under rotation/skew.
-    // The root's own containing-block properties cover those cases; the probe
-    // comparison below still handles nested portal containers geometrically.
-    const rootOwnsBlock = hasFixedContainingStyle(rootStyle) ||
-        edgesMatchPaddingBox(rootEdges, rootRect, rootStyle, rootScaleX, rootScaleY);
-    // Evaluated even when the root owns the block, as the probe edges are always compared.
-    const descendantOwnsBlock = rootProbe !== null && edgesDiffer(edges, rootEdges);
-    const ownsBlock = rootOwnsBlock || descendantOwnsBlock;
-    return ownsBlock && hasLayout(rootRect) ? rootRect : null;
+    const root = measureModalRoot(modalRoot, rootProbe, edges);
+    const ownsBlock = ownsFixedContainingBlock(root, rootProbe, edges);
+    return ownsBlock && hasLayout(root.rootRect) ? root.rootRect : null;
 }
 
 /** The viewport rectangle, narrowed to the modal clip when there is one. */

@@ -16,6 +16,7 @@ import { DialogDocument } from './DialogDocument';
 import { DialogModalShell, DialogServerShell } from './DialogShells';
 import { resolveDialogLabels } from './resolveDialogLabels';
 import { useDialogClose } from './useDialogClose';
+import { DialogFlightContext } from './useDialogFlight';
 import { useDialogFocus } from './useDialogFocus';
 import { useDialogZIndex } from './useDialogZIndex';
 
@@ -124,7 +125,8 @@ export const DialogImplementation = (incomingProps: DialogProps) => {
                       }
             }
         >
-            {children}
+            {/* The reservation a wrapper shares is for this dialog only, never for one nested in its body. */}
+            <DialogFlightContext.Provider value={undefined}>{children}</DialogFlightContext.Provider>
         </DialogDocument>
     );
 

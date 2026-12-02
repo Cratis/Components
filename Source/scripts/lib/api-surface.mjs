@@ -13,18 +13,24 @@ import { typeOnlyStarExports } from './star-exports.mjs';
  */
 export const typedSubpaths = (packageDir) => {
     const manifest = JSON.parse(readFileSync(path.join(packageDir, 'package.json'), 'utf8'));
-    const subpaths = [];
-    for (const [subpath, target] of Object.entries(manifest.exports ?? {})) {
+    return Object.entries(manifest.exports ?? {})
         // Stylesheets and JSON files published as they are carry no declarations.
-        if (typeof target === 'string' && /\.(css|json)$/u.test(target)) continue;
-        if (typeof target !== 'object' || target === null ||
-            typeof target.types !== 'string' || typeof target.import !== 'string') {
-            // A new export shape must not silently drop out of the snapshot.
-            throw new Error(`The export '${subpath}' has a shape this check does not understand: ${JSON.stringify(target)}`);
-        }
-        subpaths.push({ subpath, entry: path.join(packageDir, target.types) });
-    }
-    return subpaths.sort((left, right) => ordinal(left.subpath, right.subpath));
+        .filter(([, target]) => !isPlainAsset(target))
+        .map(([subpath, target]) => ({ subpath, entry: path.join(packageDir, typedEntryOf(subpath, target)) }))
+        .sort((left, right) => ordinal(left.subpath, right.subpath));
+};
+
+const isPlainAsset = (target) => typeof target === 'string' && /\.(css|json)$/u.test(target);
+
+const isObject = (value) => typeof value === 'object' && value !== null;
+
+const hasTypedEntries = (target) => typeof target.types === 'string' && typeof target.import === 'string';
+
+// The declaration entry of an export target with both `types` and `import`.
+const typedEntryOf = (subpath, target) => {
+    if (isObject(target) && hasTypedEntries(target)) return target.types;
+    // A new export shape must not silently drop out of the snapshot.
+    throw new Error(`The export '${subpath}' has a shape this check does not understand: ${JSON.stringify(target)}`);
 };
 
 // Ordinal comparison keeps the snapshot byte-identical across locales and ICU builds.
@@ -35,9 +41,13 @@ const printer = ts.createPrinter({ removeComments: true, newLine: ts.NewLineKind
 // A destructured parameter's binding names are an implementation detail of the component; its
 // type already describes the contract. Print such parameters as `props` so adding a prop changes
 // only the props type, not every component signature that destructures it.
+const isBindingPattern = (name) => ts.isObjectBindingPattern(name) || ts.isArrayBindingPattern(name);
+
+const isDestructuredParameter = (node) => ts.isParameter(node) && isBindingPattern(node.name);
+
 const withoutBindingNames = (context) => (root) => {
     const visit = (node) => {
-        if (ts.isParameter(node) && (ts.isObjectBindingPattern(node.name) || ts.isArrayBindingPattern(node.name))) {
+        if (isDestructuredParameter(node)) {
             return ts.factory.updateParameterDeclaration(
                 node, node.modifiers, node.dotDotDotToken, ts.factory.createIdentifier('props'),
                 node.questionToken, node.type, node.initializer,
@@ -89,13 +99,21 @@ const importedNameOf = (declaration) => {
     return ts.isImportClause(declaration) ? 'default' : '*';
 };
 
+const stringLiteralText = (node) => (node && ts.isStringLiteral(node) ? node.text : undefined);
+
+const isBareSpecifier = (text) => !text.startsWith('.') && !path.isAbsolute(text);
+
+// The package specifier an alias declaration names, if it names one.
+const packageSpecifierOf = (declaration) => {
+    const text = stringLiteralText(moduleSpecifierOf(declaration));
+    return text !== undefined && isBareSpecifier(text) ? text : undefined;
+};
+
 // The first alias in the chain that names a bare package specifier: `package#name` and its index.
 const externalSource = (chain) => {
     for (const [index, declaration] of chain.entries()) {
-        const specifier = moduleSpecifierOf(declaration);
-        if (specifier && ts.isStringLiteral(specifier) && !specifier.text.startsWith('.') && !path.isAbsolute(specifier.text)) {
-            return { source: `${specifier.text}#${importedNameOf(declaration)}`, index };
-        }
+        const specifier = packageSpecifierOf(declaration);
+        if (specifier !== undefined) return { source: `${specifier}#${importedNameOf(declaration)}`, index };
     }
     return undefined;
 };
@@ -119,48 +137,75 @@ const installedPackageOf = (packageRoot, declarations) => {
     return names.every((name) => name !== undefined) ? names[0] : undefined;
 };
 
+const typeOnlyPrefix = (typeOnly) => (typeOnly ? 'type ' : '');
+
+// A name this module does not export itself arrives through `export *`.
+const arrivesThroughStar = (exported, sourceFile) =>
+    !(exported.declarations ?? []).some((declaration) => declaration.getSourceFile() === sourceFile);
+
+const isStarOnlyAsType = (exported, exportingModule) =>
+    arrivesThroughStar(exported, exportingModule.sourceFile) && exportingModule.starTypeOnly.get(exported.getName()) === true;
+
+// A re-export of another package is recorded by the package and name it comes from, judged only
+// by this package's own aliases, so it reads the same whether or not that package resolves here
+// and whatever that package does internally.
+const packageReExportText = (external, chain, starOnlyAsType) => {
+    const typeOnly = starOnlyAsType || chain.slice(0, external.index + 1).some(isTypeOnlyAlias);
+    return `re-export of ${typeOnlyPrefix(typeOnly)}${external.source}`;
+};
+
+// The symbol an export resolves to, with its declarations; an export without any fails the check.
+const resolvedTarget = (context, exported) => {
+    const target = exported.flags & ts.SymbolFlags.Alias ? context.checker.getAliasedSymbol(exported) : exported;
+    const declarations = target.declarations ?? [];
+    if (declarations.length === 0) {
+        throw new Error(`The export '${context.subpath}#${exported.getName()}' does not resolve to a declaration.`);
+    }
+    return { target, declarations };
+};
+
+const namespaceText = (context, moduleSymbol, moduleFile) => {
+    const members = context.visiting.has(moduleFile)
+        ? [['(cycle)', '']]
+        : describeModule(context, moduleSymbol, moduleFile);
+    return `namespace { ${members.map(([member, memberText]) => `${member}: ${memberText};`).join(' ')} }`;
+};
+
+const declarationsText = (context, { target, declarations }) => {
+    const moduleFile = declarations.find(ts.isSourceFile);
+    return moduleFile ? namespaceText(context, target, moduleFile) : declarations.map(declarationText).join(' | ');
+};
+
+// The text of an export that is not a re-export of another package through this package's aliases.
+const resolvedExportText = (context, exported, typeOnly) => {
+    const resolved = resolvedTarget(context, exported);
+    const { target } = resolved;
+    const installed = installedPackageOf(context.packageRoot, resolved.declarations);
+    if (installed) return `re-export of ${typeOnlyPrefix(typeOnly)}${installed}#${target.getName()}`;
+    const text = declarationsText(context, resolved);
+    // Exporting a value with `export type` removes the value for consumers.
+    return typeOnly && target.flags & ts.SymbolFlags.Value ? `(type-only) ${text}` : text;
+};
+
+const describeExport = (context, exported, exportingModule) => {
+    const chain = aliasChain(context.checker, exported);
+    const starOnlyAsType = isStarOnlyAsType(exported, exportingModule);
+    const external = externalSource(chain);
+    if (external) return packageReExportText(external, chain, starOnlyAsType);
+    return resolvedExportText(context, exported, starOnlyAsType || chain.some(isTypeOnlyAlias));
+};
+
 // Each export of a module with the text that describes it, sorted by name. A namespace re-export
 // of an internal module is described member by member, so a member's change shows up too.
-const describeModule = (checker, packageRoot, subpath, moduleSymbol, sourceFile, visiting) => {
+// `context` holds the checker, the package root, the subpath and the modules being described.
+const describeModule = (context, moduleSymbol, sourceFile) => {
     if (!moduleSymbol) return [];
-    visiting.add(sourceFile);
-    const starTypeOnly = typeOnlyStarExports(checker, sourceFile);
-    const entries = checker.getExportsOfModule(moduleSymbol).map((exported) => {
-        const name = exported.getName();
-        const chain = aliasChain(checker, exported);
-        // A name this module does not export itself arrives through `export *`.
-        const throughStar = !(exported.declarations ?? []).some((declaration) => declaration.getSourceFile() === sourceFile);
-        const starOnlyAsType = throughStar && starTypeOnly.get(name) === true;
-        // A re-export of another package is recorded by the package and name it comes from,
-        // judged only by this package's own aliases, so it reads the same whether or not that
-        // package resolves here and whatever that package does internally.
-        const external = externalSource(chain);
-        if (external) {
-            const typeOnly = starOnlyAsType || chain.slice(0, external.index + 1).some(isTypeOnlyAlias);
-            return [name, `re-export of ${typeOnly ? 'type ' : ''}${external.source}`];
-        }
-        const typeOnly = starOnlyAsType || chain.some(isTypeOnlyAlias);
-        const target = exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported;
-        const declarations = target.declarations ?? [];
-        if (declarations.length === 0) {
-            throw new Error(`The export '${subpath}#${name}' does not resolve to a declaration.`);
-        }
-        const installed = installedPackageOf(packageRoot, declarations);
-        if (installed) return [name, `re-export of ${typeOnly ? 'type ' : ''}${installed}#${target.getName()}`];
-        const moduleFile = declarations.find(ts.isSourceFile);
-        let text;
-        if (moduleFile) {
-            const members = visiting.has(moduleFile)
-                ? [['(cycle)', '']]
-                : describeModule(checker, packageRoot, subpath, target, moduleFile, visiting);
-            text = `namespace { ${members.map(([member, memberText]) => `${member}: ${memberText};`).join(' ')} }`;
-        } else {
-            text = declarations.map(declarationText).join(' | ');
-        }
-        // Exporting a value with `export type` removes the value for consumers.
-        return [name, typeOnly && target.flags & ts.SymbolFlags.Value ? `(type-only) ${text}` : text];
-    }).sort(([left], [right]) => ordinal(left, right));
-    visiting.delete(sourceFile);
+    context.visiting.add(sourceFile);
+    const exportingModule = { sourceFile, starTypeOnly: typeOnlyStarExports(context.checker, sourceFile) };
+    const entries = context.checker.getExportsOfModule(moduleSymbol)
+        .map((exported) => [exported.getName(), describeExport(context, exported, exportingModule)])
+        .sort(([left], [right]) => ordinal(left, right));
+    context.visiting.delete(sourceFile);
     return entries;
 };
 
@@ -187,7 +232,8 @@ export const computeApiSurface = (packageDir) => {
         const sourceFile = program.getSourceFile(entry);
         if (!sourceFile) throw new Error(`The declaration entry for '${subpath}' was not found: ${entry}`);
         const moduleSymbol = checker.getSymbolAtLocation(sourceFile);
-        surface[subpath] = Object.fromEntries(describeModule(checker, packageRoot, subpath, moduleSymbol, sourceFile, new Set()));
+        const context = { checker, packageRoot, subpath, visiting: new Set() };
+        surface[subpath] = Object.fromEntries(describeModule(context, moduleSymbol, sourceFile));
     }
     return surface;
 };
@@ -199,24 +245,26 @@ export const computeApiSurface = (packageDir) => {
  * @returns {{ removed: string[], changed: string[], added: string[] }} Qualified `subpath#export` names.
  */
 export const compareApiSurfaces = (baseline, current) => {
-    const removed = [];
-    const changed = [];
-    const added = [];
+    const differences = { removed: [], changed: [], added: [] };
     const subpaths = [...new Set([...Object.keys(baseline), ...Object.keys(current)])].sort(ordinal);
-    for (const subpath of subpaths) {
-        const before = baseline[subpath];
-        const after = current[subpath];
-        if (!before) { added.push(`${subpath} (new subpath)`); continue; }
-        if (!after) { removed.push(`${subpath} (subpath removed)`); continue; }
-        for (const name of Object.keys(before)) {
-            if (!(name in after)) removed.push(`${subpath}#${name}`);
-            else if (before[name] !== after[name]) changed.push(`${subpath}#${name}`);
-        }
-        for (const name of Object.keys(after)) {
-            if (!(name in before)) added.push(`${subpath}#${name}`);
-        }
-    }
-    return { removed, changed, added };
+    for (const subpath of subpaths) compareSubpath(differences, subpath, [baseline[subpath], current[subpath]]);
+    return differences;
+};
+
+// A subpath only one side has is reported once; a subpath both have is compared export by export.
+const compareSubpath = (differences, subpath, [before, after]) => {
+    if (!before) differences.added.push(`${subpath} (new subpath)`);
+    else if (!after) differences.removed.push(`${subpath} (subpath removed)`);
+    else compareExports(differences, subpath, [before, after]);
+};
+
+const qualified = (subpath, names) => names.map((name) => `${subpath}#${name}`);
+
+const compareExports = (differences, subpath, [before, after]) => {
+    const names = Object.keys(before);
+    differences.removed.push(...qualified(subpath, names.filter((name) => !Object.hasOwn(after, name))));
+    differences.changed.push(...qualified(subpath, names.filter((name) => Object.hasOwn(after, name) && before[name] !== after[name])));
+    differences.added.push(...qualified(subpath, Object.keys(after).filter((name) => !Object.hasOwn(before, name))));
 };
 
 /**

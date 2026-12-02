@@ -11,6 +11,6 @@ describe('when validating a name with only whitespace', () => {
     });
 
     it('should return an error', () => {
-        result.should.equal('Property name cannot be empty');
+        result!.should.equal('Property name cannot be empty');
     });
 });

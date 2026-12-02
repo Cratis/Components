@@ -1,7 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-import { useState, useRef, useCallback, useEffect } from 'react';
+import { useState, useCallback } from 'react';
 import { flushSync } from 'react-dom';
 import { ZOOM_MAX } from '../utils/utils';
 
@@ -56,6 +56,136 @@ function escapeAttributeSelectorValue(value: string) {
   return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 }
 
+interface Point {
+  x: number;
+  y: number;
+}
+
+interface PreSelectionState {
+  zoom: number;
+  scrollLeft: number;
+  scrollTop: number;
+}
+
+interface ZoomAroundCard {
+  container: HTMLElement;
+  card: HTMLElement;
+  startZoom: number;
+  targetZoom: number;
+  setZoomLevel: (zoom: number) => void;
+  endScreenPosition: (cardCenter: Point) => Point;
+  onComplete: () => void;
+}
+
+interface ZoomBackToPreSelection {
+  container: HTMLElement;
+  card: HTMLElement;
+  zoomLevel: number;
+  preSelectionState: PreSelectionState;
+  setZoomLevel: (zoom: number) => void;
+  setIsZooming: (isZooming: boolean) => void;
+  setSelectedItem: (item: null) => void;
+  setPreSelectionState: (state: null) => void;
+}
+
+const ZOOM_ANIMATION_DURATION = 300;
+
+const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
+
+function getCardCenterWithin(card: HTMLElement, container: HTMLElement): Point {
+  const offset = getOffsetWithin(card, container);
+  return {
+    x: offset.x + card.offsetWidth / 2,
+    y: offset.y + card.offsetHeight / 2,
+  };
+}
+
+function getCardScreenCenter(card: HTMLElement, container: HTMLElement): Point {
+  const offset = getOffsetWithin(card, container);
+  return {
+    x: offset.x + card.offsetWidth / 2 - container.scrollLeft,
+    y: offset.y + card.offsetHeight / 2 - container.scrollTop,
+  };
+}
+
+function scrollWithinBounds(container: HTMLElement, scroll: Point) {
+  const maxScrollLeft = container.scrollWidth - container.clientWidth;
+  const maxScrollTop = container.scrollHeight - container.clientHeight;
+  container.scrollLeft = Math.max(0, Math.min(scroll.x, maxScrollLeft));
+  container.scrollTop = Math.max(0, Math.min(scroll.y, maxScrollTop));
+}
+
+function animateZoomAroundCard({ container, card, startZoom, targetZoom, setZoomLevel, endScreenPosition, onComplete }: ZoomAroundCard) {
+  const start = getCardScreenCenter(card, container);
+  let startTime: number | null = null;
+
+  const animate = (timestamp: number) => {
+    if (startTime === null) {
+      startTime = timestamp;
+    }
+
+    const elapsed = timestamp - startTime;
+    const progress = Math.min(1, elapsed / ZOOM_ANIMATION_DURATION);
+    const easedProgress = easeOutCubic(progress);
+
+    const currentZoom = startZoom + (targetZoom - startZoom) * easedProgress;
+
+    flushSync(() => {
+      setZoomLevel(currentZoom);
+    });
+
+    const current = getCardCenterWithin(card, container);
+    const end = endScreenPosition(current);
+
+    const desiredScreenX = start.x + (end.x - start.x) * easedProgress;
+    const desiredScreenY = start.y + (end.y - start.y) * easedProgress;
+
+    scrollWithinBounds(container, { x: current.x - desiredScreenX, y: current.y - desiredScreenY });
+
+    if (progress < 1) {
+      requestAnimationFrame(animate);
+    } else {
+      onComplete();
+    }
+  };
+
+  requestAnimationFrame(animate);
+}
+
+function zoomBackToPreSelection({
+  container,
+  card,
+  zoomLevel,
+  preSelectionState,
+  setZoomLevel,
+  setIsZooming,
+  setSelectedItem,
+  setPreSelectionState,
+}: ZoomBackToPreSelection) {
+  setIsZooming(true);
+  container.style.scrollBehavior = 'auto';
+
+  const targetScrollLeft = preSelectionState.scrollLeft;
+  const targetScrollTop = preSelectionState.scrollTop;
+
+  animateZoomAroundCard({
+    container,
+    card,
+    startZoom: zoomLevel,
+    targetZoom: preSelectionState.zoom,
+    setZoomLevel,
+    endScreenPosition: (cardCenter) => ({ x: cardCenter.x - targetScrollLeft, y: cardCenter.y - targetScrollTop }),
+    onComplete: () => {
+      container.style.scrollBehavior = '';
+      setIsZooming(false);
+      setSelectedItem(null);
+      setPreSelectionState(null);
+      container.scrollLeft = targetScrollLeft;
+      container.scrollTop = targetScrollTop;
+    },
+  });
+}
+
 export function useSelectedItem<TItem extends object>(
   containerRef: React.RefObject<HTMLDivElement | null>,
   zoomLevel: number,
@@ -64,9 +194,8 @@ export function useSelectedItem<TItem extends object>(
   viewMode: 'collection' | 'grouped' = 'grouped'
 ) {
   const [selectedItem, setSelectedItem] = useState<TItem | null>(null);
-  const [preSelectionState, setPreSelectionState] = useState<{ zoom: number; scrollLeft: number; scrollTop: number } | null>(null);
+  const [preSelectionState, setPreSelectionState] = useState<PreSelectionState | null>(null);
   const [isZooming, setIsZooming] = useState(false);
-  const pendingCenterRaf = useRef<number | null>(null);
 
   const focusCardById = useCallback((targetId: string | number, detailPanelWidth: number = 380) => {
     const container = containerRef.current;
@@ -91,11 +220,6 @@ export function useSelectedItem<TItem extends object>(
     const selectedId = selectedItem ? resolveId(selectedItem, 0) : null;
 
     if (selectedId === itemId) {
-      if (pendingCenterRaf.current !== null && typeof window !== 'undefined') {
-        window.clearTimeout(pendingCenterRaf.current);
-        pendingCenterRaf.current = null;
-      }
-
       if (viewMode === 'collection') {
         setSelectedItem(null);
         if (preSelectionState) {
@@ -114,69 +238,16 @@ export function useSelectedItem<TItem extends object>(
         return;
       }
 
-      setIsZooming(true);
-      container.style.scrollBehavior = 'auto';
-
-      const startZoom = zoomLevel;
-      const targetZoom = preSelectionState.zoom;
-      const targetScrollLeft = preSelectionState.scrollLeft;
-      const targetScrollTop = preSelectionState.scrollTop;
-
-      const startOffset = getOffsetWithin(card, container);
-      const startCardScreenX = startOffset.x + card.offsetWidth / 2 - container.scrollLeft;
-      const startCardScreenY = startOffset.y + card.offsetHeight / 2 - container.scrollTop;
-
-      const duration = 300;
-      let startTime: number | null = null;
-
-      const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
-
-      const animate = (timestamp: number) => {
-        if (startTime === null) {
-          startTime = timestamp;
-        }
-
-        const elapsed = timestamp - startTime;
-        const progress = Math.min(1, elapsed / duration);
-        const easedProgress = easeOutCubic(progress);
-
-        const currentZoom = startZoom + (targetZoom - startZoom) * easedProgress;
-
-        flushSync(() => {
-          setZoomLevel(currentZoom);
-        });
-
-        const currentOffset = getOffsetWithin(card, container);
-        const currentCardCenterX = currentOffset.x + card.offsetWidth / 2;
-        const currentCardCenterY = currentOffset.y + card.offsetHeight / 2;
-
-        const endCardScreenX = currentCardCenterX - targetScrollLeft;
-        const endCardScreenY = currentCardCenterY - targetScrollTop;
-
-        const desiredScreenX = startCardScreenX + (endCardScreenX - startCardScreenX) * easedProgress;
-        const desiredScreenY = startCardScreenY + (endCardScreenY - startCardScreenY) * easedProgress;
-
-        const neededScrollLeft = currentCardCenterX - desiredScreenX;
-        const neededScrollTop = currentCardCenterY - desiredScreenY;
-
-        const maxScrollLeft = container.scrollWidth - container.clientWidth;
-        const maxScrollTop = container.scrollHeight - container.clientHeight;
-        container.scrollLeft = Math.max(0, Math.min(neededScrollLeft, maxScrollLeft));
-        container.scrollTop = Math.max(0, Math.min(neededScrollTop, maxScrollTop));
-
-        if (progress < 1) {
-          requestAnimationFrame(animate);
-        } else {
-          container.style.scrollBehavior = '';
-          setIsZooming(false);
-          setSelectedItem(null);
-          setPreSelectionState(null);
-          container.scrollLeft = targetScrollLeft;
-          container.scrollTop = targetScrollTop;
-        }
-      };
-
-      requestAnimationFrame(animate);
+      zoomBackToPreSelection({
+        container,
+        card,
+        zoomLevel,
+        preSelectionState,
+        setZoomLevel,
+        setIsZooming,
+        setSelectedItem,
+        setPreSelectionState,
+      });
       return;
     }
 
@@ -214,59 +285,21 @@ export function useSelectedItem<TItem extends object>(
             const targetScreenX = availableWidth / 2;
             const targetScreenY = container.clientHeight / 2;
 
-            const startZoom = zoomLevel;
-
-            const startOffset = getOffsetWithin(cardEl, container);
-            const startCardScreenX = startOffset.x + cardEl.offsetWidth / 2 - container.scrollLeft;
-            const startCardScreenY = startOffset.y + cardEl.offsetHeight / 2 - container.scrollTop;
-
-            const duration = 300;
-            let startTime: number | null = null;
-
-            const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
-
-            const animate = (timestamp: number) => {
-              if (startTime === null) {
-                startTime = timestamp;
-              }
-
-              const elapsed = timestamp - startTime;
-              const progress = Math.min(1, elapsed / duration);
-              const easedProgress = easeOutCubic(progress);
-
-              const currentZoom = startZoom + (targetZoom - startZoom) * easedProgress;
-
-              flushSync(() => {
-                setZoomLevel(currentZoom);
-              });
-
-              const currentOffset = getOffsetWithin(cardEl, container);
-              const currentCardCenterX = currentOffset.x + cardEl.offsetWidth / 2;
-              const currentCardCenterY = currentOffset.y + cardEl.offsetHeight / 2;
-
-              const desiredScreenX = startCardScreenX + (targetScreenX - startCardScreenX) * easedProgress;
-              const desiredScreenY = startCardScreenY + (targetScreenY - startCardScreenY) * easedProgress;
-
-              const neededScrollLeft = currentCardCenterX - desiredScreenX;
-              const neededScrollTop = currentCardCenterY - desiredScreenY;
-
-              const maxScrollLeft = container.scrollWidth - container.clientWidth;
-              const maxScrollTop = container.scrollHeight - container.clientHeight;
-              container.scrollLeft = Math.max(0, Math.min(neededScrollLeft, maxScrollLeft));
-              container.scrollTop = Math.max(0, Math.min(neededScrollTop, maxScrollTop));
-
-              if (progress < 1) {
-                requestAnimationFrame(animate);
-              } else {
+            animateZoomAroundCard({
+              container,
+              card: cardEl,
+              startZoom: zoomLevel,
+              targetZoom,
+              setZoomLevel,
+              endScreenPosition: () => ({ x: targetScreenX, y: targetScreenY }),
+              onComplete: () => {
                 container.style.scrollBehavior = '';
                 setIsZooming(false);
                 requestAnimationFrame(() => {
                   focusCardById(itemId, 380);
                 });
-              }
-            };
-
-            requestAnimationFrame(animate);
+              },
+            });
           }
         } else {
           focusCardById(itemId, 380);
@@ -275,15 +308,10 @@ export function useSelectedItem<TItem extends object>(
     } else {
       focusCardById(itemId, viewMode === 'collection' ? 0 : 380);
     }
-  }, [selectedItem, zoomLevel, preSelectionState, resolveId, setZoomLevel, containerRef, viewMode]);
+  }, [selectedItem, zoomLevel, preSelectionState, resolveId, setZoomLevel, containerRef, viewMode, focusCardById]);
 
   const closeDetail = useCallback(() => {
     const container = containerRef.current;
-
-    if (pendingCenterRaf.current !== null && typeof window !== 'undefined') {
-      window.clearTimeout(pendingCenterRaf.current);
-      pendingCenterRaf.current = null;
-    }
 
     if (preSelectionState && container && selectedItem) {
       const itemId = resolveId(selectedItem, 0);
@@ -298,69 +326,16 @@ export function useSelectedItem<TItem extends object>(
       }
 
       if (cardEl && Math.abs(preSelectionState.zoom - zoomLevel) > 0.001) {
-        setIsZooming(true);
-        container.style.scrollBehavior = 'auto';
-
-        const startZoom = zoomLevel;
-        const targetZoom = preSelectionState.zoom;
-        const targetScrollLeft = preSelectionState.scrollLeft;
-        const targetScrollTop = preSelectionState.scrollTop;
-
-        const startOffset = getOffsetWithin(cardEl, container);
-        const startCardScreenX = startOffset.x + cardEl.offsetWidth / 2 - container.scrollLeft;
-        const startCardScreenY = startOffset.y + cardEl.offsetHeight / 2 - container.scrollTop;
-
-        const duration = 300;
-        let startTime: number | null = null;
-
-        const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
-
-        const animate = (timestamp: number) => {
-          if (startTime === null) {
-            startTime = timestamp;
-          }
-
-          const elapsed = timestamp - startTime;
-          const progress = Math.min(1, elapsed / duration);
-          const easedProgress = easeOutCubic(progress);
-
-          const currentZoom = startZoom + (targetZoom - startZoom) * easedProgress;
-
-          flushSync(() => {
-            setZoomLevel(currentZoom);
-          });
-
-          const currentOffset = getOffsetWithin(cardEl, container);
-          const currentCardCenterX = currentOffset.x + cardEl.offsetWidth / 2;
-          const currentCardCenterY = currentOffset.y + cardEl.offsetHeight / 2;
-
-          const endCardScreenX = currentCardCenterX - targetScrollLeft;
-          const endCardScreenY = currentCardCenterY - targetScrollTop;
-
-          const desiredScreenX = startCardScreenX + (endCardScreenX - startCardScreenX) * easedProgress;
-          const desiredScreenY = startCardScreenY + (endCardScreenY - startCardScreenY) * easedProgress;
-
-          const neededScrollLeft = currentCardCenterX - desiredScreenX;
-          const neededScrollTop = currentCardCenterY - desiredScreenY;
-
-          const maxScrollLeft = container.scrollWidth - container.clientWidth;
-          const maxScrollTop = container.scrollHeight - container.clientHeight;
-          container.scrollLeft = Math.max(0, Math.min(neededScrollLeft, maxScrollLeft));
-          container.scrollTop = Math.max(0, Math.min(neededScrollTop, maxScrollTop));
-
-          if (progress < 1) {
-            requestAnimationFrame(animate);
-          } else {
-            container.style.scrollBehavior = '';
-            setIsZooming(false);
-            setSelectedItem(null);
-            setPreSelectionState(null);
-            container.scrollLeft = targetScrollLeft;
-            container.scrollTop = targetScrollTop;
-          }
-        };
-
-        requestAnimationFrame(animate);
+        zoomBackToPreSelection({
+          container,
+          card: cardEl,
+          zoomLevel,
+          preSelectionState,
+          setZoomLevel,
+          setIsZooming,
+          setSelectedItem,
+          setPreSelectionState,
+        });
       } else {
         setSelectedItem(null);
         if (preSelectionState) {
@@ -382,15 +357,6 @@ export function useSelectedItem<TItem extends object>(
       closeDetail();
     }
   }, [selectedItem, closeDetail]);
-
-  useEffect(() => {
-    return () => {
-      if (typeof window !== 'undefined' && pendingCenterRaf.current !== null) {
-        window.clearTimeout(pendingCenterRaf.current);
-        pendingCenterRaf.current = null;
-      }
-    };
-  }, []);
 
   return {
     selectedItem,

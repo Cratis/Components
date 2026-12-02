@@ -13,6 +13,7 @@ import {
     mountPrimitive,
     setNativeValue,
     unmountPrimitive,
+    testId,
 } from '../for_Primitives/given/a_primitive_dom';
 
 describe('when using the native TextArea contract', () => {
@@ -24,7 +25,7 @@ describe('when using the native TextArea contract', () => {
                 ref={ref}
                 aria-label='Notes'
                 onChange={onChange}
-                pt={{ root: { 'data-testid': 'notes-input' } }}
+                pt={{ root: testId('notes-input') }}
             />,
         );
         try {

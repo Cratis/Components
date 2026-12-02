@@ -99,58 +99,60 @@ export function handleCardSelection<TItem>({
 
   setSelectedItem(item);
 
-  if (isFirstSelection) {
-    if (viewMode === 'collection') {
-      // Collection mode: animate scroll to center the selected card (no zoom change)
-      if (cardPosition) {
-        setIsZooming(true);
-        const { scrollLeft, scrollTop } = calculateCenterScrollPosition(container, cardPosition, zoomLevel, 0, totalHeight);
-        animateZoomAndScroll({
-          container,
-          cardPosition,
-          startZoom: zoomLevel,
-          targetZoom: zoomLevel,
-          targetScrollLeft: scrollLeft,
-          targetScrollTop: scrollTop,
-          onUpdate: setZoomLevel,
-          onComplete: () => setIsZooming(false),
-        });
-      }
-    } else {
-      // Grouped mode: animate zoom and scroll
-      zoomAndCenterCard({
-        container,
-        cardPosition,
-        targetCardPosition,
-        getCardPositionAtZoom,
-        getLayoutSizeAtZoom,
-        spacer,
-        itemId,
-        zoomLevel,
-        totalHeight,
-        startScrollPosition,
-        setZoomLevel,
-        setIsZooming,
-      });
-    }
-  } else {
-    // Subsequent selections: animate the scroll to center the new card
-    if (cardPosition) {
-      setIsZooming(true);
-      const detailWidth = viewMode === 'collection' ? 0 : DETAIL_PANEL_WIDTH;
-      const { scrollLeft, scrollTop } = calculateCenterScrollPosition(container, cardPosition, zoomLevel, detailWidth, totalHeight);
-      animateZoomAndScroll({
-        container,
-        cardPosition,
-        startZoom: zoomLevel,
-        targetZoom: zoomLevel,
-        targetScrollLeft: scrollLeft,
-        targetScrollTop: scrollTop,
-        onUpdate: setZoomLevel,
-        onComplete: () => setIsZooming(false),
-      });
-    }
+  if (isFirstSelection && viewMode !== 'collection') {
+    // First selection in grouped mode: animate zoom and scroll
+    zoomAndCenterCard({
+      container,
+      cardPosition,
+      targetCardPosition,
+      getCardPositionAtZoom,
+      getLayoutSizeAtZoom,
+      spacer,
+      itemId,
+      zoomLevel,
+      totalHeight,
+      startScrollPosition,
+      setZoomLevel,
+      setIsZooming,
+    });
+    return;
   }
+
+  // Collection mode and subsequent selections: animate the scroll to center the card (no zoom change)
+  const detailPanelWidth = viewMode === 'collection' ? 0 : DETAIL_PANEL_WIDTH;
+  centerCardAtCurrentZoom({ container, cardPosition, zoomLevel, totalHeight, setZoomLevel, setIsZooming }, detailPanelWidth);
+}
+
+interface CenterAtCurrentZoomParams {
+  container: HTMLElement;
+  cardPosition: { x: number; y: number; width: number; height: number } | null;
+  zoomLevel: number;
+  totalHeight?: number;
+  setZoomLevel: (zoom: number) => void;
+  setIsZooming: (isZooming: boolean) => void;
+}
+
+/**
+ * Animate the scroll to center a card without changing the zoom
+ */
+function centerCardAtCurrentZoom(
+  { container, cardPosition, zoomLevel, totalHeight, setZoomLevel, setIsZooming }: CenterAtCurrentZoomParams,
+  detailPanelWidth: number
+): void {
+  if (!cardPosition) return;
+
+  setIsZooming(true);
+  const { scrollLeft, scrollTop } = calculateCenterScrollPosition(container, cardPosition, zoomLevel, { detailPanelWidth, totalHeight });
+  animateZoomAndScroll({
+    container,
+    cardPosition,
+    startZoom: zoomLevel,
+    targetZoom: zoomLevel,
+    targetScrollLeft: scrollLeft,
+    targetScrollTop: scrollTop,
+    onUpdate: setZoomLevel,
+    onComplete: () => setIsZooming(false),
+  });
 }
 
 interface DeselectParams {
@@ -269,7 +271,7 @@ function zoomAndCenterCard({
 
   if (!shouldZoom || !cardPosition) {
     if (cardPosition) {
-      const { scrollLeft, scrollTop } = calculateCenterScrollPosition(container, cardPosition, zoomLevel, DETAIL_PANEL_WIDTH, totalHeight);
+      const { scrollLeft, scrollTop } = calculateCenterScrollPosition(container, cardPosition, zoomLevel, { detailPanelWidth: DETAIL_PANEL_WIDTH, totalHeight });
       smoothScrollTo(container, scrollLeft, scrollTop, true);
     }
     return;
@@ -282,8 +284,7 @@ function zoomAndCenterCard({
     container,
     targetCardPosition || cardPosition,
     targetZoom,
-    DETAIL_PANEL_WIDTH,
-    totalHeight
+    { detailPanelWidth: DETAIL_PANEL_WIDTH, totalHeight }
   );
 
   animateZoomAndScroll({

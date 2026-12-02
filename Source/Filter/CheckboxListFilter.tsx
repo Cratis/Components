@@ -1,7 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react';
 import type { FilterOption } from './types';
 import { useOptionListOverflow } from './useOptionListOverflow';
 import { useCratisComponentsConfig } from '../configuration/CratisComponentsContext';
@@ -48,6 +48,105 @@ export interface CheckboxListFilterProps {
 
 function renderOptionCount(count: number | undefined): string | number {
     return typeof count === 'number' ? count : '';
+}
+
+type OptionInputType = 'checkbox' | 'radio';
+
+/** Focuses the search input the first time it shows while auto-focus is wanted, and re-arms once it is not. */
+function focusSearchOnce(
+    autoFocusSearch: boolean,
+    showSearch: boolean,
+    didAutoFocusSearch: RefObject<boolean>,
+    searchInput: HTMLInputElement | null,
+) {
+    if (!autoFocusSearch) {
+        didAutoFocusSearch.current = false;
+        return;
+    }
+    if (!showSearch || !searchInput) return;
+    if (didAutoFocusSearch.current) return;
+    searchInput.focus();
+    didAutoFocusSearch.current = true;
+}
+
+/** The options whose label contains the normalized search text, or every option while not searching. */
+function filterOptions(options: FilterOption[], showSearch: boolean, normalized: string): FilterOption[] {
+    if (!showSearch || normalized.length === 0) return options;
+    return options.filter((option) => option.label.toLowerCase().includes(normalized));
+}
+
+/** Whether the search shows: always when searchable, and when auto-detecting only once the options overflow. */
+function shouldShowSearch(searchable: boolean | undefined, overflows: boolean): boolean {
+    return searchable === true || (searchable === undefined && overflows);
+}
+
+/** The search input's accessible name: the explicit label, the configured message, the placeholder, then 'Search'. */
+function resolveSearchAriaLabel(
+    searchAriaLabel: string | undefined,
+    messages: ReturnType<typeof useCratisComponentsConfig>['messages'],
+    searchPlaceholder: string,
+): string {
+    return (searchAriaLabel ?? messages?.filter?.searchAriaLabel ?? searchPlaceholder) || 'Search';
+}
+
+/** What every real option row in one list shares. */
+interface OptionRowSettings {
+    selected: Set<string>;
+    inputType: OptionInputType;
+    groupName: string;
+    onToggle: (optionKey: string) => void;
+}
+
+function renderOptionRow(option: FilterOption, { selected, inputType, groupName, onToggle }: OptionRowSettings) {
+    const checked = selected.has(option.key);
+    return (
+        <li key={option.key} data-selected={checked || undefined}>
+            <label data-selected={checked || undefined}>
+                <input
+                    type={inputType}
+                    data-selected={checked || undefined}
+                    name={groupName}
+                    checked={checked}
+                    onChange={() => onToggle(option.key)}
+                />
+                <span>{option.label}</span>
+                <span className='pv-option-count'>
+                    {renderOptionCount(option.count)}
+                </span>
+            </label>
+        </li>
+    );
+}
+
+// An off-screen clone of every option, in the same markup as the real rows,
+// so its height matches theirs exactly. Measuring this rather than the real list
+// means a search that filters the visible rows down never shrinks the measured
+// height and un-decides that the list needed a search box in the first place - see
+// useOptionListOverflow. Absolutely positioned (see FilterPanel.css), so its place
+// in the DOM does not affect layout.
+function renderMirror(options: FilterOption[], inputType: OptionInputType, mirrorRef: RefObject<HTMLUListElement | null>) {
+    return (
+        <ul className='pv-option-list-mirror' ref={mirrorRef} aria-hidden='true'>
+            {options.map((option) => (
+                <li key={option.key}>
+                    <label>
+                        <input type={inputType} disabled tabIndex={-1} />
+                        {/*
+                          The mirror exists purely to measure height, so its rows must occupy
+                          the same space a real row with this label would - but as plain text
+                          nodes, that same content is indistinguishable from the real (possibly
+                          filtered-out) row to text-content queries like Testing Library's
+                          `getByText`, defeating the point of filtering. CSS generated content
+                          renders identically for layout purposes without ever becoming a DOM
+                          text node, so it can't be found that way.
+                        */}
+                        <span className='pv-option-mirror-label' data-label={option.label} />
+                        <span className='pv-option-count pv-option-mirror-label' data-label={renderOptionCount(option.count)} />
+                    </label>
+                </li>
+            ))}
+        </ul>
+    );
 }
 
 /**
@@ -98,25 +197,19 @@ export function CheckboxListFilter({
     const autoDetect = searchable === undefined;
     const hasOptions = options.length > 0;
     const overflows = useOptionListOverflow(containerRef, mirrorRef, autoDetect && hasOptions);
-    const showSearch = searchable === true || (autoDetect && overflows);
+    const showSearch = shouldShowSearch(searchable, overflows);
 
     useEffect(() => {
-        if (!autoFocusSearch) {
-            didAutoFocusSearch.current = false;
-        } else if (showSearch && !didAutoFocusSearch.current && searchInputRef.current) {
-            searchInputRef.current.focus();
-            didAutoFocusSearch.current = true;
-        }
+        focusSearchOnce(autoFocusSearch, showSearch, didAutoFocusSearch, searchInputRef.current);
     }, [autoFocusSearch, showSearch, hasOptions]);
 
     const normalized = search.trim().toLowerCase();
     const visibleOptions = useMemo(
-        () =>
-            showSearch && normalized.length > 0
-                ? options.filter((option) => option.label.toLowerCase().includes(normalized))
-                : options,
+        () => filterOptions(options, showSearch, normalized),
         [options, showSearch, normalized],
     );
+    const inputType: OptionInputType = multi ? 'checkbox' : 'radio';
+    const rowSettings: OptionRowSettings = { selected, inputType, groupName, onToggle };
 
     if (!hasOptions) {
         return <p className='pv-option-list-empty' data-cratis-component='CheckboxListFilter'>{emptyMessage}</p>;
@@ -130,67 +223,21 @@ export function CheckboxListFilter({
                         ref={searchInputRef}
                         type='search'
                         placeholder={searchPlaceholder}
-                        aria-label={(searchAriaLabel ?? messages?.filter?.searchAriaLabel ?? searchPlaceholder) || 'Search'}
+                        aria-label={resolveSearchAriaLabel(searchAriaLabel, messages, searchPlaceholder)}
                         value={search}
                         onChange={(event) => setSearch(event.target.value)}
                     />
                 </div>
             )}
             <ul className='pv-option-list-options'>
-                {visibleOptions.map((option) => {
-                    const checked = selected.has(option.key);
-                    return (
-                        <li key={option.key} data-selected={checked || undefined}>
-                            <label data-selected={checked || undefined}>
-                                <input
-                                    type={multi ? 'checkbox' : 'radio'}
-                                    data-selected={checked || undefined}
-                                    name={groupName}
-                                    checked={checked}
-                                    onChange={() => onToggle(option.key)}
-                                />
-                                <span>{option.label}</span>
-                                <span className='pv-option-count'>
-                                    {renderOptionCount(option.count)}
-                                </span>
-                            </label>
-                        </li>
-                    );
-                })}
+                {visibleOptions.map((option) => renderOptionRow(option, rowSettings))}
                 {visibleOptions.length === 0 && (
                     <li className='pv-option-list-empty'>
                         <span>{noMatchesMessage}</span>
                     </li>
                 )}
             </ul>
-            {autoDetect && (
-                // An off-screen clone of every option, in the same markup as the real rows above,
-                // so its height matches theirs exactly. Measuring this rather than the real list
-                // means a search that filters the visible rows down never shrinks the measured
-                // height and un-decides that the list needed a search box in the first place - see
-                // useOptionListOverflow. Absolutely positioned (see FilterPanel.css), so its place
-                // in the DOM does not affect layout.
-                <ul className='pv-option-list-mirror' ref={mirrorRef} aria-hidden='true'>
-                    {options.map((option) => (
-                        <li key={option.key}>
-                            <label>
-                                <input type={multi ? 'checkbox' : 'radio'} disabled tabIndex={-1} />
-                                {/*
-                                  The mirror exists purely to measure height, so its rows must occupy
-                                  the same space a real row with this label would - but as plain text
-                                  nodes, that same content is indistinguishable from the real (possibly
-                                  filtered-out) row to text-content queries like Testing Library's
-                                  `getByText`, defeating the point of filtering. CSS generated content
-                                  renders identically for layout purposes without ever becoming a DOM
-                                  text node, so it can't be found that way.
-                                */}
-                                <span className='pv-option-mirror-label' data-label={option.label} />
-                                <span className='pv-option-count pv-option-mirror-label' data-label={renderOptionCount(option.count)} />
-                            </label>
-                        </li>
-                    ))}
-                </ul>
-            )}
+            {autoDetect && renderMirror(options, inputType, mirrorRef)}
         </div>
     );
 }

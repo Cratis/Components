@@ -26,6 +26,105 @@ export interface CanvasCameraOptions {
     maxZoom: number;
 }
 
+type CameraPan = { x: number; y: number };
+
+type MinimapSurfaces = Pick<
+    CanvasCameraOptions,
+    'appRef' | 'minimapRef' | 'panRef' | 'zoomRef'
+>;
+
+type TransformSurfaces = Pick<
+    CanvasCameraOptions,
+    | 'worldRef'
+    | 'overlayRef'
+    | 'zoomLayerRef'
+    | 'panRef'
+    | 'zoomRef'
+    | 'onTransformChangeRef'
+>;
+
+/** Updates the minimap with the camera once both the Pixi application and the minimap exist. */
+const updateMinimap = ({ appRef, minimapRef, panRef, zoomRef }: MinimapSurfaces) => {
+    const app = appRef.current;
+    if (!app || !minimapRef.current) return;
+    minimapRef.current.update(
+        panRef.current,
+        zoomRef.current,
+        app.renderer.width,
+        app.renderer.height,
+    );
+};
+
+/** Writes the camera to the Pixi world, the overlay and the zoom layer, then reports and announces it. */
+const writeWorldTransform = (
+    surfaces: TransformSurfaces,
+    gestureActiveRef: RefObject<boolean>,
+) => {
+    const { worldRef, overlayRef, zoomLayerRef, panRef, zoomRef, onTransformChangeRef } =
+        surfaces;
+    const world = worldRef.current;
+    if (!world) return;
+    world.position.set(panRef.current.x, panRef.current.y);
+    world.scale.set(zoomRef.current);
+    // Pan is a CSS transform on the outer overlay; zoom is applied to an inner layer. The zoom
+    // mechanism is hybrid, split at 100% (the two are identical there, so the switch is seamless):
+    //  - Above 100% we use CSS `zoom`, which re-lays-out and re-rasterizes at the effective
+    //    resolution — `transform: scale()` would rasterize once at 1x and stretch, blurring text
+    //    when UPSCALING in Safari. EXCEPT on multi-touch-capable devices (iPad and friends), which
+    //    always use `transform: scale()` even above 100% — see zoomMechanism.ts for why.
+    //  - At or below 100% we use `transform: scale()`, which is GPU-composited: zooming out stays
+    //    smooth (no per-frame full-board reflow) and text scales down properly. CSS `zoom` instead
+    //    reflows every step (jerky) and clamps font-size to a floor when zoomed out, so labels stop
+    //    shrinking and word-wrap. Downscaling never blurs, so the crispness reason does not apply here.
+    if (overlayRef.current) {
+        overlayRef.current.style.transform = `translate(${panRef.current.x}px, ${panRef.current.y}px)`;
+    }
+    if (zoomLayerRef.current) {
+        applyZoomLayer(zoomLayerRef.current, zoomRef.current, gestureActiveRef.current);
+    }
+    onTransformChangeRef.current?.(zoomRef.current, panRef.current);
+    // Every applied transform frame is announced so followers (cursors, selection toolbar, tour
+    // anchors) can ride the transform instead of polling it on their own animation-frame loops.
+    canvasTransformActivity.notify();
+};
+
+/** Ends the gesture: re-applies the crisp resting transform, then announces the settle. */
+const settleGesture = (
+    gestureActiveRef: RefObject<boolean>,
+    applyWorldTransform: () => void,
+) => {
+    gestureActiveRef.current = false;
+    applyWorldTransform();
+    canvasGesture.set(false);
+};
+
+/** Cancels a pending settle and ends the gesture, for when the canvas goes away mid gesture. */
+const abandonGesture = (
+    settleTimerRef: RefObject<ReturnType<typeof setTimeout> | undefined>,
+) => {
+    clearTimeout(settleTimerRef.current);
+    canvasGesture.set(false);
+};
+
+/** Keeps a zoom within the configured bounds. */
+const clampZoom = (zoom: number, minZoom: number, maxZoom: number) =>
+    Math.max(minZoom, Math.min(maxZoom, zoom));
+
+/** The pan that keeps the world point under the focus still when the zoom changes. */
+const panHoldingFocus = (
+    pan: CameraPan,
+    zoom: number,
+    newZoom: number,
+    focus: CameraPan,
+) => {
+    const worldX = (focus.x - pan.x) / zoom;
+    const worldY = (focus.y - pan.y) / zoom;
+    return {
+        x: focus.x - worldX * newZoom,
+        y: focus.y - worldY * newZoom,
+    };
+};
+
 /**
  * Applies the camera transform to the Pixi world, the HTML overlay and the minimap, coalesces
  * gesture frames, and zooms toward a focus point.
@@ -56,45 +155,14 @@ export const useCanvasCamera = ({
     const transformFramePendingRef = useRef(false);
 
     const refreshMinimap = useCallback(() => {
-        const app = appRef.current;
-        if (!app || !minimapRef.current) return;
-        minimapRef.current.update(
-            panRef.current,
-            zoomRef.current,
-            app.renderer.width,
-            app.renderer.height,
-        );
+        updateMinimap({ appRef, minimapRef, panRef, zoomRef });
     }, [appRef, minimapRef, panRef, zoomRef]);
 
     const applyWorldTransform = useCallback(() => {
-        const world = worldRef.current;
-        if (!world) return;
-        world.position.set(panRef.current.x, panRef.current.y);
-        world.scale.set(zoomRef.current);
-        // Pan is a CSS transform on the outer overlay; zoom is applied to an inner layer. The zoom
-        // mechanism is hybrid, split at 100% (the two are identical there, so the switch is seamless):
-        //  - Above 100% we use CSS `zoom`, which re-lays-out and re-rasterizes at the effective
-        //    resolution — `transform: scale()` would rasterize once at 1x and stretch, blurring text
-        //    when UPSCALING in Safari. EXCEPT on multi-touch-capable devices (iPad and friends), which
-        //    always use `transform: scale()` even above 100% — see zoomMechanism.ts for why.
-        //  - At or below 100% we use `transform: scale()`, which is GPU-composited: zooming out stays
-        //    smooth (no per-frame full-board reflow) and text scales down properly. CSS `zoom` instead
-        //    reflows every step (jerky) and clamps font-size to a floor when zoomed out, so labels stop
-        //    shrinking and word-wrap. Downscaling never blurs, so the crispness reason does not apply here.
-        if (overlayRef.current) {
-            overlayRef.current.style.transform = `translate(${panRef.current.x}px, ${panRef.current.y}px)`;
-        }
-        if (zoomLayerRef.current) {
-            applyZoomLayer(
-                zoomLayerRef.current,
-                zoomRef.current,
-                gestureActiveRef.current,
-            );
-        }
-        onTransformChangeRef.current?.(zoomRef.current, panRef.current);
-        // Every applied transform frame is announced so followers (cursors, selection toolbar, tour
-        // anchors) can ride the transform instead of polling it on their own animation-frame loops.
-        canvasTransformActivity.notify();
+        writeWorldTransform(
+            { worldRef, overlayRef, zoomLayerRef, panRef, zoomRef, onTransformChangeRef },
+            gestureActiveRef,
+        );
     }, [onTransformChangeRef, overlayRef, panRef, worldRef, zoomLayerRef, zoomRef]);
 
     // One transform apply per animation frame, no matter how many wheel events arrived - the refs already
@@ -120,35 +188,23 @@ export const useCanvasCamera = ({
         gestureActiveRef.current = true;
         canvasGesture.set(true);
         clearTimeout(gestureSettleTimerRef.current);
-        gestureSettleTimerRef.current = setTimeout(() => {
-            gestureActiveRef.current = false;
-            applyWorldTransform();
-            canvasGesture.set(false);
-        }, GESTURE_SETTLE_MS);
+        gestureSettleTimerRef.current = setTimeout(
+            () => settleGesture(gestureActiveRef, applyWorldTransform),
+            GESTURE_SETTLE_MS,
+        );
     }, [applyWorldTransform]);
 
-    useEffect(
-        () => () => {
-            clearTimeout(gestureSettleTimerRef.current);
-            canvasGesture.set(false);
-        },
-        [],
-    );
+    useEffect(() => () => abandonGesture(gestureSettleTimerRef), []);
 
     // Zooms toward a fixed focus point on the container, holding the world point under it still —
     // the one zoom every input path shares, whether the factor came from a wheel delta or a pinch.
     const zoomTowards = useCallback(
         (focusX: number, focusY: number, factor: number) => {
-            const newZoom = Math.max(
-                minZoom,
-                Math.min(maxZoom, zoomRef.current * factor),
-            );
-            const worldX = (focusX - panRef.current.x) / zoomRef.current;
-            const worldY = (focusY - panRef.current.y) / zoomRef.current;
-            panRef.current = {
-                x: focusX - worldX * newZoom,
-                y: focusY - worldY * newZoom,
-            };
+            const newZoom = clampZoom(zoomRef.current * factor, minZoom, maxZoom);
+            panRef.current = panHoldingFocus(panRef.current, zoomRef.current, newZoom, {
+                x: focusX,
+                y: focusY,
+            });
             zoomRef.current = newZoom;
             noteGestureActivity();
             scheduleTransformApply();

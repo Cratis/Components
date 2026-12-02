@@ -5,8 +5,8 @@ import { useId, type ButtonHTMLAttributes, type DragEvent, type HTMLAttributes }
 import { IconDisplay } from '../Common/Icon';
 import type { Icon } from '../Common/Icon';
 import { useRovingTool } from '../Common/ToolbarRovingContext';
-import { useToolbarDragContext } from './ToolbarDragContext';
-import { useToolbarDrawer } from './ToolbarDrawerContext';
+import { useToolbarDragContext, type ToolbarDragContextValue } from './ToolbarDragContext';
+import { useToolbarDrawer, type ToolbarDrawerContextValue } from './ToolbarDrawerContext';
 
 /** Props for the internal labeled tile rendered inside a drawer {@link ToolbarFolder}. */
 export interface ToolbarDrawerTileProps {
@@ -42,6 +42,93 @@ export interface ToolbarDrawerTileProps {
     label?: HTMLAttributes<HTMLSpanElement>;
 }
 
+type ButtonPart = ButtonHTMLAttributes<HTMLButtonElement> | undefined;
+type SpanPart = HTMLAttributes<HTMLSpanElement> | undefined;
+type TileDragHandler = (event: DragEvent<HTMLButtonElement>) => void;
+
+/** An icon is shown unless it is missing or an empty icon-font class. */
+const resolveIcon = (icon: Icon | undefined): Icon | null =>
+    icon !== undefined && icon !== null && (typeof icon !== 'string' || icon.length > 0) ? icon : null;
+
+/** Only a disabled tile with a non-empty reason explains itself. */
+const hasDisabledReason = (disabled: boolean | undefined, disabledReason: string | undefined) =>
+    disabled === true && typeof disabledReason === 'string' && disabledReason.length > 0;
+
+const withPartClassName = (base: string, part: SpanPart) => `${base} ${part?.className ?? ''}`;
+
+/** What a tile class name is built from. */
+interface TileClassNameSource {
+    isDraggable: boolean;
+    active: boolean | undefined;
+    root: ButtonPart;
+    className: string | undefined;
+}
+
+const tileClassName = ({ isDraggable, active, root, className }: TileClassNameSource) =>
+    `toolbar-button toolbar-drawer-tile ${isDraggable ? 'toolbar-button--draggable' : ''} ${active ? 'toolbar-button--active' : ''} ${root?.className ?? ''} ${className ?? ''}`;
+
+/** What describes a tile: its reason while it has one, otherwise the root part's own attributes. */
+interface TileDescriptionSource {
+    hasReason: boolean;
+    reasonId: string;
+    disabledReason: string | undefined;
+    root: ButtonPart;
+}
+
+const tileDescription = ({ hasReason, reasonId, disabledReason, root }: TileDescriptionSource) =>
+    hasReason
+        ? { title: disabledReason, describedBy: reasonId }
+        : { title: root?.title, describedBy: root?.['aria-describedby'] };
+
+/** Everything the drag handlers of a tile report to. */
+interface TileDragSource {
+    isDraggable: boolean;
+    data: unknown;
+    drawer: ToolbarDrawerContextValue | null;
+    dragContext: ToolbarDragContextValue;
+    onDragStart: ToolbarDrawerTileProps['onDragStart'];
+    onDragEnd: ToolbarDrawerTileProps['onDragEnd'];
+}
+
+interface TileDragHandlers {
+    onDragStart?: TileDragHandler;
+    onDragEnd?: TileDragHandler;
+}
+
+/** A tile that cannot drag gets no drag handlers at all. */
+const tileDragHandlers = ({ isDraggable, data, drawer, dragContext, onDragStart, onDragEnd }: TileDragSource): TileDragHandlers => isDraggable ? ({
+    onDragStart: (event) => {
+        event.dataTransfer.setData('application/json', JSON.stringify(data ?? null));
+        event.dataTransfer.effectAllowed = 'copy';
+        drawer?.setDragging(true);
+        onDragStart?.(data, event);
+        dragContext.onItemDragStart?.(data, event);
+    },
+    onDragEnd: (event) => {
+        drawer?.setDragging(false);
+        onDragEnd?.(data, event);
+    },
+}) : {};
+
+const renderTileIcon = (icon: Icon | null, iconPart: SpanPart) =>
+    icon !== null && (
+        <span
+            aria-hidden='true'
+            {...iconPart}
+            className={withPartClassName('toolbar-drawer-tile__icon', iconPart)}
+            data-cratis-part='toolbar-folder-tile-icon'
+        >
+            <IconDisplay icon={icon} className='cratis:text-2xl' />
+        </span>
+    );
+
+const renderTileReason = (hasReason: boolean, reasonId: string, disabledReason: string | undefined) =>
+    hasReason && (
+        <span id={reasonId} className='toolbar-drawer-tile__reason'>
+            {disabledReason}
+        </span>
+    );
+
 /**
  * A labeled drawer tile: a prominent icon with an always-visible title.
  *
@@ -70,21 +157,9 @@ export const ToolbarDrawerTile = ({
     const rovingTool = useRovingTool<HTMLButtonElement>(root?.tabIndex, root?.onFocus);
     const reasonId = useId();
     const isDraggable = draggable && !disabled;
-    const hasReason = disabled === true && typeof disabledReason === 'string' && disabledReason.length > 0;
-    const resolvedIcon = icon !== undefined && icon !== null && (typeof icon !== 'string' || icon.length > 0) ? icon : null;
-
-    const handleDragStart = (event: DragEvent<HTMLButtonElement>) => {
-        event.dataTransfer.setData('application/json', JSON.stringify(data ?? null));
-        event.dataTransfer.effectAllowed = 'copy';
-        drawer?.setDragging(true);
-        onDragStart?.(data, event);
-        dragContext.onItemDragStart?.(data, event);
-    };
-
-    const handleDragEnd = (event: DragEvent<HTMLButtonElement>) => {
-        drawer?.setDragging(false);
-        onDragEnd?.(data, event);
-    };
+    const hasReason = hasDisabledReason(disabled, disabledReason);
+    const description = tileDescription({ hasReason, reasonId, disabledReason, root });
+    const dragHandlers = tileDragHandlers({ isDraggable, data, drawer, dragContext, onDragStart, onDragEnd });
 
     return (
         <button
@@ -92,42 +167,29 @@ export const ToolbarDrawerTile = ({
             {...root}
             {...rovingTool}
             type='button'
-            title={hasReason ? disabledReason : root?.title}
+            title={description.title}
             aria-disabled={disabled || undefined}
-            aria-describedby={hasReason ? reasonId : root?.['aria-describedby']}
+            aria-describedby={description.describedBy}
             onClick={disabled ? undefined : onClick}
             draggable={isDraggable}
-            onDragStart={isDraggable ? handleDragStart : undefined}
-            onDragEnd={isDraggable ? handleDragEnd : undefined}
-            className={`toolbar-button toolbar-drawer-tile ${isDraggable ? 'toolbar-button--draggable' : ''} ${active ? 'toolbar-button--active' : ''} ${root?.className ?? ''} ${className ?? ''}`}
+            onDragStart={dragHandlers.onDragStart}
+            onDragEnd={dragHandlers.onDragEnd}
+            className={tileClassName({ isDraggable, active, root, className })}
             data-cratis-part='toolbar-folder-tile'
             data-item-id={itemId}
             data-disabled={disabled || undefined}
             data-active={active || undefined}
             data-selected={active || undefined}
         >
-            {resolvedIcon !== null && (
-                <span
-                    aria-hidden='true'
-                    {...iconPart}
-                    className={`toolbar-drawer-tile__icon ${iconPart?.className ?? ''}`}
-                    data-cratis-part='toolbar-folder-tile-icon'
-                >
-                    <IconDisplay icon={resolvedIcon} className='cratis:text-2xl' />
-                </span>
-            )}
+            {renderTileIcon(resolveIcon(icon), iconPart)}
             <span
                 {...label}
-                className={`toolbar-drawer-tile__label ${label?.className ?? ''}`}
+                className={withPartClassName('toolbar-drawer-tile__label', label)}
                 data-cratis-part='toolbar-folder-tile-label'
             >
                 {title}
             </span>
-            {hasReason && (
-                <span id={reasonId} className='toolbar-drawer-tile__reason'>
-                    {disabledReason}
-                </span>
-            )}
+            {renderTileReason(hasReason, reasonId, disabledReason)}
         </button>
     );
 };

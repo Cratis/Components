@@ -22,9 +22,10 @@ const Harness = (props: {
     transform?: (values: typeof command) => typeof command | Promise<typeof command>;
     guard?: (values: typeof command) => boolean | Promise<boolean>;
     reportException?: boolean;
+    version?: number;
 }) => {
     const submission = useCommandExecution<typeof command, object>(
-        command, setCommandValues, props.transform, props.guard, props.reportException === false ? undefined : onException,
+        command, setCommandValues, props.transform, props.guard, props.reportException === false ? undefined : onException, props.version,
     );
     run = submission.run;
     isBusy = submission.isSubmitting;
@@ -37,6 +38,9 @@ export const mount = async (props: React.ComponentProps<typeof Harness> = {}) =>
     container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);
+    await act(async () => root.render(React.createElement(Harness, props)));
+};
+export const rerender = async (props: React.ComponentProps<typeof Harness>) => {
     await act(async () => root.render(React.createElement(Harness, props)));
 };
 export const unmount = async () => {

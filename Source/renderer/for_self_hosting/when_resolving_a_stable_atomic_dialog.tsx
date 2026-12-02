@@ -8,7 +8,7 @@ import { expect } from 'chai';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { afterEach, beforeEach, describe, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect as expectMock, it, vi } from 'vitest';
 import type { ButtonProps } from '../../Common/Button';
 import { CratisComponentsProvider } from '../../Common/CratisComponentsProvider';
 import { Dialog, type DialogProps } from '../../Dialogs/Dialog';
@@ -131,7 +131,7 @@ describe('when resolving a stable atomic dialog', () => {
 
         await act(() => lastHost().dismiss('escape'));
 
-        expect(onClose).toHaveBeenCalledWith(DialogResult.Cancelled);
+        expectMock(onClose).toHaveBeenCalledWith(DialogResult.Cancelled);
     });
 
     it('should confirm the dialog through the host footer', async () => {
@@ -140,7 +140,7 @@ describe('when resolving a stable atomic dialog', () => {
 
         await act(() => container.querySelector<HTMLButtonElement>('[data-stub-button="Ok"]')!.click());
 
-        expect(onConfirm).toHaveBeenCalledOnce();
+        expectMock(onConfirm).toHaveBeenCalledOnce();
     });
 
     it('should give every dialog its own host identity and stack tier', async () => {

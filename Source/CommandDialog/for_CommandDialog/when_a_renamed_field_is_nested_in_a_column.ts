@@ -66,7 +66,7 @@ describe('when a renamed field is nested in a column', () => {
         const element = React.createElement(
             CommandDialog,
             {
-                command: TestCommand as unknown as new () => object,
+                command: TestCommand as unknown as new () => TestCommand,
                 visible: true,
                 title: 'Test Dialog',
             },

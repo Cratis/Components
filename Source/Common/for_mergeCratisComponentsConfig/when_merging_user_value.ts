@@ -1,7 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-import { mergeCratisComponentsConfig } from '../CratisComponentsProvider';
+import { mergeCratisComponentsConfig, type CratisComponentsConfig } from '../CratisComponentsProvider';
 
 describe('when merging user value', () => {
     const userPt = { dialog: { root: { className: 'consumer-dialog' } } };
@@ -14,7 +14,7 @@ describe('when merging user value', () => {
             unstyled: true,
             ripple: true,
             pt: userPt,
-        }) as Record<string, unknown>;
+        } as CratisComponentsConfig) as Record<string, unknown>;
     });
 
     it('should return an object when no value is given', () => {

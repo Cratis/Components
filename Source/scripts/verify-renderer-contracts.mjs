@@ -38,13 +38,15 @@ const valueType = (value) => {
 
 const sameJson = (left, right) => JSON.stringify(left) === JSON.stringify(right);
 
+const isObjectLike = (value) => typeof value === 'object' && value !== null;
+
 const resolveReference = (reference) => {
     if (!reference.startsWith('#/'))
         throw new Error(`Unsupported schema reference '${reference}'.`);
     let current = schema;
     for (const encodedSegment of reference.slice(2).split('/')) {
         const segment = encodedSegment.replaceAll('~1', '/').replaceAll('~0', '~');
-        if (!current || typeof current !== 'object' || !Object.hasOwn(current, segment)) {
+        if (!isObjectLike(current) || !Object.hasOwn(current, segment)) {
             throw new Error(`Unresolved schema reference '${reference}'.`);
         }
         current = current[segment];
@@ -52,98 +54,139 @@ const resolveReference = (reference) => {
     return current;
 };
 
-const validate = (candidate, rule, location = '$') => {
-    if (rule.$ref) return validate(candidate, resolveReference(rule.$ref), location);
+/** Prefixes each message with the location it was found at. */
+const problemsAt = (location, messages) =>
+    messages.map((message) => `${location}: ${message}`);
 
-    const problems = [];
-    const add = (message) => problems.push(`${location}: ${message}`);
-    if (rule.type && valueType(candidate) !== rule.type) {
-        add(`expected ${rule.type}, got ${valueType(candidate)}`);
-        return problems;
-    }
+const characterCount = { verb: 'have', unit: 'characters' };
+const itemCount = { verb: 'contain', unit: 'items' };
+const propertyCount = { verb: 'contain', unit: 'properties' };
+
+/** Messages for a size that falls outside its optional `minimum`/`maximum` bounds. */
+function sizeMessages(size, minimum, maximum, { verb, unit }) {
+    const messages = [];
+    if (minimum !== undefined && size < minimum)
+        messages.push(`must ${verb} at least ${minimum} ${unit}`);
+    if (maximum !== undefined && size > maximum)
+        messages.push(`must ${verb} no more than ${maximum} ${unit}`);
+    return messages;
+}
+
+/** `const` and `enum` messages, which apply to every value type. */
+function valueMessages(candidate, rule) {
+    const messages = [];
     if (Object.hasOwn(rule, 'const') && !sameJson(candidate, rule.const))
-        add(`expected ${JSON.stringify(rule.const)}`);
+        messages.push(`expected ${JSON.stringify(rule.const)}`);
     if (rule.enum && !rule.enum.some((value) => sameJson(value, candidate)))
-        add('value is outside the declared enum');
-    if (typeof candidate === 'string') {
-        if (rule.minLength !== undefined && candidate.length < rule.minLength)
-            add(`must have at least ${rule.minLength} characters`);
-        if (rule.maxLength !== undefined && candidate.length > rule.maxLength)
-            add(`must have no more than ${rule.maxLength} characters`);
-        if (rule.pattern && !new RegExp(rule.pattern, 'u').test(candidate))
-            add(`does not match ${rule.pattern}`);
-    }
-    if (Array.isArray(candidate)) {
-        if (rule.minItems !== undefined && candidate.length < rule.minItems)
-            add(`must contain at least ${rule.minItems} items`);
-        if (rule.maxItems !== undefined && candidate.length > rule.maxItems)
-            add(`must contain no more than ${rule.maxItems} items`);
-        if (
-            rule.uniqueItems &&
-            new Set(candidate.map((item) => JSON.stringify(item))).size !==
-                candidate.length
-        )
-            add('items must be unique');
-        if (rule.items)
-            candidate.forEach((item, index) =>
-                problems.push(...validate(item, rule.items, `${location}[${index}]`)),
-            );
-    }
-    if (candidate && typeof candidate === 'object' && !Array.isArray(candidate)) {
-        const keys = Object.keys(candidate);
-        if (rule.minProperties !== undefined && keys.length < rule.minProperties)
-            add(`must contain at least ${rule.minProperties} properties`);
-        if (rule.maxProperties !== undefined && keys.length > rule.maxProperties)
-            add(`must contain no more than ${rule.maxProperties} properties`);
-        for (const required of rule.required ?? []) {
-            if (!Object.hasOwn(candidate, required))
-                add(`missing required property '${required}'`);
-        }
-        for (const key of keys) {
-            if (rule.propertyNames)
-                problems.push(
-                    ...validate(
-                        key,
-                        rule.propertyNames,
-                        `${location}.${key} (property name)`,
-                    ),
-                );
-            const propertyRule =
-                rule.properties && Object.hasOwn(rule.properties, key)
-                    ? rule.properties[key]
-                    : undefined;
-            if (propertyRule) {
-                problems.push(
-                    ...validate(candidate[key], propertyRule, `${location}.${key}`),
-                );
-            } else if (rule.additionalProperties === false) {
-                add(`unknown property '${key}'`);
-            } else if (
-                rule.additionalProperties &&
-                typeof rule.additionalProperties === 'object'
-            ) {
-                problems.push(
-                    ...validate(
-                        candidate[key],
-                        rule.additionalProperties,
-                        `${location}.${key}`,
-                    ),
-                );
-            }
-        }
-    }
-    for (const nested of rule.allOf ?? [])
-        problems.push(...validate(candidate, nested, location));
-    if (rule.if && validate(candidate, rule.if, location).length === 0 && rule.then)
-        problems.push(...validate(candidate, rule.then, location));
-    if (rule.oneOf) {
-        const matches = rule.oneOf.filter(
-            (option) => validate(candidate, option, location).length === 0,
-        ).length;
-        if (matches !== 1) add(`must match exactly one alternative, matched ${matches}`);
-    }
-    return problems;
-};
+        messages.push('value is outside the declared enum');
+    return messages;
+}
+
+function stringProblems(candidate, rule, location) {
+    if (typeof candidate !== 'string') return [];
+    const messages = sizeMessages(
+        candidate.length,
+        rule.minLength,
+        rule.maxLength,
+        characterCount,
+    );
+    if (rule.pattern && !new RegExp(rule.pattern, 'u').test(candidate))
+        messages.push(`does not match ${rule.pattern}`);
+    return problemsAt(location, messages);
+}
+
+const hasDuplicateItems = (items) =>
+    new Set(items.map((item) => JSON.stringify(item))).size !== items.length;
+
+function arrayProblems(candidate, rule, location) {
+    if (!Array.isArray(candidate)) return [];
+    const messages = sizeMessages(
+        candidate.length,
+        rule.minItems,
+        rule.maxItems,
+        itemCount,
+    );
+    if (rule.uniqueItems && hasDuplicateItems(candidate)) messages.push('items must be unique');
+    const itemProblems = rule.items
+        ? candidate.flatMap((item, index) =>
+              validate(item, rule.items, `${location}[${index}]`),
+          )
+        : [];
+    return [...problemsAt(location, messages), ...itemProblems];
+}
+
+const declaredPropertyRule = (rule, key) =>
+    rule.properties && Object.hasOwn(rule.properties, key)
+        ? rule.properties[key]
+        : undefined;
+
+/** Problems with one property's value, under its declared or additional-properties rule. */
+function propertyValueProblems(candidate, rule, key, location) {
+    const propertyRule = declaredPropertyRule(rule, key);
+    if (propertyRule) return validate(candidate[key], propertyRule, `${location}.${key}`);
+    if (rule.additionalProperties === false) return [`${location}: unknown property '${key}'`];
+    if (isObjectLike(rule.additionalProperties))
+        return validate(candidate[key], rule.additionalProperties, `${location}.${key}`);
+    return [];
+}
+
+function propertyProblems(candidate, rule, key, location) {
+    const nameProblems = rule.propertyNames
+        ? validate(key, rule.propertyNames, `${location}.${key} (property name)`)
+        : [];
+    return [...nameProblems, ...propertyValueProblems(candidate, rule, key, location)];
+}
+
+function objectProblems(candidate, rule, location) {
+    if (valueType(candidate) !== 'object') return [];
+    const keys = Object.keys(candidate);
+    const messages = [
+        ...sizeMessages(
+            keys.length,
+            rule.minProperties,
+            rule.maxProperties,
+            propertyCount,
+        ),
+        ...(rule.required ?? [])
+            .filter((required) => !Object.hasOwn(candidate, required))
+            .map((required) => `missing required property '${required}'`),
+    ];
+    return [
+        ...problemsAt(location, messages),
+        ...keys.flatMap((key) => propertyProblems(candidate, rule, key, location)),
+    ];
+}
+
+function conditionalProblems(candidate, rule, location) {
+    if (!rule.if) return [];
+    const conditionHolds = validate(candidate, rule.if, location).length === 0;
+    return conditionHolds && rule.then ? validate(candidate, rule.then, location) : [];
+}
+
+function oneOfProblems(candidate, rule, location) {
+    if (!rule.oneOf) return [];
+    const matches = rule.oneOf.filter(
+        (option) => validate(candidate, option, location).length === 0,
+    ).length;
+    return matches === 1
+        ? []
+        : [`${location}: must match exactly one alternative, matched ${matches}`];
+}
+
+function validate(candidate, rule, location = '$') {
+    if (rule.$ref) return validate(candidate, resolveReference(rule.$ref), location);
+    if (rule.type && valueType(candidate) !== rule.type)
+        return [`${location}: expected ${rule.type}, got ${valueType(candidate)}`];
+    return [
+        ...problemsAt(location, valueMessages(candidate, rule)),
+        ...stringProblems(candidate, rule, location),
+        ...arrayProblems(candidate, rule, location),
+        ...objectProblems(candidate, rule, location),
+        ...(rule.allOf ?? []).flatMap((nested) => validate(candidate, nested, location)),
+        ...conditionalProblems(candidate, rule, location),
+        ...oneOfProblems(candidate, rule, location),
+    ];
+}
 
 const validManifest = {
     kind: 'ui-adapter',

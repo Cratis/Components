@@ -17,7 +17,9 @@ export interface CanvasControlsLabels {
     toggleMinimap?: string;
     /** Tooltip for the zoom-out button. */
     zoomOut?: string;
-    /** Tooltip for the zoom-percentage button that resets zoom to 100%. */
+    /** Tooltip for the zoom-percentage button that resets zoom to 100%. Its accessible name is this
+     *  label followed by the visible percentage (for example "Reset Zoom, 100%"), so the name always
+     *  contains the button's visible text. */
     resetZoom?: string;
     /** Tooltip for the zoom-in button. */
     zoomIn?: string;
@@ -108,6 +110,97 @@ export interface CanvasControlsProps {
     disableGlass?: boolean;
 }
 
+const ICON_BUTTON_CLASS = 'canvas-controls-icon-btn cratis:flex cratis:items-center cratis:justify-center cratis:w-9 cratis:h-9 cratis:rounded-lg cratis:cursor-pointer cratis:select-none';
+
+const DEFAULT_LABELS: Readonly<Required<CanvasControlsLabels>> = {
+    toggleMinimap: 'Toggle minimap',
+    zoomOut: 'Zoom Out',
+    resetZoom: 'Reset Zoom',
+    zoomIn: 'Zoom In',
+    help: 'Help',
+};
+
+const DEFAULT_ICONS: Readonly<Record<keyof CanvasControlsIcons, () => React.ReactNode>> = {
+    toggleMinimap: () => <FaMap className='cratis:text-base' aria-hidden='true' />,
+    zoomOut: () => <FaMinus className='cratis:text-base' aria-hidden='true' />,
+    zoomIn: () => <FaPlus className='cratis:text-base' aria-hidden='true' />,
+    help: () => <FaCircleQuestion className='cratis:text-base' aria-hidden='true' />,
+};
+
+/** The labels with every unset field filled in; the help title wins over the help label. */
+function resolveLabels(labels: CanvasControlsLabels | undefined, helpTitle: string | undefined): Readonly<Required<CanvasControlsLabels>> {
+    const label = (key: keyof CanvasControlsLabels) => labels?.[key] ?? DEFAULT_LABELS[key];
+    return {
+        toggleMinimap: label('toggleMinimap'),
+        zoomOut: label('zoomOut'),
+        resetZoom: label('resetZoom'),
+        zoomIn: label('zoomIn'),
+        help: helpTitle ?? label('help'),
+    };
+}
+
+/** The replacement glyph for a button, or the built-in one when none is given. */
+function resolveIcon(icons: CanvasControlsIcons | undefined, key: keyof CanvasControlsIcons): React.ReactNode {
+    return icons?.[key] ?? DEFAULT_ICONS[key]();
+}
+
+// A host that overlays part of the canvas (a side panel, a drawer) publishes how far it reaches in
+// through --canvas-viewport-left/right, and the bar steps aside by the inset at its own edge. A host
+// that already moves the canvas out of the way turns this off, or the bar would move twice.
+function controlBarPosition(placement: CanvasControlsProps['placement'], followViewportInsets: boolean): { alignClass: string; style: React.CSSProperties } {
+    const edge = placement === 'bottom-right' ? 'right' : 'left';
+    const inset = followViewportInsets ? `calc(1rem + var(--canvas-viewport-${edge}, 0px))` : '1rem';
+    const transition = `${edge} 0.25s cubic-bezier(0.4, 0, 0.2, 1)`;
+    return edge === 'right'
+        ? { alignClass: 'cratis:items-end', style: { right: inset, transition } }
+        : { alignClass: 'cratis:items-start', style: { left: inset, transition } };
+}
+
+// The content marker is only set when the glass surface exists: with the plain pill nothing refracts
+// this subtree, and the marker would make every zoom-label update trigger a whole-page content-layer capture.
+function glassAttributes(usesPlainSurface: boolean, contentCaptureAttribute: string | undefined): Record<string, string> {
+    return {
+        className: `canvas-controls-glass${usesPlainSurface ? ' canvas-controls-glass--plain' : ''}`,
+        ...(!usesPlainSurface && contentCaptureAttribute ? { [contentCaptureAttribute]: 'true' } : {}),
+    };
+}
+
+// Poll the live zoom for the readout — only this small component re-renders, never the canvas.
+function useZoomReadout(getZoom: () => number): readonly [number, () => void] {
+    const [displayZoom, setDisplayZoom] = useState(getZoom);
+
+    useEffect(() => {
+        const timer = setInterval(() => {
+            setDisplayZoom((previous) => {
+                const current = getZoom();
+                return current === previous ? previous : current;
+            });
+        }, ZOOM_READOUT_POLL_MS);
+        return () => clearInterval(timer);
+    }, [getZoom]);
+
+    return [displayZoom, () => setDisplayZoom(getZoom())];
+}
+
+interface ControlIconButtonProps {
+    label: string;
+    onClick: () => void;
+    active?: boolean;
+    children: React.ReactNode;
+}
+
+const ControlIconButton = ({ label, onClick, active = false, children }: ControlIconButtonProps) => (
+    <button
+        type='button'
+        title={label}
+        aria-label={label}
+        className={`${ICON_BUTTON_CLASS}${active ? ' canvas-controls-icon-btn--active' : ''}`}
+        onClick={onClick}
+    >
+        {children}
+    </button>
+);
+
 /** Zoom, minimap, and optional help controls for a {@link Canvas}. */
 export const CanvasControls: React.FC<CanvasControlsProps> = ({
     getZoom,
@@ -131,45 +224,16 @@ export const CanvasControls: React.FC<CanvasControlsProps> = ({
     disableGlass = false,
 }) => {
     const [minimapOpen, setMinimapOpen] = useState(false);
-    const [displayZoom, setDisplayZoom] = useState(getZoom);
-    const alignClass = placement === 'bottom-right' ? 'cratis:items-end' : 'cratis:items-start';
-
-    // A host that overlays part of the canvas (a side panel, a drawer) publishes how far it reaches in
-    // through --canvas-viewport-left/right, and the bar steps aside by the inset at its own edge. A host
-    // that already moves the canvas out of the way turns this off, or the bar would move twice.
-    const alignStyle: React.CSSProperties =
-        placement === 'bottom-right'
-            ? {
-                  right: followViewportInsets
-                      ? 'calc(1rem + var(--canvas-viewport-right, 0px))'
-                      : '1rem',
-                  transition: 'right 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
-              }
-            : {
-                  left: followViewportInsets
-                      ? 'calc(1rem + var(--canvas-viewport-left, 0px))'
-                      : '1rem',
-                  transition: 'left 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
-              };
-
-    // Poll the live zoom for the readout — only this small component re-renders, never the canvas.
-    useEffect(() => {
-        const timer = setInterval(() => {
-            setDisplayZoom((previous) => {
-                const current = getZoom();
-                return current === previous ? previous : current;
-            });
-        }, ZOOM_READOUT_POLL_MS);
-        return () => clearInterval(timer);
-    }, [getZoom]);
-
-    const refreshDisplayZoom = () => setDisplayZoom(getZoom());
+    const [displayZoom, refreshDisplayZoom] = useZoomReadout(getZoom);
+    const zoomPercent = Math.round(displayZoom * 100);
+    const { alignClass, style } = controlBarPosition(placement, followViewportInsets);
+    const text = resolveLabels(labels, helpTitle);
     const usesPlainSurface = disableGlass || !glassSurface;
 
     return (
         <div
             className={`cratis:absolute cratis:bottom-4 ${alignClass} cratis:z-10 cratis:flex cratis:flex-col cratis:gap-2`}
-            style={alignStyle}
+            style={style}
             onPointerDown={(e) => e.stopPropagation()}
         >
             {/* Minimap panel — pops up above the bar */}
@@ -184,95 +248,58 @@ export const CanvasControls: React.FC<CanvasControlsProps> = ({
             )}
 
             {/* Control bar - on a glass surface like every other toolbar (a cheap backdrop-filter pill on
-                large boards, where a full-scene glass capture would stall interaction). The content marker
-                is only set when the glass surface exists: with the plain pill nothing refracts this
-                subtree, and the marker would make every zoom-label update trigger a whole-page
-                content-layer capture. */}
-            <div
-                className={`canvas-controls-glass${usesPlainSurface ? ' canvas-controls-glass--plain' : ''}`}
-                {...(!usesPlainSurface && contentCaptureAttribute
-                    ? { [contentCaptureAttribute]: 'true' }
-                    : {})}
-            >
+                large boards, where a full-scene glass capture would stall interaction). */}
+            <div {...glassAttributes(usesPlainSurface, contentCaptureAttribute)}>
                 {!usesPlainSurface && glassSurface}
                 <div className='canvas-controls-bar cratis:inline-flex cratis:flex-row cratis:items-center cratis:gap-1 cratis:px-2 cratis:py-1.5 cratis:rounded-2xl'>
                     {showMinimapToggle && (
                         <>
-                            <button
-                                type='button'
-                                title={labels?.toggleMinimap ?? 'Toggle minimap'}
-                                aria-label={labels?.toggleMinimap ?? 'Toggle minimap'}
-                                className={`canvas-controls-icon-btn cratis:flex cratis:items-center cratis:justify-center cratis:w-9 cratis:h-9 cratis:rounded-lg cratis:cursor-pointer cratis:select-none${minimapOpen ? ' canvas-controls-icon-btn--active' : ''}`}
-                                onClick={() => setMinimapOpen((v) => !v)}
-                            >
-                                {icons?.toggleMinimap ?? (
-                                    <FaMap className='cratis:text-base' aria-hidden='true' />
-                                )}
-                            </button>
+                            <ControlIconButton label={text.toggleMinimap} active={minimapOpen} onClick={() => setMinimapOpen((v) => !v)}>
+                                {resolveIcon(icons, 'toggleMinimap')}
+                            </ControlIconButton>
                             <span className='canvas-controls-separator' />
                         </>
                     )}
 
                     {/* Zoom controls */}
-                    <button
-                        type='button'
-                        title={labels?.zoomOut ?? 'Zoom Out'}
-                        aria-label={labels?.zoomOut ?? 'Zoom Out'}
-                        className='canvas-controls-icon-btn cratis:flex cratis:items-center cratis:justify-center cratis:w-9 cratis:h-9 cratis:rounded-lg cratis:cursor-pointer cratis:select-none'
+                    <ControlIconButton
+                        label={text.zoomOut}
                         onClick={() => {
                             onZoomOut();
                             refreshDisplayZoom();
                         }}
                     >
-                        {icons?.zoomOut ?? (
-                            <FaMinus className='cratis:text-base' aria-hidden='true' />
-                        )}
-                    </button>
+                        {resolveIcon(icons, 'zoomOut')}
+                    </ControlIconButton>
                     <button
                         type='button'
-                        title={labels?.resetZoom ?? 'Reset Zoom'}
-                        aria-label={labels?.resetZoom ?? 'Reset Zoom'}
+                        title={text.resetZoom}
+                        aria-label={`${text.resetZoom}, ${zoomPercent}%`}
                         onClick={() => {
                             onZoomReset();
                             refreshDisplayZoom();
                         }}
                         className='canvas-controls-zoom-btn cratis:flex cratis:items-center cratis:justify-center cratis:h-9 cratis:min-w-[3.25rem] cratis:px-1.5 cratis:rounded-lg cratis:text-xs cratis:font-semibold cratis:cursor-pointer cratis:select-none cratis:tabular-nums'
                     >
-                        {Math.round(displayZoom * 100)}%
+                        {zoomPercent}%
                     </button>
-                    <button
-                        type='button'
-                        title={labels?.zoomIn ?? 'Zoom In'}
-                        aria-label={labels?.zoomIn ?? 'Zoom In'}
-                        className='canvas-controls-icon-btn cratis:flex cratis:items-center cratis:justify-center cratis:w-9 cratis:h-9 cratis:rounded-lg cratis:cursor-pointer cratis:select-none'
+                    <ControlIconButton
+                        label={text.zoomIn}
                         onClick={() => {
                             onZoomIn();
                             refreshDisplayZoom();
                         }}
                     >
-                        {icons?.zoomIn ?? (
-                            <FaPlus className='cratis:text-base' aria-hidden='true' />
-                        )}
-                    </button>
+                        {resolveIcon(icons, 'zoomIn')}
+                    </ControlIconButton>
 
                     {/* Help - only where there is something to explain; a button that does nothing is worse than none. */}
                     {onHelp && (
                         <>
                             <span className='canvas-controls-separator' />
-                            <button
-                                type='button'
-                                title={helpTitle ?? labels?.help ?? 'Help'}
-                                aria-label={helpTitle ?? labels?.help ?? 'Help'}
-                                className='canvas-controls-icon-btn cratis:flex cratis:items-center cratis:justify-center cratis:w-9 cratis:h-9 cratis:rounded-lg cratis:cursor-pointer cratis:select-none'
-                                onClick={onHelp}
-                            >
-                                {icons?.help ?? (
-                                    <FaCircleQuestion
-                                        className='cratis:text-base'
-                                        aria-hidden='true'
-                                    />
-                                )}
-                            </button>
+                            <ControlIconButton label={text.help} onClick={onHelp}>
+                                {resolveIcon(icons, 'help')}
+                            </ControlIconButton>
                         </>
                     )}
                 </div>

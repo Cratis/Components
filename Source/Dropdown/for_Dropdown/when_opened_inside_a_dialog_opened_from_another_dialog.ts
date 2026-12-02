@@ -54,6 +54,7 @@ describe('when a dropdown is opened inside a dialog opened from another dialog',
                         title: 'First dialog',
                         visible: true,
                         buttons: null,
+                        children: undefined,
                     }),
                     React.createElement(Dialog, {
                         title: 'Second dialog',

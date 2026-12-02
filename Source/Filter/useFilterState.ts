@@ -8,6 +8,7 @@ import type {
     RangeValues,
     CustomFilterValues,
 } from './types';
+import { setOwn } from './ownEntries';
 import { buildFilterValues, buildRangeValues } from './utils';
 
 /**
@@ -38,6 +39,47 @@ export interface UseFilterStateResult {
     /** Called when a custom editor's value changes. */
     handleCustomValueChange: (filterKey: string, value: unknown) => void;
 }
+
+/** Selections made for filters that still exist survive a change of filter definitions. */
+const carryFilterValues = (previous: FilterValues, filters: FilterDefinition[] | undefined): FilterValues => {
+    const next = buildFilterValues(filters);
+    filters?.forEach((filter) => {
+        if (Object.hasOwn(previous, filter.key) && previous[filter.key]) {
+            setOwn(next, filter.key, new Set(previous[filter.key]));
+        }
+    });
+    return next;
+};
+
+/** Ranges chosen for numeric filters that still exist survive a change of filter definitions. */
+const carryRangeValues = (previous: RangeValues, filters: FilterDefinition[] | undefined): RangeValues => {
+    const next = buildRangeValues(filters);
+    filters?.forEach((filter) => {
+        if (filter.type === 'number' && Object.hasOwn(previous, filter.key)) {
+            setOwn(next, filter.key, previous[filter.key]);
+        }
+    });
+    return next;
+};
+
+/** The expanded filter stays expanded while it exists; otherwise the first filter takes over. */
+const resolveExpandedFilterKey = (current: string | null, filters: FilterDefinition[]): string | null =>
+    current && filters.some((f) => f.key === current) ? current : filters[0]?.key ?? null;
+
+/** Multi-select filters toggle one option; single-select filters hold at most the option last chosen. */
+const toggleOption = (selection: Set<string>, optionKey: string, multi: boolean): Set<string> => {
+    const isSelected = selection.has(optionKey);
+    if (!multi) selection.clear();
+    if (isSelected) {
+        selection.delete(optionKey);
+    } else {
+        selection.add(optionKey);
+    }
+    return selection;
+};
+
+const selectionOf = (values: FilterValues, filterKey: string) =>
+    new Set(Object.hasOwn(values, filterKey) ? values[filterKey] ?? [] : []);
 
 /**
  * State management hook for the standalone FilterPanel.
@@ -73,27 +115,8 @@ export function useFilterState(
         if (filterKeys === prevFilterKeysRef.current) return;
         prevFilterKeysRef.current = filterKeys;
 
-        setFilterValues((prev) => {
-            const next = buildFilterValues(filters);
-            if (!filters) return next;
-            filters.forEach((filter) => {
-                if (prev[filter.key]) {
-                    next[filter.key] = new Set(prev[filter.key]);
-                }
-            });
-            return next;
-        });
-
-        setRangeValues((prev) => {
-            const next = buildRangeValues(filters);
-            if (!filters) return next;
-            filters.forEach((filter) => {
-                if (filter.type === 'number' && filter.key in prev) {
-                    next[filter.key] = prev[filter.key];
-                }
-            });
-            return next;
-        });
+        setFilterValues((prev) => carryFilterValues(prev, filters));
+        setRangeValues((prev) => carryRangeValues(prev, filters));
     }, [filterKeys, filters]);
 
     useEffect(() => {
@@ -101,36 +124,15 @@ export function useFilterState(
             setExpandedFilterKey(null);
             return;
         }
-        setExpandedFilterKey((current) => {
-            if (current && filters.some((f) => f.key === current)) return current;
-            return filters[0]?.key ?? null;
-        });
+        setExpandedFilterKey((current) => resolveExpandedFilterKey(current, filters));
     }, [filterKeys, filters]);
 
     const handleToggleFilter = useCallback(
         (filterKey: string, optionKey: string, multi: boolean) => {
-            setFilterValues((prev) => {
-                const next: FilterValues = { ...prev };
-                const current = new Set(prev[filterKey] ?? []);
-
-                if (multi) {
-                    if (current.has(optionKey)) {
-                        current.delete(optionKey);
-                    } else {
-                        current.add(optionKey);
-                    }
-                } else {
-                    if (current.has(optionKey)) {
-                        current.clear();
-                    } else {
-                        current.clear();
-                        current.add(optionKey);
-                    }
-                }
-
-                next[filterKey] = current;
-                return next;
-            });
+            setFilterValues((prev) => ({
+                ...prev,
+                [filterKey]: toggleOption(selectionOf(prev, filterKey), optionKey, multi),
+            }));
         },
         [],
     );

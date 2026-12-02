@@ -11,6 +11,6 @@ describe('when validating a name that starts with a digit', () => {
     });
 
     it('should return an identifier format error', () => {
-        result.should.equal('Property name must start with a letter or underscore and contain only letters, numbers, and underscores');
+        result!.should.equal('Property name must start with a letter or underscore and contain only letters, numbers, and underscores');
     });
 });

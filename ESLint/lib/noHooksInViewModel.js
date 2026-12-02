@@ -1,16 +1,26 @@
+// Copyright (c) Cratis. All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the project root for full license information.
+
 const HOOK_IDENTIFIER = /^use[A-Z0-9]/;
 // Matches a `.use(...)` / `.useSuspense(...)` / `.useChangeStream(...)` member call — the
 // shape of a generated Arc query/command proxy hook — as well as bare `useX()` hooks.
 const HOOK_MEMBER = /^use([A-Z0-9]|$)/;
 
+// `@injectable` and `@di.injectable` both name `injectable`.
+const isStaticIdentifierMember = (node) =>
+    node.type === 'MemberExpression' && !node.computed && node.property?.type === 'Identifier';
+
+const nameOfDecorator = (node) => {
+    if (node?.type === 'Identifier') return node.name;
+    if (node && isStaticIdentifierMember(node)) return node.property.name;
+    return undefined;
+};
+
 const decoratorName = (decorator) => {
     const expression = decorator.expression;
     if (!expression) return undefined;
-    if (expression.type === 'Identifier') return expression.name;
-    if (expression.type === 'CallExpression' && expression.callee?.type === 'Identifier') {
-        return expression.callee.name;
-    }
-    return undefined;
+    if (expression.type === 'CallExpression') return nameOfDecorator(expression.callee);
+    return nameOfDecorator(expression);
 };
 
 const hasInjectableDecorator = (classNode) => {
@@ -18,33 +28,70 @@ const hasInjectableDecorator = (classNode) => {
     return decorators.some((decorator) => decoratorName(decorator) === 'injectable');
 };
 
+const isIdentifierMember = (callee) =>
+    callee.type === 'MemberExpression' && callee.property?.type === 'Identifier';
+
 const isHookCall = (node) => {
     const callee = node.callee;
     if (!callee) return false;
     if (callee.type === 'Identifier') return HOOK_IDENTIFIER.test(callee.name);
-    if (callee.type === 'MemberExpression' && callee.property?.type === 'Identifier' && !callee.computed) {
-        return HOOK_MEMBER.test(callee.property.name);
-    }
-    return false;
+    return isIdentifierMember(callee) && !callee.computed && HOOK_MEMBER.test(callee.property.name);
 };
+
+const classTypes = new Set(['ClassDeclaration', 'ClassExpression']);
+
+const isNode = (node) => Boolean(node) && typeof node.type === 'string';
+
+// The values under every key except the parent link, with arrays flattened in order.
+const childrenOf = (node) =>
+    Object.keys(node)
+        .filter((key) => key !== 'parent')
+        .flatMap((key) => (Array.isArray(node[key]) ? node[key] : [node[key]]));
 
 // Walk a class body for hook calls, without descending into a nested class (a different
 // subject) — but still descend through the view model's own methods and getters.
 const forEachHookCall = (node, visit) => {
-    if (!node || typeof node.type !== 'string') return;
-    if (node.type === 'ClassDeclaration' || node.type === 'ClassExpression') return;
+    if (!isNode(node) || classTypes.has(node.type)) return;
     if (node.type === 'CallExpression' && isHookCall(node)) {
         visit(node);
     }
-    for (const key of Object.keys(node)) {
-        if (key === 'parent') continue;
-        const child = node[key];
-        if (Array.isArray(child)) {
-            for (const item of child) forEachHookCall(item, visit);
-        } else {
-            forEachHookCall(child, visit);
-        }
-    }
+    for (const child of childrenOf(node)) forEachHookCall(child, visit);
+};
+
+const nameOfCallee = (callee) => {
+    if (!callee) return undefined;
+    if (callee.type === 'Identifier') return callee.name;
+    if (isIdentifierMember(callee)) return callee.property.name;
+    return undefined;
+};
+
+const hookName = (node) => {
+    const callee = node.callee;
+    if (callee.type === 'Identifier') return callee.name;
+    if (isIdentifierMember(callee)) return `.${callee.property.name}`;
+    return 'hook';
+};
+
+const isViewModelName = (name, registeredViewModels) =>
+    /ViewModel$/.test(name) || registeredViewModels.has(name);
+
+// The variable an anonymous class expression is assigned to (`const FooViewModel = class { }`).
+const isDeclaratorInitializer = (node) => {
+    const parent = node.parent;
+    return parent?.type === 'VariableDeclarator' && parent.init === node;
+};
+
+const assignedName = (classNode) => {
+    if (classNode.type !== 'ClassExpression' || !isDeclaratorInitializer(classNode)) return undefined;
+    const id = classNode.parent.id;
+    return id?.type === 'Identifier' ? id.name : undefined;
+};
+
+// A view model is named `*ViewModel`, decorated with `@injectable`, or registered via `withViewModel`.
+const isViewModel = (classNode, registeredViewModels) => {
+    const names = [classNode.id?.name, assignedName(classNode)];
+    if (names.some((name) => name && isViewModelName(name, registeredViewModels))) return true;
+    return hasInjectableDecorator(classNode);
 };
 
 // Forbid React hooks (including generated Arc proxies' `.use()`) inside a class that is a
@@ -69,26 +116,12 @@ export const noHooksInViewModel = {
         const registeredViewModels = new Set();
         const classNodes = [];
 
-        const nameOfCallee = (callee) => {
-            if (!callee) return undefined;
-            if (callee.type === 'Identifier') return callee.name;
-            if (callee.type === 'MemberExpression' && callee.property?.type === 'Identifier') {
-                return callee.property.name;
-            }
-            return undefined;
-        };
-
-        const hookName = (node) => {
-            const callee = node.callee;
-            if (callee.type === 'Identifier') return callee.name;
-            if (callee.type === 'MemberExpression' && callee.property?.type === 'Identifier') {
-                return `.${callee.property.name}`;
-            }
-            return 'hook';
-        };
-
         const collectClass = (node) => {
             classNodes.push(node);
+        };
+
+        const report = (call) => {
+            context.report({ node: call, messageId: 'noHook', data: { name: hookName(call) } });
         };
 
         return {
@@ -103,16 +136,7 @@ export const noHooksInViewModel = {
             ClassExpression: collectClass,
             'Program:exit'() {
                 for (const classNode of classNodes) {
-                    const name = classNode.id?.name;
-                    const isViewModel =
-                        (name && /ViewModel$/.test(name)) ||
-                        hasInjectableDecorator(classNode) ||
-                        (name && registeredViewModels.has(name));
-                    if (!isViewModel) continue;
-
-                    forEachHookCall(classNode.body, (call) => {
-                        context.report({ node: call, messageId: 'noHook', data: { name: hookName(call) } });
-                    });
+                    if (isViewModel(classNode, registeredViewModels)) forEachHookCall(classNode.body, report);
                 }
             },
         };

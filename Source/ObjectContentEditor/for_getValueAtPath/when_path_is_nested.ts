@@ -13,6 +13,6 @@ describe('when getting a nested value', () => {
     });
 
     it('should return the deeply nested value', () => {
-        result.should.equal('Oslo');
+        result!.should.equal('Oslo');
     });
 });

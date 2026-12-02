@@ -5,9 +5,10 @@
 
 import { act } from 'react';
 import { afterEach, beforeEach, describe, it } from 'vitest';
+import type { Json } from '../../types/JsonSchema';
 import { an_editor } from './given/an_editor';
 
-const object = {
+const object: { [key: string]: Json } = {
     details: { name: 'Example Project', nested: { count: 2 } },
     values: ['Sample', 0, false, null, ['Nested']],
     records: [{ name: 'First', details: {} }, { name: 'Second', details: {}, extra: 'Hidden' }],

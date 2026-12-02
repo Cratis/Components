@@ -1,7 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-import type { MouseEventHandler, ReactNode, Ref } from 'react';
+import type { CSSProperties, MouseEventHandler, ReactNode, Ref } from 'react';
 import { Button as ComboBoxButton, Input } from 'react-aria-components/ComboBox';
 import { classNames } from '../ClassNames/classNames';
 import { asReactAriaButtonProps } from '../Common/reactAriaProps';
@@ -21,6 +21,8 @@ interface DropdownRootProps {
     children: ReactNode;
 }
 
+const rootStyle = (pt: DropdownParts, style: DropdownProps['style']): CSSProperties => ({ ...pt?.root?.style, ...pt?.select?.style, ...style });
+
 /** The root element every dropdown variant renders; the parts differ only in what they hold. */
 export const DropdownRoot = ({ pt, className, style, onBlur, invalid, disabled, open, selected, children }: DropdownRootProps) => (
     <span
@@ -32,7 +34,7 @@ export const DropdownRoot = ({ pt, className, style, onBlur, invalid, disabled, 
         data-disabled={disabled || undefined}
         data-open={open || undefined}
         data-selected={selected || undefined}
-        style={{ ...pt?.root?.style, ...pt?.select?.style, ...style }}
+        style={rootStyle(pt, style)}
         onBlur={onBlur}
     >
         {children}
@@ -73,6 +75,10 @@ interface DropdownFilterInputProps {
     open: boolean;
 }
 
+const filterClassName = (pt: DropdownParts) => classNames('cratis-dropdown__filter', pt?.input?.className, pt?.filter?.className);
+
+const filterStyle = (pt: DropdownParts): CSSProperties => ({ ...pt?.input?.style, ...pt?.filter?.style });
+
 export const DropdownFilterInput = ({ pt, inputRef, id, placeholder, tabIndex, invalid, disabled, open }: DropdownFilterInputProps) => (
     <Input
         {...pt?.filter}
@@ -81,8 +87,8 @@ export const DropdownFilterInput = ({ pt, inputRef, id, placeholder, tabIndex, i
         placeholder={placeholder}
         tabIndex={tabIndex}
         aria-invalid={flag(invalid)}
-        className={classNames('cratis-dropdown__filter', pt?.input?.className, pt?.filter?.className)}
-        style={{ ...pt?.input?.style, ...pt?.filter?.style }}
+        className={filterClassName(pt)}
+        style={filterStyle(pt)}
         data-cratis-part='filter'
         data-disabled={disabled || undefined}
         data-invalid={invalid || undefined}

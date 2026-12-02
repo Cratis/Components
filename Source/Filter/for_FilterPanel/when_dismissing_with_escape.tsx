@@ -13,7 +13,7 @@ let container: HTMLDivElement;
 let root: Root;
 let anchor: HTMLButtonElement;
 let outside: HTMLButtonElement;
-let onClose: ReturnType<typeof vi.fn>;
+let onClose: ReturnType<typeof vi.fn<() => void>>;
 
 beforeEach(async () => {
     (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -21,7 +21,7 @@ beforeEach(async () => {
     document.body.append(container);
     root = createRoot(container);
     const anchorRef = createRef<HTMLButtonElement>();
-    onClose = vi.fn();
+    onClose = vi.fn<() => void>();
     await act(async () => {
         root.render(<>
             <button ref={anchorRef}>Filters</button>

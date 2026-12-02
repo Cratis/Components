@@ -159,6 +159,42 @@ Transform command values before execution. `onBeforeExecute` receives the curren
 
 It runs only after the user clicks confirm, so it cannot make an invalid form valid. Seed required values through `initialValues`, as described in [Initialize command values](index.md#initialize-command-values). If the callback returns nothing, `CommandDialog` keeps the current values and logs a warning.
 
+If the form values change while an async `onBeforeExecute` is still pending, its result is discarded: nothing is written back and the command does not run, so the newer values are never overwritten. The user confirms again to submit them.
+
+## Submitting Through `formRef`
+
+`formRef.current.execute()` runs the dialog's own submission, the one the confirm button runs. `StepperCommandDialog` behaves the same.
+
+A call that submits:
+
+- Runs `onBeforeExecute`, then `confirmBeforeExecute`, then the command.
+- Shares the dialog's busy state with the confirm button.
+- Invokes the result callbacks: `onSuccess` on success, and `onFailed`, `onException`, `onUnauthorized` and `onValidationFailure` as they apply to a failed result.
+- Closes the dialog with `DialogResult.Ok` on success, on the same terms as the confirm button: `onConfirm` or `onClose` can still keep it open.
+
+Because a successful `execute()` already closes the dialog, do not call `closeDialog` yourself afterwards. The dialog has closed with `DialogResult.Ok` and no response value by then, so a value passed to a second `closeDialog` call is lost.
+
+The promise resolves with the command result whenever the command ran, whether it succeeded or failed. It also resolves, with a result whose `isSuccess` is `false`, when the command did not run:
+
+| Situation | Resolved result | Callbacks |
+| --- | --- | --- |
+| A custom field error is set (`setCustomFieldError`, or a message returned from `onFieldValidate`), including one set in the same event just before `execute()` or by `onBeforeExecute` | `isValid` is `false`; `validationResults` holds one error per field with a message; the form's `commandResult` holds it too. The same-event, transform-set and `commandResult` behavior needs Arc 25.7.0 or later; with older Arc, `execute()` refuses only the errors from the last render | `onFailed`, then `onValidationFailure`, invoked but not awaited |
+| `confirmBeforeExecute` did not return `true` | `isValid` and `isAuthorized` are `true`, `hasExceptions` is `false`, no validation results | None |
+| The values changed while an async `onBeforeExecute` or the confirmation was pending | Same as above | None |
+| A submission is already running, from the confirm button or from an earlier `execute()` that has not settled, including the result callbacks it runs for a submission | Same as above | None |
+| A cancel or close is still being decided | Same as above | None |
+
+Always check `isSuccess` on the resolved result before treating the call as a completed submission.
+
+The promise rejects only on a real error: the command, `onBeforeExecute` or a result callback throws. An error thrown by `confirmBeforeExecute` does not reject; it is reported through `onException`, or logged when there is none, and the call resolves as a submission that was not confirmed.
+
+```tsx
+const result = await formRef.current.execute();
+if (result.isSuccess) {
+    // The dialog has closed with DialogResult.Ok.
+}
+```
+
 ## Custom Inputs
 
 When dialog content is not built from `CommandForm` fields, keep the command instance synchronized with the custom input values. `CommandDialog` still uses command-form validity as the source of truth, and `isValid` is only an additional external gate.

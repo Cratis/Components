@@ -46,12 +46,14 @@ describe('when an icon prop and a provider icon are both set', () => {
                     </Dialog>
                     <TagGroup
                         value={['alpha']}
+                        onChange={() => undefined}
                         aria-label='Call-site tags'
                         removeLabel={(entry) => `Remove ${entry}`}
                         removeIcon='CALLSITE-remove'
                     />
                     <TagGroup
                         value={['beta']}
+                        onChange={() => undefined}
                         aria-label='Product tags'
                         removeLabel={(entry) => `Remove ${entry}`}
                     />

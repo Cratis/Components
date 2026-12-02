@@ -27,8 +27,8 @@ describe('when grouping with a custom sort function', () => {
     });
 
     it('should sort groups using the custom sort function', () => {
-        result[0].value.should.equal(3);
-        result[1].value.should.equal(2);
-        result[2].value.should.equal(1);
+        result[0].value!.should.equal(3);
+        result[1].value!.should.equal(2);
+        result[2].value!.should.equal(1);
     });
 });

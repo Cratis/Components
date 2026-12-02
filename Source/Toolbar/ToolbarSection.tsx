@@ -3,7 +3,9 @@
 
 import {
     Children,
+    type CSSProperties,
     type HTMLAttributes,
+    type MutableRefObject,
     type ReactElement,
     type ReactNode,
     isValidElement,
@@ -65,6 +67,145 @@ export interface ToolbarSectionProps {
     pt?: ToolbarSectionParts;
 }
 
+type SectionSize = { width: number; height: number };
+type TimeoutRef = MutableRefObject<ReturnType<typeof setTimeout> | null>;
+type ContextRefs = MutableRefObject<Map<string, HTMLDivElement | null>>;
+
+const contextsIn = (children: ReactNode) =>
+    Children.toArray(children).filter(
+        (child): child is ReactElement<ToolbarContextProps> =>
+            isValidElement(child) && typeof (child.props as ToolbarContextProps).name === 'string'
+    );
+
+// Default to the first context if activeContext is not provided
+const effectiveContextOf = (activeContext: string | undefined, contexts: ReactElement<ToolbarContextProps>[]) =>
+    activeContext ?? (contexts[0]?.props as ToolbarContextProps)?.name ?? '';
+
+const clearPendingTimeout = (timeoutRef: TimeoutRef) => {
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
+};
+
+const trackContextChange = (
+    effectiveContext: string,
+    previousContextRef: MutableRefObject<string | null>,
+    transitionTimeoutRef: TimeoutRef,
+    setIsTransitioning: (isTransitioning: boolean) => void,
+) => {
+    if (previousContextRef.current === null) {
+        previousContextRef.current = effectiveContext;
+        return;
+    }
+    if (previousContextRef.current === effectiveContext) return;
+
+    previousContextRef.current = effectiveContext;
+    setIsTransitioning(true);
+
+    clearPendingTimeout(transitionTimeoutRef);
+    transitionTimeoutRef.current = setTimeout(() => {
+        setIsTransitioning(false);
+        transitionTimeoutRef.current = null;
+    }, SECTION_TRANSITION_MS);
+};
+
+const observeMutations = (
+    activeContextElement: HTMLDivElement,
+    measure: () => void,
+    mutationObserverRef: MutableRefObject<MutationObserver | null>,
+) => {
+    if (typeof MutationObserver === 'undefined') return;
+    const mutationObserver = new MutationObserver(() => {
+        measure();
+    });
+    mutationObserver.observe(activeContextElement, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+    });
+    mutationObserverRef.current = mutationObserver;
+};
+
+const observeActiveContext = (
+    activeContextElement: HTMLDivElement | null | undefined,
+    measure: () => void,
+    resizeObserverRef: MutableRefObject<ResizeObserver | null>,
+    mutationObserverRef: MutableRefObject<MutationObserver | null>,
+) => {
+    if (!activeContextElement || typeof ResizeObserver === 'undefined') {
+        return;
+    }
+
+    measure();
+
+    mutationObserverRef.current?.disconnect();
+    resizeObserverRef.current?.disconnect();
+
+    const observer = new ResizeObserver(() => {
+        measure();
+    });
+
+    observer.observe(activeContextElement);
+    resizeObserverRef.current = observer;
+
+    observeMutations(activeContextElement, measure, mutationObserverRef);
+
+    return () => {
+        observer.disconnect();
+        if (resizeObserverRef.current === observer) {
+            resizeObserverRef.current = null;
+        }
+
+        mutationObserverRef.current?.disconnect();
+        mutationObserverRef.current = null;
+    };
+};
+
+const sectionClassName = (isTransitioning: boolean, root: HTMLAttributes<HTMLDivElement> | undefined) =>
+    `toolbar-section ${isTransitioning ? 'toolbar-section--transitioning' : ''} ${root?.className ?? ''}`;
+
+const sectionStyle = (root: HTMLAttributes<HTMLDivElement> | undefined, size: SectionSize | null): CSSProperties =>
+    ({ ...root?.style, ...(size ? { width: size.width, height: size.height } : {}) });
+
+const contextClassName = (flexClass: string, isActive: boolean, context: HTMLAttributes<HTMLDivElement> | undefined) =>
+    `toolbar-context cratis:inline-flex ${flexClass} cratis:items-center cratis:gap-1 ${
+        isActive ? 'toolbar-context--active' : 'toolbar-context--inactive'
+    } ${context?.className ?? ''}`;
+
+type ContextRendering = {
+    effectiveContext: string;
+    flexClass: string;
+    contextRefs: ContextRefs;
+    pt: ToolbarSectionParts | undefined;
+};
+
+const renderContext = (
+    child: ReactElement<ToolbarContextProps>,
+    { effectiveContext, flexClass, contextRefs, pt }: ContextRendering,
+) => {
+    const { name, children: contextChildren, slotName } = child.props as ToolbarContextProps;
+    const isActive = name === effectiveContext;
+
+    return (
+        <div
+            key={name}
+            {...pt?.context}
+            ref={(element) => { contextRefs.current.set(name, element); }}
+            className={contextClassName(flexClass, isActive, pt?.context)}
+            data-cratis-part='toolbar-context'
+            data-context-name={name}
+            data-active={isActive || undefined}
+            data-selected={isActive || undefined}
+            aria-hidden={!isActive}
+            inert={!isActive}
+        >
+            <ToolbarItemVisibilityProvider value={isActive}>
+                <ContextRenderer slotName={slotName}>
+                    {contextChildren}
+                </ContextRenderer>
+            </ToolbarItemVisibilityProvider>
+        </div>
+    );
+};
+
 /**
  * A section within a {@link Toolbar} that supports multiple named contexts.
  *
@@ -82,27 +223,23 @@ export const ToolbarSection = ({
     orientation = 'vertical',
     pt,
 }: ToolbarSectionProps) => {
-    const contextRefs = useRef<Record<string, HTMLDivElement | null>>({});
+    const contextRefs = useRef<Map<string, HTMLDivElement | null>>(new Map());
     const resizeObserverRef = useRef<ResizeObserver | null>(null);
     const mutationObserverRef = useRef<MutationObserver | null>(null);
     const transitionTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const previousContextRef = useRef<string | null>(null);
-    const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+    const [size, setSize] = useState<SectionSize | null>(null);
     const [isTransitioning, setIsTransitioning] = useState(false);
 
-    const contexts = Children.toArray(children).filter(
-        (child): child is ReactElement<ToolbarContextProps> =>
-            isValidElement(child) && typeof (child.props as ToolbarContextProps).name === 'string'
-    );
+    const contexts = contextsIn(children);
 
-    // Default to the first context if activeContext is not provided
-    const effectiveContext = activeContext ?? (contexts[0]?.props as ToolbarContextProps)?.name ?? '';
+    const effectiveContext = effectiveContextOf(activeContext, contexts);
 
     const flexClass = orientation === 'horizontal' ? 'cratis:flex-row' : 'cratis:flex-col';
 
     /** Measure the given context's natural dimensions and update the section size. */
     const measureAndSetSize = useCallback((contextName: string) => {
-        const ref = contextRefs.current[contextName];
+        const ref = contextRefs.current.get(contextName);
         if (ref) {
             setSize({
                 width: ref.offsetWidth,
@@ -120,20 +257,7 @@ export const ToolbarSection = ({
     // Clip content only while the section is morphing between contexts so incoming
     // buttons do not float outside the current bounds during growth.
     useEffect(() => {
-        if (previousContextRef.current === null) {
-            previousContextRef.current = effectiveContext;
-            return;
-        }
-        if (previousContextRef.current === effectiveContext) return;
-
-        previousContextRef.current = effectiveContext;
-        setIsTransitioning(true);
-
-        if (transitionTimeoutRef.current) clearTimeout(transitionTimeoutRef.current);
-        transitionTimeoutRef.current = setTimeout(() => {
-            setIsTransitioning(false);
-            transitionTimeoutRef.current = null;
-        }, SECTION_TRANSITION_MS);
+        trackContextChange(effectiveContext, previousContextRef, transitionTimeoutRef, setIsTransitioning);
     }, [effectiveContext]);
 
     // After a context switch, let the browser paint the opacity transition first,
@@ -143,88 +267,32 @@ export const ToolbarSection = ({
     }, [effectiveContext, measureAndSetSize]);
 
     // Keep section dimensions in sync when the active context's content changes size after render.
-    useEffect(() => {
-        const activeContextElement = contextRefs.current[effectiveContext];
-        if (!activeContextElement || typeof ResizeObserver === 'undefined') {
-            return;
-        }
-
-        measureAndSetSize(effectiveContext);
-
-        mutationObserverRef.current?.disconnect();
-        resizeObserverRef.current?.disconnect();
-
-        const observer = new ResizeObserver(() => {
-            measureAndSetSize(effectiveContext);
-        });
-
-        observer.observe(activeContextElement);
-        resizeObserverRef.current = observer;
-
-        if (typeof MutationObserver !== 'undefined') {
-            const mutationObserver = new MutationObserver(() => {
-                measureAndSetSize(effectiveContext);
-            });
-            mutationObserver.observe(activeContextElement, {
-                childList: true,
-                subtree: true,
-                attributes: true,
-            });
-            mutationObserverRef.current = mutationObserver;
-        }
-
-        return () => {
-            observer.disconnect();
-            if (resizeObserverRef.current === observer) {
-                resizeObserverRef.current = null;
-            }
-
-            mutationObserverRef.current?.disconnect();
-            mutationObserverRef.current = null;
-        };
-    }, [effectiveContext, measureAndSetSize]);
+    useEffect(
+        () =>
+            observeActiveContext(
+                contextRefs.current.get(effectiveContext),
+                () => measureAndSetSize(effectiveContext),
+                resizeObserverRef,
+                mutationObserverRef,
+            ),
+        [effectiveContext, measureAndSetSize],
+    );
 
     useEffect(() => () => {
-        if (transitionTimeoutRef.current) clearTimeout(transitionTimeoutRef.current);
+        clearPendingTimeout(transitionTimeoutRef);
     }, []);
 
     return (
         <div
             {...pt?.root}
-            className={`toolbar-section ${isTransitioning ? 'toolbar-section--transitioning' : ''} ${pt?.root?.className ?? ''}`}
-            style={{ ...pt?.root?.style, ...(size ? { width: size.width, height: size.height } : {}) }}
+            className={sectionClassName(isTransitioning, pt?.root)}
+            style={sectionStyle(pt?.root, size)}
             data-cratis-part='toolbar-section'
             data-cratis-component='ToolbarSection'
             data-transitioning={isTransitioning || undefined}
             data-orientation={orientation}
         >
-            {contexts.map((child) => {
-                const { name, children: contextChildren, slotName } = child.props as ToolbarContextProps;
-                const isActive = name === effectiveContext;
-
-                return (
-                    <div
-                        key={name}
-                        {...pt?.context}
-                        ref={(element) => { contextRefs.current[name] = element; }}
-                        className={`toolbar-context cratis:inline-flex ${flexClass} cratis:items-center cratis:gap-1 ${
-                            isActive ? 'toolbar-context--active' : 'toolbar-context--inactive'
-                        } ${pt?.context?.className ?? ''}`}
-                        data-cratis-part='toolbar-context'
-                        data-context-name={name}
-                        data-active={isActive || undefined}
-                        data-selected={isActive || undefined}
-                        aria-hidden={!isActive}
-                        inert={!isActive}
-                    >
-                        <ToolbarItemVisibilityProvider value={isActive}>
-                            <ContextRenderer slotName={slotName}>
-                                {contextChildren}
-                            </ContextRenderer>
-                        </ToolbarItemVisibilityProvider>
-                    </div>
-                );
-            })}
+            {contexts.map((child) => renderContext(child, { effectiveContext, flexClass, contextRefs, pt }))}
         </div>
     );
 };

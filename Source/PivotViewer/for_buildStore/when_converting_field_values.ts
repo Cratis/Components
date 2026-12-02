@@ -15,7 +15,7 @@ describe('when converting field values into store columns', () => {
     let store: ReturnType<typeof buildStore>;
 
     beforeEach(() => {
-        store = buildStore(items, new Map([
+        store = buildStore(items, new Map<string, (item: typeof items[number]) => FieldValue>([
             ['amount', item => item.amount],
             ['category', item => item.category],
             ['enabled', item => item.enabled],
@@ -29,14 +29,14 @@ describe('when converting field values into store columns', () => {
     });
 
     it('should encode every nonnumeric value as NaN', () => {
-        Array.from(store.fields.get('amount')!.values).should.deep.equal([12, NaN, NaN, NaN, NaN]);
+        Array.from<unknown>(store.fields.get('amount')!.values).should.deep.equal([12, NaN, NaN, NaN, NaN]);
     });
 
     it('should stringify categorical values including null and undefined', () => {
-        Array.from(store.fields.get('category')!.values).should.deep.equal(['Example', 'null', '7', 'undefined', 'false']);
+        Array.from<unknown>(store.fields.get('category')!.values).should.deep.equal(['Example', 'null', '7', 'undefined', 'false']);
     });
 
     it('should encode only literal true as true and preserve missing booleans separately', () => {
-        Array.from(store.fields.get('enabled')!.values).should.deep.equal([1, 0, 0, 3, 0]);
+        Array.from<unknown>(store.fields.get('enabled')!.values).should.deep.equal([1, 0, 0, 3, 0]);
     });
 });

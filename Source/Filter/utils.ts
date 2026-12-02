@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+import { setOwn } from './ownEntries';
 import type {
     FilterDefinition,
     FilterValues,
@@ -129,12 +130,17 @@ export function optionListOverflows({
     return maxHeight > 0 && contentHeight > maxHeight;
 }
 
+/** True for the untyped, string and date filters, which track a selection of options. */
+function tracksSelections(filter: FilterDefinition): boolean {
+    return !filter.type || filter.type === 'string' || filter.type === 'date';
+}
+
 /** Initialise the string/option selection map for all string/date filters. */
 export function buildFilterValues(filters: FilterDefinition[] | undefined): FilterValues {
     const state: FilterValues = {};
     filters?.forEach((filter) => {
-        if (!filter.type || filter.type === 'string' || filter.type === 'date') {
-            state[filter.key] = new Set<string>();
+        if (tracksSelections(filter)) {
+            setOwn(state, filter.key, new Set<string>());
         }
     });
     return state;
@@ -145,10 +151,36 @@ export function buildRangeValues(filters: FilterDefinition[] | undefined): Range
     const state: RangeValues = {};
     filters?.forEach((filter) => {
         if (filter.type === 'number') {
-            state[filter.key] = null;
+            setOwn<[number, number] | null>(state, filter.key, null);
         }
     });
     return state;
+}
+
+/** Scale pre-counted buckets against the tallest of them, keeping their counts as given. */
+function scaleProvidedBuckets(provided: HistogramBucket[]): RenderedHistogramBucket[] {
+    if (provided.length === 0) return [];
+    const providedMax = Math.max(...provided.map((bucket) => bucket.count), 1);
+    return provided.map((bucket) => ({ ...bucket, maxCount: providedMax }));
+}
+
+/** Evenly sized histogram buckets laid out from `min`. */
+interface BucketLayout {
+    min: number;
+    bucketSize: number;
+    bucketCount: number;
+}
+
+/** Count the values into the buckets; values below the range are left out, values above it land in the last bucket. */
+function countIntoBuckets(values: number[], { min, bucketSize, bucketCount }: BucketLayout): number[] {
+    const counts: number[] = Array(bucketCount).fill(0);
+
+    values.forEach((value) => {
+        const index = Math.min(Math.floor((value - min) / bucketSize), bucketCount - 1);
+        if (index >= 0 && index < bucketCount) counts[index]++;
+    });
+
+    return counts;
 }
 
 /**
@@ -165,22 +197,13 @@ export function buildHistogram(
     bucketCount: number,
     provided?: HistogramBucket[],
 ): RenderedHistogramBucket[] {
-    if (provided !== undefined) {
-        if (provided.length === 0) return [];
-        const providedMax = Math.max(...provided.map((bucket) => bucket.count), 1);
-        return provided.map((bucket) => ({ ...bucket, maxCount: providedMax }));
-    }
+    if (provided !== undefined) return scaleProvidedBuckets(provided);
 
     const range = max - min;
     if (range <= 0 || values.length === 0) return [];
 
     const bucketSize = range / bucketCount;
-    const counts: number[] = Array(bucketCount).fill(0);
-
-    values.forEach((value) => {
-        const index = Math.min(Math.floor((value - min) / bucketSize), bucketCount - 1);
-        if (index >= 0 && index < bucketCount) counts[index]++;
-    });
+    const counts = countIntoBuckets(values, { min, bucketSize, bucketCount });
 
     const maxCount = Math.max(...counts, 1);
 

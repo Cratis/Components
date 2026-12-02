@@ -53,6 +53,49 @@ export interface IconPickerTriggerProps {
     parts?: IconPickerParts;
 }
 
+type TriggerParts = IconPickerParts | undefined;
+
+const presence = (value: boolean) => value || undefined;
+
+const nameFor = (entry: IconPickerEntry | undefined, fallbackName: string) => entry?.name ?? fallbackName;
+
+const glyphFor = (entry: IconPickerEntry | undefined, missing: boolean): ReactNode => {
+    if (entry) return entry.renderPreview();
+    return missing ? <FaTriangleExclamation focusable='false' /> : null;
+};
+
+const triggerClassName = (parts: TriggerParts) => classNames('cratis-icon-picker__trigger', parts?.trigger?.className);
+
+const glyphClassName = (parts: TriggerParts) => classNames('cratis-icon-picker__glyph', parts?.glyph?.className);
+
+const ariaLabelFor = (labelledBy: string | undefined, label: string, name: string) =>
+    labelledBy ? undefined : `${label}: ${name}`;
+
+const ariaLabelledByFor = (labelledBy: string | undefined, nameId: string) =>
+    labelledBy ? `${labelledBy} ${nameId}` : undefined;
+
+const renderName = (name: string, nameId: string, parts: TriggerParts) => (
+    <span
+        {...parts?.name}
+        id={nameId}
+        className={classNames('cratis-icon-picker__name', parts?.name?.className)}
+        data-cratis-part='name'
+    >
+        {name}
+    </span>
+);
+
+const renderProvider = (providerName: string | undefined, parts: TriggerParts) =>
+    providerName !== undefined && (
+        <span
+            {...parts?.provider}
+            className={classNames('cratis-icon-picker__provider', parts?.provider?.className)}
+            data-cratis-part='provider'
+        >
+            {providerName}
+        </span>
+    );
+
 /**
  * The closed control: the selected glyph and its name, which opens the popout. A selection the catalog
  * does not hold shows its raw qualified identity with a warning mark rather than another icon.
@@ -73,12 +116,8 @@ export const IconPickerTrigger = ({
     describedBy,
     parts,
 }: IconPickerTriggerProps) => {
-        const name = entry?.name ?? fallbackName;
-        const glyph: ReactNode = entry ? (
-            entry.renderPreview()
-        ) : missing ? (
-            <FaTriangleExclamation focusable='false' />
-        ) : null;
+        const name = nameFor(entry, fallbackName);
+        const glyph = glyphFor(entry, missing);
 
         return (
             <Button
@@ -87,11 +126,11 @@ export const IconPickerTrigger = ({
                 {...(parts?.trigger as unknown as ButtonProps | undefined)}
                 id={id}
                 isDisabled={disabled}
-                aria-disabled={readOnly || undefined}
-                aria-label={labelledBy ? undefined : `${label}: ${name}`}
-                aria-labelledby={labelledBy ? `${labelledBy} ${nameId}` : undefined}
+                aria-disabled={presence(readOnly)}
+                aria-label={ariaLabelFor(labelledBy, label, name)}
+                aria-labelledby={ariaLabelledByFor(labelledBy, nameId)}
                 aria-describedby={describedBy}
-                className={classNames('cratis-icon-picker__trigger', parts?.trigger?.className)}
+                className={triggerClassName(parts)}
                 data-cratis-part='trigger'
                 data-disabled={disabled || undefined}
                 data-invalid={invalid || undefined}
@@ -102,28 +141,13 @@ export const IconPickerTrigger = ({
                 <span
                     {...parts?.glyph}
                     aria-hidden='true'
-                    className={classNames('cratis-icon-picker__glyph', parts?.glyph?.className)}
+                    className={glyphClassName(parts)}
                     data-cratis-part='glyph'
                 >
                     {glyph}
                 </span>
-                <span
-                    {...parts?.name}
-                    id={nameId}
-                    className={classNames('cratis-icon-picker__name', parts?.name?.className)}
-                    data-cratis-part='name'
-                >
-                    {name}
-                </span>
-                {providerName !== undefined && (
-                    <span
-                        {...parts?.provider}
-                        className={classNames('cratis-icon-picker__provider', parts?.provider?.className)}
-                        data-cratis-part='provider'
-                    >
-                        {providerName}
-                    </span>
-                )}
+                {renderName(name, nameId, parts)}
+                {renderProvider(providerName, parts)}
                 <FaChevronDown className='cratis-icon-picker__chevron' aria-hidden='true' focusable='false' />
             </Button>
     );

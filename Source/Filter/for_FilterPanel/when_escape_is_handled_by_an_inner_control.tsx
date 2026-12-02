@@ -13,7 +13,7 @@ import { FilterEditor } from '../FilterEditor';
 let container: HTMLDivElement;
 let root: Root;
 let input: HTMLInputElement;
-let onClose: ReturnType<typeof vi.fn>;
+let onClose: ReturnType<typeof vi.fn<() => void>>;
 const anchorRef = createRef<HTMLButtonElement>();
 
 beforeEach(async () => {
@@ -21,7 +21,7 @@ beforeEach(async () => {
     container = document.createElement('div');
     document.body.append(container);
     root = createRoot(container);
-    onClose = vi.fn();
+    onClose = vi.fn<() => void>();
     await act(async () => root.render(<>
         <button ref={anchorRef}>Filters</button>
         <FilterPanel isOpen filters={[{ key: 'custom', label: 'Custom', type: 'custom' }]}

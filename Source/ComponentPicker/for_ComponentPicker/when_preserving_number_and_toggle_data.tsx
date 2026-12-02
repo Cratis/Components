@@ -22,7 +22,7 @@ const press = async (element: HTMLElement, key: string) => {
 const rejectDataChanges = async (element: HTMLElement, properties: readonly string[]) => {
     const original = registeredComponentFor(element)!;
     const names = original.descriptor.properties.map(({ name }) => name);
-    properties.filter((property) => names.includes(property)).should.deep.equal([]);
+    properties.filter((property) => (names as string[]).includes(property)).should.deep.equal([]);
     const changes = proposedChanges(describeComponentElement(element), Object.fromEntries(properties.map((property) => [property, 'Rejected'])));
     changes.should.deep.equal([]);
     let revert!: () => void;

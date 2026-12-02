@@ -94,7 +94,7 @@ const onCancel = vi.fn(() => true);
 const aWizard = () => React.createElement(
     StepperCommandDialog<TestCommand>,
     {
-        command: TestCommand as unknown as new () => object,
+        command: TestCommand as unknown as new () => TestCommand,
         visible: true,
         title: 'Test Dialog',
         onCancel,

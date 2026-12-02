@@ -24,89 +24,124 @@ const SKIP_DIRS = new Set(['node_modules', 'dist', '.git', '.yarn']);
 
 /** Runs one independently invocable Components codemod CLI. */
 export function runTransformCli(argv, { command, description, transform }) {
-    const args = [...argv];
-    let check = false;
-    let packageName = defaultPackageName;
-    const paths = [];
-
-    while (args.length > 0) {
-        const arg = args.shift();
-        if (arg === '--check') check = true;
-        else if (arg === '--package') {
-            const configuredPackage = args.shift();
-            if (!configuredPackage) {
-                console.error('--package requires a package name.');
-                return 1;
-            }
-            packageName = configuredPackage;
-        } else if (arg === '--help' || arg === '-h') {
-            printUsage(command, description);
-            return 0;
-        } else if (arg.startsWith('-')) {
-            console.error(`Unknown option: ${arg}`);
-            return 1;
-        } else paths.push(arg);
+    const options = parseArguments(argv);
+    if (options.error) {
+        console.error(options.error);
+        return 1;
     }
-
-    if (paths.length === 0) {
+    if (options.help) {
+        printUsage(command, description);
+        return 0;
+    }
+    if (options.paths.length === 0) {
         printUsage(command, description);
         return 1;
     }
 
+    const files = preflightAndScan(options);
+    if (!files) return 1;
+
+    const totals = processFiles(files, { ...options, transform });
+    printSummary(files.length, totals, options.check);
+    return exitCodeFor(totals, options.check);
+}
+
+function parseArguments(argv) {
+    const args = [...argv];
+    const options = { check: false, packageName: defaultPackageName, paths: [] };
+    while (args.length > 0) {
+        const outcome = parseArgument(args.shift(), args, options);
+        if (outcome) return outcome;
+    }
+    return options;
+}
+
+// Applies one argument to the options. Returns an outcome only when parsing
+// must stop: a help request or an error message.
+function parseArgument(arg, remaining, options) {
+    if (arg === '--check') options.check = true;
+    else if (arg === '--package') return parsePackageName(remaining.shift(), options);
+    else if (arg === '--help' || arg === '-h') return { help: true };
+    else if (arg.startsWith('-')) return { error: `Unknown option: ${arg}` };
+    else options.paths.push(arg);
+    return undefined;
+}
+
+function parsePackageName(configuredPackage, options) {
+    if (!configuredPackage) return { error: '--package requires a package name.' };
+    options.packageName = configuredPackage;
+    return undefined;
+}
+
+function preflightAndScan({ packageName, paths }) {
     try {
         preflightCompatibility({ packageName });
     } catch (error) {
-        console.error(
-            `Compatibility preflight failed: ${error instanceof Error ? error.message : String(error)}`,
-        );
-        return 1;
+        console.error(`Compatibility preflight failed: ${describeError(error)}`);
+        return undefined;
     }
 
-    let files;
     try {
-        files = scanFiles(paths);
+        return scanFiles(paths);
     } catch (error) {
-        console.error(error instanceof Error ? error.message : String(error));
-        return 1;
+        console.error(describeError(error));
+        return undefined;
     }
+}
 
-    let changedCount = 0;
-    let diagnosticCount = 0;
-    let errorCount = 0;
+function processFiles(files, options) {
+    const totals = { changed: 0, diagnostics: 0, errors: 0 };
     for (const target of files) {
-        const { file, canonical } = target;
         try {
-            const stats = inspectPath(target);
-            if (!stats.isFile()) throw new Error('Source is no longer a regular file.');
-            const original = readFileSync(canonical);
-            const result = transform(file, original.toString('utf8'), { packageName });
-            for (const diagnostic of result.diagnostics) {
-                diagnosticCount += 1;
-                console.warn(
-                    `${diagnostic.file}:${diagnostic.line}:${diagnostic.column}: ${diagnostic.message}`,
-                );
-            }
-            if (result.changed) {
-                changedCount += 1;
-                if (check) console.log(`would rewrite ${file}`);
-                else {
-                    replaceFile(target, stats, original, result.text);
-                    console.log(`rewrote ${file}`);
-                }
-            }
+            processFile(target, options, totals);
         } catch (error) {
-            errorCount += 1;
-            console.error(
-                `${file}: failed to process: ${error instanceof Error ? error.message : String(error)}`,
-            );
+            totals.errors += 1;
+            console.error(`${target.file}: failed to process: ${describeError(error)}`);
         }
     }
+    return totals;
+}
 
+function processFile(target, { check, packageName, transform }, totals) {
+    const { file, canonical } = target;
+    const stats = inspectPath(target);
+    if (!stats.isFile()) throw new Error('Source is no longer a regular file.');
+    const original = readFileSync(canonical);
+    const result = transform(file, original.toString('utf8'), { packageName });
+    reportDiagnostics(result.diagnostics, totals);
+    if (!result.changed) return;
+    totals.changed += 1;
+    if (check) {
+        console.log(`would rewrite ${file}`);
+        return;
+    }
+    replaceFile(target, stats, original, result.text);
+    console.log(`rewrote ${file}`);
+}
+
+function reportDiagnostics(diagnostics, totals) {
+    for (const diagnostic of diagnostics) {
+        totals.diagnostics += 1;
+        console.warn(
+            `${diagnostic.file}:${diagnostic.line}:${diagnostic.column}: ${diagnostic.message}`,
+        );
+    }
+}
+
+function printSummary(scanned, { changed, diagnostics, errors }, check) {
     console.log(
-        `\n${files.length} file(s) scanned, ${changedCount} ${check ? 'would change' : 'changed'}, ${diagnosticCount} unsupported or ambiguous case(s) reported, ${errorCount} processing error(s).`,
+        `\n${scanned} file(s) scanned, ${changed} ${check ? 'would change' : 'changed'}, ${diagnostics} unsupported or ambiguous case(s) reported, ${errors} processing error(s).`,
     );
-    if (diagnosticCount > 0 || errorCount > 0 || (check && changedCount > 0)) return 1;
-    return 0;
+}
+
+function exitCodeFor({ changed, diagnostics, errors }, check) {
+    const needsReview = diagnostics > 0 || errors > 0;
+    const pendingInCheck = check && changed > 0;
+    return needsReview || pendingInCheck ? 1 : 0;
+}
+
+function describeError(error) {
+    return error instanceof Error ? error.message : String(error);
 }
 
 function printUsage(command, description) {
@@ -147,21 +182,33 @@ function resolveScanRoot(input) {
     // would otherwise skip a component it refuses to traverse (for example '..').
     lstatSync(inputPath);
     const { root } = parse(inputPath);
-    let current = root ? resolve(root) : realpathSync.native('.');
-    let stats;
+    let position = { current: root ? resolve(root) : realpathSync.native('.') };
     for (const segment of inputPath.slice(root.length).split(sep)) {
-        if (stats && !stats.isDirectory()) {
-            throw new Error(`${input}: not a directory: ${current}`);
-        }
-        if (!segment || segment === '.') continue;
-        current = join(current, segment);
-        if (SKIP_DIRS.has(segment)) throw new Error(`${input}: excluded scan path.`);
-        stats = lstatSync(current);
-        if (stats.isSymbolicLink()) {
-            throw new Error(`${input}: symbolic link inputs are not supported.`);
-        }
+        assertTraversable(input, position);
+        if (isCurrentDirectorySegment(segment)) continue;
+        position = enterSegment(input, position.current, segment);
     }
-    return realpathSync.native(current);
+    return realpathSync.native(position.current);
+}
+
+function assertTraversable(input, { current, stats }) {
+    if (stats && !stats.isDirectory()) {
+        throw new Error(`${input}: not a directory: ${current}`);
+    }
+}
+
+function isCurrentDirectorySegment(segment) {
+    return !segment || segment === '.';
+}
+
+function enterSegment(input, parent, segment) {
+    const current = join(parent, segment);
+    if (SKIP_DIRS.has(segment)) throw new Error(`${input}: excluded scan path.`);
+    const stats = lstatSync(current);
+    if (stats.isSymbolicLink()) {
+        throw new Error(`${input}: symbolic link inputs are not supported.`);
+    }
+    return { current, stats };
 }
 
 function inspectPath({ canonical, root }) {
@@ -183,19 +230,32 @@ function isWithin(root, file) {
 }
 
 function collectFiles(target, files) {
-    const { file, canonical, root } = target;
     const stats = inspectPath(target);
-    if (stats.isFile() && EXTENSIONS.has(extname(file)) && !files.has(canonical)) {
-        files.set(canonical, target);
-    }
-    if (!stats.isDirectory()) return;
+    if (stats.isFile() && isSupportedSource(target.file)) addOnce(files, target);
+    if (stats.isDirectory()) collectEntries(target, files);
+}
+
+function addOnce(files, target) {
+    if (!files.has(target.canonical)) files.set(target.canonical, target);
+}
+
+function collectEntries({ file, canonical, root }, files) {
     for (const entry of readdirSync(canonical, { withFileTypes: true })) {
         const { name } = entry;
-        if (SKIP_DIRS.has(name)) continue;
-        if (entry.isDirectory() || (entry.isFile() && EXTENSIONS.has(extname(name)))) {
+        if (shouldVisit(entry)) {
             collectFiles({ file: join(file, name), canonical: join(canonical, name), root }, files);
         }
     }
+}
+
+function shouldVisit(entry) {
+    if (SKIP_DIRS.has(entry.name)) return false;
+    if (entry.isDirectory()) return true;
+    return entry.isFile() && isSupportedSource(entry.name);
+}
+
+function isSupportedSource(name) {
+    return EXTENSIONS.has(extname(name));
 }
 
 function replaceFile(target, originalStats, original, text) {

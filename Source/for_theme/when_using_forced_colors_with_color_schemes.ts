@@ -3,7 +3,7 @@
 
 import { readFileSync } from 'node:fs';
 import { expect } from 'chai';
-import postcss from 'postcss';
+import postcss, { type AtRule } from 'postcss';
 import { beforeEach, describe, it } from 'vitest';
 
 const theme = readFileSync(new URL('../theme.css', import.meta.url), 'utf8');
@@ -24,7 +24,7 @@ describe('when using forced colors with a color scheme', () => {
             const offset = rule.source?.start?.offset;
             if (offset === undefined) throw new Error('Theme rule has no source offset');
 
-            if (rule.parent.type === 'atrule' && rule.parent.params === '(forced-colors: active)') {
+            if (rule.parent?.type === 'atrule' && (rule.parent as AtRule).params === '(forced-colors: active)') {
                 forcedColorSelectors.push(...rule.selectors);
                 forcedColorOffsets.push(offset);
             } else {
