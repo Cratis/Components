@@ -5,6 +5,7 @@ import type { ReactNode, RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { Modal, ModalOverlay } from 'react-aria-components';
 import { classNames } from '../ClassNames/classNames';
+import type { ComponentMarkerAttributes } from '../configuration/identity/ComponentMarkerAttributes';
 import type { ChatSidebarParts } from './ChatSidebar';
 import type { NonModalPhase } from './useNonModalPhase';
 
@@ -15,6 +16,7 @@ interface ChatSidebarShellProps {
     width: string;
     className?: string;
     pt?: ChatSidebarParts;
+    marker?: ComponentMarkerAttributes;
     children: ReactNode;
 }
 
@@ -55,7 +57,7 @@ const ModalPanel = (shell: ChatSidebarShellProps) => (
     <Modal
         {...panelAttributes(shell)}
         data-cratis-part='root'
-        data-cratis-component='ChatSidebar'
+        {...shell.marker}
         data-open={shell.open || undefined}
         data-selected={shell.hasOpenTopic || undefined}
     >
@@ -93,7 +95,7 @@ const NonModalPanel = ({ panelRef, onPhaseSettled, ...shell }: NonModalPanelProp
         {...phaseAttributes(shell.phase)}
         ref={panelRef}
         data-cratis-part='root'
-        data-cratis-component='ChatSidebar'
+        {...shell.marker}
         data-open={shell.open || undefined}
         data-selected={shell.hasOpenTopic || undefined}
         onAnimationEnd={(event) => {

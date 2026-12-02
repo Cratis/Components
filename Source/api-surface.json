@@ -30,7 +30,7 @@
     "AnchoredOverlayProps": "export interface AnchoredOverlayProps { anchorRef: RefObject<HTMLElement | null>; open: boolean; side?: AnchoredOverlaySide; align?: AnchoredOverlayAlign; gap?: number; children: ReactNode; }",
     "AnchoredOverlaySide": "export type AnchoredOverlaySide = 'above' | 'below' | 'left' | 'right';",
     "BuildAvatarUrlParams": "export interface BuildAvatarUrlParams { userId: string; ownerType: 'Users' | 'Personas' | 'Agents'; avatarSize: 'Small' | 'Medium'; version?: number | string; }",
-    "Canvas": "declare function Canvas<T extends CanvasItemData = CanvasItemData>(props: CanvasProps<T>): React.ReactElement;",
+    "Canvas": "declare function Canvas<T extends CanvasItemData = CanvasItemData>(incoming: CanvasProps<T>): React.ReactElement;",
     "CanvasCaptureAttributes": "export interface CanvasCaptureAttributes { layer?: string; content?: string; transformHost?: string; }",
     "CanvasContext": "export interface CanvasContext { app: PIXI.Application; world: PIXI.Container; }",
     "CanvasControls": "CanvasControls: React.FC<CanvasControlsProps>",
@@ -61,7 +61,7 @@
     "ChatLabels": "export interface ChatLabels { title?: string; close?: string; closePanel?: string; noComments?: string; typing?: string; typingTwo?: string; typingSeveral?: string; composer?: ChatComposerLabels; messageBubble?: ChatMessageBubbleLabels; failedReply?: FailedReplyLabels; }",
     "ChatMessage": "export interface ChatMessage { id: Guid; authorId: Guid; authorName: string; authorInitials: string; hasAvatar: boolean; authorKind: ChatAuthorKind; text: string; timestamp: Date; failureDetail?: string; didAct?: boolean; reactions?: ChatMessageReaction[]; }",
     "ChatMessageAdded": "export declare class ChatMessageAdded { readonly chatId: string; readonly text: string; constructor(chatId: string, text: string); }",
-    "ChatMessageBubble": "ChatMessageBubble: (props: ChatMessageBubbleProps) => import(\"react\").JSX.Element",
+    "ChatMessageBubble": "ChatMessageBubble: (incoming: ChatMessageBubbleProps) => import(\"react\").JSX.Element",
     "ChatMessageBubbleLabels": "export interface ChatMessageBubbleLabels { yourReaction?: string; addReaction?: string; quickReplyTo?: string; convertToAction?: string; reactionPicker?: ReactionPickerLabels; }",
     "ChatMessageBubbleProps": "export interface ChatMessageBubbleProps { message: ChatMessage; showAuthor: boolean; showTimestamp: boolean; formattedTimestamp: string; currentUserId?: Guid; onReact?: (messageId: Guid, emoji: string) => void; onQuickReply?: (authorName: string) => void; onAct?: (messageId: Guid) => void; buildAvatarUrl?: (params: BuildAvatarUrlParams) => string; labels?: ChatMessageBubbleLabels; }",
     "ChatMessageReaction": "export interface ChatMessageReaction { emoji: string; users: ChatMessageReactionUser[]; }",
@@ -94,7 +94,7 @@
     "NoteData": "export interface NoteData { id: string; x: number; y: number; width: number; height: number; text: string; }",
     "NoteProps": "export interface NoteProps { note: NoteData; selected: boolean; onSelect: (id: string, additive: boolean) => void; onMove: (id: string, x: number, y: number) => void; onMoveEnd?: (id: string) => void; onResize: (id: string, x: number, y: number, width: number, height: number) => void; onResizeEnd?: (id: string) => void; onTextChange: (id: string, text: string) => void; onExpandedChange?: (id: string, isExpanded: boolean) => void; }",
     "NoteTextChanged": "export declare class NoteTextChanged { readonly noteId: string; readonly text: string; constructor(noteId: string, text: string); }",
-    "PersonAvatarCircle": "PersonAvatarCircle: (props: PersonAvatarCircleProps) => import(\"react\").JSX.Element",
+    "PersonAvatarCircle": "PersonAvatarCircle: (incoming: PersonAvatarCircleProps) => import(\"react\").JSX.Element",
     "PersonAvatarCircleProps": "export interface PersonAvatarCircleProps { userId: Guid | string; name: string; hasAvatar: boolean; size: number; ownerType?: 'Users' | 'Personas' | 'Agents'; avatarSize?: 'Small' | 'Medium'; version?: number | string; buildAvatarUrl?: (params: BuildAvatarUrlParams) => string; className?: string; }",
     "ReactionPicker": "ReactionPicker: (props: ReactionPickerProps) => import(\"react\").JSX.Element",
     "ReactionPickerLabels": "export interface ReactionPickerLabels { pickEmoji?: string; allEmojis?: string; emojiPicker?: EmojiPickerLabels; }",
@@ -104,7 +104,7 @@
     "RegionData": "export interface RegionData { id: string; x: number; y: number; width: number; height: number; name: string; }",
     "RegionProps": "export interface RegionProps { region: RegionData; selected: boolean; onSelect: (id: string, additive: boolean) => void; onMove: (id: string, x: number, y: number) => void; onMoveEnd?: (id: string) => void; onResize: (id: string, x: number, y: number, width: number, height: number) => void; onResizeEnd?: (id: string) => void; onNameChange: (id: string, name: string) => void; children?: React.ReactNode; }",
     "SelfSuspendingFrameLoop": "export interface SelfSuspendingFrameLoop { readonly isRunning: boolean; wake(): void; stop(): void; }",
-    "TypingIndicator": "TypingIndicator: (props: TypingIndicatorProps) => import(\"react\").JSX.Element | null",
+    "TypingIndicator": "TypingIndicator: (incoming: TypingIndicatorProps) => import(\"react\").JSX.Element | null",
     "TypingIndicatorProps": "export interface TypingIndicatorProps { authors: ChatTypingAuthor[]; label: string; buildAvatarUrl?: (params: BuildAvatarUrlParams) => string; }",
     "canvasGesture": "canvasGesture: { readonly isActive: boolean; set(activeNow: boolean): void; subscribe(listener: GestureListener): () => void; }",
     "canvasTransformActivity": "canvasTransformActivity: { notify(): void; subscribe(listener: TransformListener): () => void; }",
@@ -132,7 +132,7 @@
     "ChatMessageAction": "export interface ChatMessageAction<TMessage extends ChatMessage = ChatMessage> { id: string; label: string; icon: string | ReactNode; isAvailable?: (message: TMessage) => boolean; onInvoke: (message: TMessage) => void; }",
     "ChatMessageBody": "ChatMessageBody: (props: ChatMessageBodyProps) => React.JSX.Element",
     "ChatMessageBodyProps": "export interface ChatMessageBodyProps { body: string; mentions?: ChatMention[]; }",
-    "ChatSidebar": "ChatSidebar: <TMessage extends ChatMessage = ChatMessage, TTopic extends ChatTopic = ChatTopic>(props: ChatSidebarProps<TMessage, TTopic>) => import(\"react\").JSX.Element",
+    "ChatSidebar": "ChatSidebar: <TMessage extends ChatMessage = ChatMessage, TTopic extends ChatTopic = ChatTopic>(incoming: ChatSidebarProps<TMessage, TTopic>) => import(\"react\").JSX.Element",
     "ChatSidebarForObservableQueries": "ChatSidebarForObservableQueries: <TMessage extends ChatMessage, TTopic extends ChatTopic, TTopicsQuery extends IObservableQueryFor<TTopic[], TTopicsArguments>, TMessagesQuery extends IObservableQueryFor<TMessage[], TMessagesArguments>, TTopicsArguments extends object = object, TMessagesArguments extends object = object>(props: ChatSidebarForObservableQueriesProps<TMessage, TTopic, TTopicsQuery, TMessagesQuery, TTopicsArguments, TMessagesArguments>) => React.JSX.Element",
     "ChatSidebarForObservableQueriesProps": "export interface ChatSidebarForObservableQueriesProps<TMessage extends ChatMessage, TTopic extends ChatTopic, TTopicsQuery extends IObservableQueryFor<TTopic[], TTopicsArguments>, TMessagesQuery extends IObservableQueryFor<TMessage[], TMessagesArguments>, TTopicsArguments extends object = object, TMessagesArguments extends object = object> extends Omit<ChatSidebarProps<TMessage, TTopic>, 'topics' | 'messages' | 'selectedTopicId' | 'topicsStatus' | 'messagesStatus'> { topicsQuery: Constructor<TTopicsQuery>; topicsArguments?: TTopicsArguments; messagesQuery: Constructor<TMessagesQuery>; messagesArguments: (topicId: ChatIdentifier | undefined) => TMessagesArguments | undefined; }",
     "ChatSidebarLabels": "export interface ChatSidebarLabels { topics?: string; unnamedTopic?: string; back?: string; close?: string; topicList?: ChatTopicListLabels; conversation?: ChatConversationLabels; }",
@@ -671,7 +671,7 @@
     "ObjectContentEditorProps": "export interface ObjectContentEditorProps { object: Json; timestamp?: Date; schema: JsonSchema; editMode?: boolean; onChange?: ChangeHandler<Json>; onValidationChange?: (hasErrors: boolean) => void; className?: string; }"
   },
   "./ObjectNavigationalBar": {
-    "ObjectNavigationalBar": "export declare function ObjectNavigationalBar(props: ObjectNavigationalBarProps): import(\"react\").JSX.Element;",
+    "ObjectNavigationalBar": "export declare function ObjectNavigationalBar(incoming: ObjectNavigationalBarProps): import(\"react\").JSX.Element;",
     "ObjectNavigationalBarProps": "export interface ObjectNavigationalBarProps { navigationPath: string[]; onNavigate: (index: number) => void; backLabel?: string; className?: string; }"
   },
   "./PivotViewer": {

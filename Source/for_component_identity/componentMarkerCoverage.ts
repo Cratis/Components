@@ -34,7 +34,7 @@ export const componentMarkerCoverage: Readonly<Record<string, ComponentMarkerCov
     ChatConversation: { marked: ['Chat/ChatConversation.tsx'] },
     ChatMessageBody: { marked: ['Chat/ChatMessageBody.tsx'] },
     ChatMessageBubble: { marked: ['Chat/Kit/ChatMessageBubble.tsx'] },
-    ChatSidebar: { marked: ['Chat/ChatSidebarShells.tsx'] },
+    ChatSidebar: { marked: ['Chat/ChatSidebar.tsx'] },
     ChatSidebarForObservableQueries: { delegatesTo: 'ChatSidebar' },
     ChatTopicList: { marked: ['Chat/ChatTopicList.tsx'] },
     Checkbox: { marked: ['Common/Checkbox.tsx', 'Common/CheckboxImplementation.tsx'] },

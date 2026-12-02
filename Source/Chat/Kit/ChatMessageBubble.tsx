@@ -12,6 +12,8 @@ import { MessageReactions } from './MessageReactions';
 import { ReactionPicker, type ReactionPickerLabels } from './ReactionPicker';
 import { reactionsExcludingUser } from './reactionsExcludingUser';
 import { FaBolt, FaReply } from 'react-icons/fa6';
+import { describeComponent } from '../../configuration/identity/describeComponent';
+import { useComponentPresentation } from '../../configuration/identity/useComponentPresentation';
 
 /** Overrides for the bubble's own labels. Any field left unset falls back to a literal English
  *  default. `{emoji}`/`{name}` placeholders are substituted by the component. */
@@ -160,23 +162,30 @@ const renderBubbleActions = ({
     </div>
 );
 
+const chatMessageBubbleDescriptor = describeComponent<ChatMessageBubbleProps>('ChatMessageBubble', [
+    { name: 'showAuthor', label: 'Show author', type: 'boolean', description: 'Show the author row above the message; off renders a continuation bubble.' },
+    { name: 'showTimestamp', label: 'Show timestamp', type: 'boolean', description: 'Show the timestamp below the message.' },
+]);
+
 /**
  * One message in a conversation, with the optional quick-reaction and quick-reply affordances a
  * conversation may offer. The affordances are opt-in via {@link ChatMessageBubbleProps.currentUserId} —
  * a conversation that does not pass it renders exactly as it did before reactions existed.
  */
-export const ChatMessageBubble = ({
-    message,
-    showAuthor,
-    showTimestamp,
-    formattedTimestamp,
-    currentUserId,
-    onReact,
-    onQuickReply,
-    onAct,
-    buildAvatarUrl,
-    labels,
-}: ChatMessageBubbleProps) => {
+export const ChatMessageBubble = (incoming: ChatMessageBubbleProps) => {
+    const [presented, marker] = useComponentPresentation(chatMessageBubbleDescriptor, incoming);
+    const {
+        message,
+        showAuthor,
+        showTimestamp,
+        formattedTimestamp,
+        currentUserId,
+        onReact,
+        onQuickReply,
+        onAct,
+        buildAvatarUrl,
+        labels,
+    } = presented;
     const [pickerOpen, setPickerOpen] = useState(false);
     const reactionButtonRef = useRef<HTMLButtonElement>(null);
     const supportsReactions = !!currentUserId && !!onReact;
@@ -194,7 +203,7 @@ export const ChatMessageBubble = ({
     };
 
     return (
-        <div className={`chat-bubble${showAuthor ? '' : ' chat-bubble--continuation'}`} data-cratis-component='ChatMessageBubble'>
+        <div className={`chat-bubble${showAuthor ? '' : ' chat-bubble--continuation'}`} {...marker}>
             {showAuthor && renderBubbleAuthor(message, buildAvatarUrl)}
             <div className='chat-bubble-body'>
                 <div

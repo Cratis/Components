@@ -4,6 +4,8 @@
 import { PersonAvatarCircle, type BuildAvatarUrlParams } from './Avatar';
 import { ChatAuthorKind } from './ChatAuthorKind';
 import type { ChatTypingAuthor } from './ChatTypingAuthor';
+import { describeComponent } from '../../configuration/identity/describeComponent';
+import { useComponentPresentation } from '../../configuration/identity/useComponentPresentation';
 
 /**
  * Props for the classic jumping dots, shown while somebody is composing a message — a person typing
@@ -21,22 +23,24 @@ export interface TypingIndicatorProps {
     buildAvatarUrl?: (params: BuildAvatarUrlParams) => string;
 }
 
+const typingIndicatorDescriptor = describeComponent<TypingIndicatorProps>('TypingIndicator', [
+    { name: 'label', label: 'Label', type: 'string', description: 'The text shown next to the dots.' },
+]);
+
 /**
  * The classic jumping dots, shown while somebody is composing a message — a person typing or an
  * agent working on its answer. Both read the same way on purpose: an agent at work is a teammate
  * mid-sentence, not a spinner.
  */
-export const TypingIndicator = ({
-    authors,
-    label,
-    buildAvatarUrl,
-}: TypingIndicatorProps) => {
+export const TypingIndicator = (incoming: TypingIndicatorProps) => {
+    const [presented, marker] = useComponentPresentation(typingIndicatorDescriptor, incoming);
+    const { authors, label, buildAvatarUrl } = presented;
     if (authors.length === 0) {
         return null;
     }
 
     return (
-        <div className='chat-typing' data-cratis-component='TypingIndicator' aria-live='polite'>
+        <div className='chat-typing' {...marker} aria-live='polite'>
             <div className='chat-typing__authors'>
                 {authors.map((author) => (
                     <PersonAvatarCircle

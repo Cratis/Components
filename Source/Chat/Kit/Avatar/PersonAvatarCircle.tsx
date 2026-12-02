@@ -5,6 +5,8 @@ import { useState } from 'react';
 import type { Guid } from '@cratis/fundamentals';
 import { getInitials } from './getInitials';
 import { getAvatarColor } from './getAvatarColor';
+import { describeComponent } from '../../../configuration/identity/describeComponent';
+import { useComponentPresentation } from '../../../configuration/identity/useComponentPresentation';
 
 /** The parameters {@link PersonAvatarCircleProps.buildAvatarUrl} resolves into an image URL. */
 export interface BuildAvatarUrlParams {
@@ -62,22 +64,30 @@ export interface PersonAvatarCircleProps {
     className?: string;
 }
 
+const personAvatarCircleDescriptor = describeComponent<PersonAvatarCircleProps>('PersonAvatarCircle', [
+    { name: 'size', label: 'Size', type: 'number', description: 'The rendered size, in pixels.' },
+    { name: 'ownerType', label: 'Owner type', type: 'enum', values: ['Users', 'Personas', 'Agents'], defaultValue: 'Users' },
+    { name: 'avatarSize', label: 'Avatar rendition', type: 'enum', values: ['Small', 'Medium'], defaultValue: 'Small' },
+]);
+
 /**
  * Renders a person's avatar image when one has been uploaded and a URL can be built for it, falling
  * back to their initials on a color derived from their identifier so the same person always shows the
  * same fallback color.
  */
-export const PersonAvatarCircle = ({
-    userId,
-    name,
-    hasAvatar,
-    size,
-    ownerType = 'Users',
-    avatarSize = 'Small',
-    version,
-    buildAvatarUrl,
-    className,
-}: PersonAvatarCircleProps) => {
+export const PersonAvatarCircle = (incoming: PersonAvatarCircleProps) => {
+    const [presented, marker] = useComponentPresentation(personAvatarCircleDescriptor, incoming);
+    const {
+        userId,
+        name,
+        hasAvatar,
+        size,
+        ownerType = 'Users',
+        avatarSize = 'Small',
+        version,
+        buildAvatarUrl,
+        className,
+    } = presented;
     const initials = getInitials(name);
     const dimension = `${size}px`;
     const src = buildAvatarUrl?.({
@@ -96,7 +106,7 @@ export const PersonAvatarCircle = ({
 
     return (
         <span
-            data-cratis-component='PersonAvatarCircle'
+            {...marker}
             className={
                 className ? `person-avatar-circle ${className}` : 'person-avatar-circle'
             }

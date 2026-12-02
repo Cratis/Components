@@ -6,6 +6,8 @@ import { Button } from '../Common/Button';
 import * as faIcons from 'react-icons/fa6';
 import { Tooltip } from '../Common/Tooltip';
 import { buildNavigationBreadcrumbs } from './breadcrumbHelpers';
+import { describeComponent } from '../configuration/identity/describeComponent';
+import { useComponentPresentation } from '../configuration/identity/useComponentPresentation';
 
 /**
  * Props for {@link ObjectNavigationalBar}.
@@ -31,6 +33,10 @@ export interface ObjectNavigationalBarProps {
     className?: string;
 }
 
+const objectNavigationalBarDescriptor = describeComponent<ObjectNavigationalBarProps>('ObjectNavigationalBar', [
+    { name: 'backLabel', label: 'Back label', type: 'string', description: 'Tooltip and accessible name of the back button.', defaultValue: 'Navigate back' },
+]);
+
 /**
  * Breadcrumb-style navigation bar showing the user's path through a nested
  * object structure, with a back-arrow button and clickable breadcrumb
@@ -39,12 +45,14 @@ export interface ObjectNavigationalBarProps {
  *
  * @param props - {@link ObjectNavigationalBarProps}.
  */
-export function ObjectNavigationalBar({
-    navigationPath,
-    onNavigate,
-    backLabel = 'Navigate back',
-    className,
-}: ObjectNavigationalBarProps) {
+export function ObjectNavigationalBar(incoming: ObjectNavigationalBarProps) {
+    const [presented, marker] = useComponentPresentation(objectNavigationalBarDescriptor, incoming);
+    const {
+        navigationPath,
+        onNavigate,
+        backLabel = 'Navigate back',
+        className,
+    } = presented;
     const breadcrumbItems = useMemo(
         () => buildNavigationBreadcrumbs(navigationPath),
         [navigationPath],
@@ -54,7 +62,7 @@ export function ObjectNavigationalBar({
         : 'cratis-object-navigational-bar cratis:px-4 cratis:py-2 cratis:mb-2';
 
     return (
-        <div data-cratis-component='ObjectNavigationalBar' className={rootClassName}>
+        <div {...marker} className={rootClassName}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                 <Tooltip content={backLabel} position='top'>
                     <Button
