@@ -628,6 +628,17 @@
     "defaultMarkdownEditorLabels": "defaultMarkdownEditorLabels: Required<MarkdownEditorLabels>",
     "defaultMarkdownFormats": "defaultMarkdownFormats: readonly (readonly MarkdownFormat[])[]"
   },
+  "./Menu": {
+    "CloseMenu": "export type CloseMenu = (restoreFocus?: boolean) => void;",
+    "Menu": "Menu: (props: MenuProps) => import(\"react\").JSX.Element",
+    "MenuAlign": "export type AnchoredAlign = 'start' | 'end';",
+    "MenuItem": "MenuItem: (props: MenuItemProps) => import(\"react\").JSX.Element",
+    "MenuItemProps": "export interface MenuItemProps { onSelect?: () => void; disabled?: boolean; icon?: ReactNode; label?: ReactNode; className?: string; children?: ReactNode; }",
+    "MenuProps": "export interface MenuProps { label: string; trigger: (props: MenuTriggerProps, open: boolean) => ReactNode; side?: AnchoredSide; align?: AnchoredAlign; width?: number; role?: MenuRole; open?: boolean; onOpenChange?: (open: boolean) => void; className?: string; children: (close: CloseMenu) => ReactNode; }",
+    "MenuRole": "export type MenuRole = 'menu' | 'dialog';",
+    "MenuSide": "export type AnchoredSide = 'right' | 'below';",
+    "MenuTriggerProps": "export interface MenuTriggerProps { ref: RefCallback<HTMLElement>; onClick: MouseEventHandler<HTMLElement>; 'aria-haspopup': 'menu' | 'dialog'; 'aria-expanded': boolean; 'aria-controls': string; }"
+  },
   "./Notifications": {
     "ToastCommandResultOptions": "export interface ToastCommandResultOptions { successTitle?: string; successDescription?: string; unauthorizedTitle?: string; validationTitle?: string; validationDescription?: string | ((validationResults: ICommandResult['validationResults']) => string | undefined); exceptionTitle?: string; showSuccess?: boolean; }",
     "ToastDispatch": "export interface ToastDispatch { show(options: ToastOptions): ToastId; update(id: ToastId, updates: Partial<ToastOptions>): ToastId; dismiss(id?: ToastId): void; promise<T>(promise: Promise<T>, options: ToastPromiseOptions<T>): Promise<T>; success(options: ToastOptions): ToastId; info(options: ToastOptions): ToastId; warn(options: ToastOptions): ToastId; error(options: ToastOptions): ToastId; secondary(options: ToastOptions): ToastId; contrast(options: ToastOptions): ToastId; }",

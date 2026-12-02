@@ -8,8 +8,8 @@ import type { RefObject } from 'react';
 const MODAL_ROOT_SELECTOR = '[data-cratis-dialog-id]';
 
 /** The anchor element and the Cratis Dialog (if any) that contains it. */
-export interface ResolvedAnchor {
-    anchor: HTMLButtonElement | null;
+export interface ResolvedAnchor<TElement extends HTMLElement = HTMLButtonElement> {
+    anchor: TElement | null;
     modalRoot: HTMLElement | null;
 }
 
@@ -19,11 +19,13 @@ export interface ResolvedAnchor {
  * Refs attach during commit, after render. Resolving the modal before mounting any open
  * panel keeps its first portal from landing in a shared root hidden by the modal.
  *
- * @param anchorRef - The anchor button's ref.
+ * @param anchorRef - The anchor element's ref.
  * @returns The resolved anchor, or null before the first commit.
  */
-export function useResolvedAnchor(anchorRef: RefObject<HTMLButtonElement | null>): ResolvedAnchor | null {
-    const [resolvedAnchor, setResolvedAnchor] = useState<ResolvedAnchor | null>(null);
+export function useResolvedAnchor<TElement extends HTMLElement = HTMLButtonElement>(
+    anchorRef: RefObject<TElement | null>,
+): ResolvedAnchor<TElement> | null {
+    const [resolvedAnchor, setResolvedAnchor] = useState<ResolvedAnchor<TElement> | null>(null);
     // Ref attachment/identity can change on any commit; the state updater bails out if unchanged.
     // eslint-disable-next-line @eslint-react/exhaustive-deps
     useLayoutEffect(() => {

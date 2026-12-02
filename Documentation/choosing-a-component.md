@@ -34,6 +34,7 @@ First decide what confirmation should do. If it runs a generated command, use a 
 | Choose an icon from a host-supplied catalog                  | [`IconPicker`](./IconPicker/index.md)                     | A controlled popout with search, categories, provider filtering, and qualified `library`/`key`/`variant` values. |
 | Let a user point at a component on screen and read what it is and which presentation properties it has | [`ComponentPicker`](./ComponentPicker/index.md) | An overlay and hook that highlight, name and return the component under the pointer or keyboard cursor, with a property editor that proposes changes. |
 | Write markdown with formatting, a preview, and completion   | [`MarkdownEditor`](./MarkdownEditor/index.md)             | A controlled editor with a toolbar, host-rendered preview, configurable triggers, and file uploads.   |
+| Open actions or a small form from a trigger                | [`Menu`](./Menu/index.md)                                 | An anchored popover with menu semantics that stays in the viewport, flips, and closes on Escape or an outside press. |
 | Configure a component: ordered items, layout settings, a component-specific editor | [`ConfigurationEditor`](./ConfigurationEditor/index.md) | Controlled editors that emit validated proposals while the host owns capabilities, templates and persistence. |
 
 Rule of thumb: **if confirming the dialog executes a generated command, it's a `CommandDialog`** (or its

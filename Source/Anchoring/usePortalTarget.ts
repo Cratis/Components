@@ -30,7 +30,7 @@ function resolvePortalContainer(
  * @param anchorRef - The anchor the panel is positioned against.
  * @returns The resolved anchor, its modal root and the portal container.
  */
-export const usePortalTarget = (anchorRef: RefObject<HTMLButtonElement | null>) => {
+export const usePortalTarget = <TElement extends HTMLElement = HTMLButtonElement>(anchorRef: RefObject<TElement | null>) => {
     const isBrowser = useSyncExternalStore(subscribeToBrowserState, browserSnapshot, serverSnapshot);
     const overlayEnvironment = unstable_useOverlayEnvironment();
     const environmentContainer = isBrowser ? overlayEnvironment.getContainer() : null;

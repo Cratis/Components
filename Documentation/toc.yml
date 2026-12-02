@@ -60,6 +60,8 @@
   href: ComponentPicker/toc.yml
 - name: MarkdownEditor
   href: MarkdownEditor/toc.yml
+- name: Menu
+  href: Menu/toc.yml
 - name: Display
   href: Display/toc.yml
 - name: Notifications

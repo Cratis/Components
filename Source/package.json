@@ -141,6 +141,11 @@
             "import": "./dist/esm/MarkdownEditor/index.js"
         },
         "./MarkdownEditor/styles": "./dist/esm/styles.MarkdownEditor.css",
+        "./Menu": {
+            "types": "./dist/esm/Menu/index.d.ts",
+            "import": "./dist/esm/Menu/index.js"
+        },
+        "./Menu/styles": "./dist/esm/styles.Menu.css",
         "./Notifications": {
             "types": "./dist/esm/Notifications/index.d.ts",
             "import": "./dist/esm/Notifications/index.js"
