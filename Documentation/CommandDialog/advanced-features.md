@@ -178,10 +178,10 @@ The promise resolves with the command result whenever the command ran, whether i
 
 | Situation | Resolved result | Callbacks |
 | --- | --- | --- |
-| A custom field error is set (`setCustomFieldError`, or a message returned from `onFieldValidate`), including one set in the same event just before `execute()` or by `onBeforeExecute` | `isValid` is `false`; `validationResults` holds one error per field with a message; the form's `commandResult` holds it too | `onFailed`, then `onValidationFailure` |
+| A custom field error is set (`setCustomFieldError`, or a message returned from `onFieldValidate`), including one set in the same event just before `execute()` or by `onBeforeExecute` | `isValid` is `false`; `validationResults` holds one error per field with a message; the form's `commandResult` holds it too. The same-event, transform-set and `commandResult` behavior needs Arc 25.7.0 or later; with older Arc, `execute()` refuses only the errors from the last render | `onFailed`, then `onValidationFailure`, invoked but not awaited |
 | `confirmBeforeExecute` did not return `true` | `isValid` and `isAuthorized` are `true`, `hasExceptions` is `false`, no validation results | None |
 | The values changed while an async `onBeforeExecute` or the confirmation was pending | Same as above | None |
-| A submission is already running, from the confirm button or from an earlier `execute()` that has not settled, including its result callbacks | Same as above | None |
+| A submission is already running, from the confirm button or from an earlier `execute()` that has not settled, including the result callbacks it runs for a submission | Same as above | None |
 | A cancel or close is still being decided | Same as above | None |
 
 Always check `isSuccess` on the resolved result before treating the call as a completed submission.

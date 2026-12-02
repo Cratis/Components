@@ -90,8 +90,9 @@ const executeRouted = async <TResponse>(
  * transform, the confirmation and the in-flight lock the confirm button uses - instead of the form's
  * independent execution.
  *
- * `execute` rejects only when the submission itself throws. It resolves a validation failure, after
- * `onFailed` and `onValidationFailure`, while custom field errors are set. A call the dialog turns away
+ * `execute` rejects only when the submission itself throws. It resolves a validation failure, having
+ * invoked `onFailed` and `onValidationFailure`, while custom field errors are set. The form's own check
+ * (Arc 25.7.0 or later) invokes them without awaiting them; the fallback for older Arc awaits them. A call the dialog turns away
  * (another `execute` or a button submission is still running, a dismissal is being decided, the
  * confirmation was declined, or the values changed under a pending transform) resolves a non-success
  * result with no callbacks, exactly as declining through the button reports nothing.
