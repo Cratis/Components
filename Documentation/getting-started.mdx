@@ -13,7 +13,7 @@ This flow uses a generated proxy, the TypeScript class Arc creates so your brows
 
 - A React 19 application built with TypeScript. Components declares `react` and `react-dom` `^19.0.0` as peers.
 - An Arc frontend with generated proxies and `experimentalDecorators`/`emitDecoratorMetadata` enabled. The [Arc tutorial's first slice](/arc/tutorial/first-slice/) sets up the project, `tsconfig.json`, and Vite proxy that this page assumes.
-- `@cratis/arc` and `@cratis/arc.react` in the range `>=20.3.1 <26`. This checkout pins its Arc development dependencies to **25.3.1**. The wider peer range is not a claim that every accepted version is exercised.
+- `@cratis/arc` and `@cratis/arc.react` in the range `>=20.3.1 <26`.
 - If you use strict Yarn PnP with `@cratis/arc.react@22.6.2`, apply the [version-specific workaround](#yarn-pnp-with-arc-react-2262) before installing.
 
 Keep the Arc backend running and retain the Arc tutorial's development-server routing. The examples below use its .NET/JVM proxy paths. Check that `src/Authors/RegisterAuthor.ts` exports the generated `RegisterAuthor` command with required `id` and `name`. The later table chapter also needs `AllAuthors` from `src/Authors/Author.ts`. If an export is missing, finish the backend slice and regenerate proxies rather than writing a substitute command class. For Arc's TypeScript backend, use the different `*.proxy.ts` paths described in [the first slice](/arc/tutorial/first-slice/) instead of copying these imports.
@@ -30,10 +30,10 @@ Keep the Arc backend running and retain the Arc tutorial's development-server ro
 
     React Aria, the internationalized date implementation, and React Icons are internal dependencies. The package does not depend on PrimeReact or any other UI kit or theme runtime, and you don't configure an icon package. The optional MUI and PrimeReact integrations are separate [renderer adapter](/components/renderers/) packages.
 
-    The package requires React, Arc, Fundamentals, and `reflect-metadata` as peers. `tsyringe` is an optional peer: Components never imports it, and Arc React installs it as its own dependency. Keep `@cratis/arc` and `@cratis/arc.react` on the same version your generated proxies were produced with. A strict installer can install the required peers explicitly (replace the Arc version with the one your backend uses):
+    The package requires React, Arc, Fundamentals, and `reflect-metadata` as peers. `tsyringe` is an optional peer: Components never imports it, and Arc React installs it as its own dependency. Keep `@cratis/arc` and `@cratis/arc.react` on the same version your generated proxies were produced with. A strict installer can install the required peers explicitly (the Arc version below is only an example; use a version in `>=20.3.1 <26` that matches the one your backend uses):
 
     ```bash title="Install explicit peers"
-    ARC_VERSION=23.0.0
+    ARC_VERSION=25.7.0
     npm install @cratis/components@^4 \
       "@cratis/arc@$ARC_VERSION" "@cratis/arc.react@$ARC_VERSION" \
       @cratis/fundamentals@^7.19.2 react@^19 react-dom@^19 \
@@ -128,9 +128,9 @@ export const AddAuthor = () => {
 };
 ```
 
-The backend requires an `id`, but the user only enters a name. Put the generated `id` in `initialValues` so validation can see it as soon as the dialog opens. Do not wait for `onBeforeExecute`: that callback runs after validation, so an unset required `id` would keep **Add** disabled.
+This step applies only if your command has a required, client-generated identifier such as `id` that the user does not type. If yours does not, omit `useState`, `Guid`, and `initialValues`. In this example the backend requires an `id` and the user only enters a name, so put the generated `id` in `initialValues` so validation can see it as soon as the dialog opens. Do not wait for `onBeforeExecute`: that callback runs after validation, so an unset required `id` would keep **Add** disabled.
 
-Open the dialog with Arc's `useDialog` hook. It mounts the dialog only while it is open, so every **Add author** click gets a fresh `id`:
+Open the dialog with Arc's `useDialog` hook, imported from `@cratis/arc.react/dialogs` (Arc React, not Components; see the [Arc frontend guide](/arc/frontend/)). It mounts the dialog only while it is open, so every **Add author** click gets a fresh `id`:
 
 ```tsx title="src/Library.tsx"
 import { useDialog } from '@cratis/arc.react/dialogs';
@@ -149,7 +149,7 @@ export const Library = () => {
 };
 ```
 
-Run the app, click **Add author**, and type a name. **Add** enables, the dialog executes `RegisterAuthor` when you confirm, and it closes once the backend reports success. If the backend rejects the command, the dialog stays open. Server validation results appear against the fields; other failures still need application handling. **Cancel**, the close button, and Escape close it without executing.
+Run the app, click **Add author**, and type a name. **Add** enables, the dialog executes `RegisterAuthor` when you confirm, and it closes once the backend reports success. If the backend rejects the command, the dialog stays open. Server validation results appear against the fields. For any other unsuccessful result (an exception or an authorization failure, for example), the dialog stays open; use `onFailed`, `onException`, and `onUnauthorized` to tell the user, as shown in [Handle command failures](/components/building-a-form/#handle-command-failures). **Cancel**, the close button, and Escape close it without executing.
 
 Before continuing, leave the required name empty and check that **Add** stays disabled. Enter a name, cancel, and confirm that nothing was submitted. Then submit a valid command and check that the dialog closes only on success. Try the flow with a keyboard too, checking the title, field label, and return focus in your application. For a server validation failure, the dialog should stay open with the field messages visible.
 
@@ -159,20 +159,7 @@ For a complete list-and-detail screen, continue with the [library tutorial](/com
 
 ## Optional setup details
 
-[Provider configuration](#what-the-provider-sets-up) and [localized labels](#localize-components-labels) are optional for this first dialog.
-
-## Yarn PnP with Arc React 22.6.2
-
-If you retain `@cratis/arc.react@22.6.2`, that version imports `rxjs` without declaring it. A strict Yarn PnP consumer needs `rxjs@7.8.2` and this version-specific package extension:
-
-```yaml title=".yarnrc.yml"
-packageExtensions:
-    '@cratis/arc.react@22.6.2':
-        dependencies:
-            rxjs: '7.8.2'
-```
-
-This workaround is not needed with Arc React 22.16.0. Remove the old extension when upgrading; do not apply it to every Arc version.
+[Provider configuration](#what-the-provider-sets-up) and [localized labels](#localize-components-labels) are optional for this first dialog. A [version-specific Yarn PnP note](#yarn-pnp-with-arc-react-2262) follows them.
 
 ## What the provider sets up
 
@@ -232,6 +219,19 @@ Start with the baseline theme or your own token values, then customize individua
 - Target stable `data-cratis-part` and state attributes when product CSS needs structural control.
 
 Do not target React Aria class names or internal DOM structure. See [Styling](/components/styling/) and [Stable component parts](/components/styling/pass-through/).
+
+## Yarn PnP with Arc React 22.6.2
+
+This is a version-specific note, not part of the standard setup. If you retain `@cratis/arc.react@22.6.2`, that version imports `rxjs` without declaring it. A strict Yarn PnP consumer needs `rxjs@7.8.2` and this version-specific package extension:
+
+```yaml title=".yarnrc.yml"
+packageExtensions:
+    '@cratis/arc.react@22.6.2':
+        dependencies:
+            rxjs: '7.8.2'
+```
+
+This workaround is not needed with Arc React 22.16.0. Remove the old extension when upgrading; do not apply it to every Arc version.
 
 ## If something doesn't work
 

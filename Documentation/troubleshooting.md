@@ -24,6 +24,18 @@ A successful command, a successful query, and a correctly styled screen are sepa
 
 Check every required command property, including values the user never types. Client validation must see them before submission. Put non-input required values in `initialValues`, or keep custom controls synchronized through `currentValues`. A value first created in `onBeforeExecute` arrives too late to enable submission. Follow [Building a form](building-a-form.md#tips) for the short rule and [CommandDialog advanced features](CommandDialog/advanced-features.md#custom-inputs) for custom inputs.
 
+## The submit button does nothing when clicked
+
+Work through these causes in order:
+
+- **The button is disabled.** A dialog's confirm button is natively disabled while client validation fails or the dialog's `isValid` prop is `false`. See the previous entry.
+- **A command is already running.** While a submission is in flight the confirm button ignores clicks and shows a spinner. A command that never completes keeps it busy; look in the network panel for a request that never returns.
+- **`confirmBeforeExecute` declined.** Only a return value of exactly `true` runs the command; otherwise the dialog stays open. Execution is also skipped if the values changed while the confirmation was pending. Log what the callback returns.
+- **`onBeforeExecute` returned nothing.** It must return the values to run with. The current values are kept and a warning is logged in the console.
+- **A field is invalid.** Submission is refused, focus moves to the first invalid field, and a live region announces the problem. Field messages appear on blur by default, so set `validateOn='change'` or look at that field.
+- **The command failed without field messages.** An exception or authorization failure leaves the dialog open. Handle it with `onFailed`, `onException`, and `onUnauthorized` ([Handle command failures](building-a-form.md#handle-command-failures)), or inspect the response in the network panel.
+- **No request leaves the browser.** Follow the next entry.
+
 ## Commands or queries do not reach the backend
 
 Components executes commands and runs queries through the generated proxies, which read their runtime configuration from Arc's `<Arc>` provider (`@cratis/arc.react`). `CratisComponentsProvider` supplies only UI configuration and does not replace it. Check that `<Arc>` wraps the application, that its `origin`, `basePath`, and `apiBasePath` settings match your host, and that the development server forwards the proxy routes (for example `/api` and `/.cratis`) to the backend. Then watch the browser's network panel for the command or query route. See [Getting started](getting-started.mdx#install-and-wire-it-up) and the [Arc frontend guide](/arc/frontend/).

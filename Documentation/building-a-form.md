@@ -54,7 +54,26 @@ The `value={(command) => command.name}` accessor connects the field to a typed c
 
 **Add** stays disabled until client validation passes: every required property has a value and every rule the backend shared with the proxy is satisfied. Field messages appear on blur by default. Here, `validateOn='change'` shows them as the user types; `'both'` validates on change and blur.
 
-Confirming disables every button while the command executes. On success, `onSuccess` receives the response and the dialog closes. If the backend rejects the command, the dialog stays open and server validation messages appear against their fields. Use `onValidationFailure`, `onFailed`, `onException`, and `onUnauthorized` to handle the corresponding results.
+Confirming disables every button while the command executes. On success, `onSuccess` receives the response and the dialog closes. If the backend rejects the command, the dialog stays open and server validation messages appear against their fields. Use `onValidationFailure`, `onFailed`, `onException`, and `onUnauthorized` to handle the corresponding results; see [Handle command failures](#handle-command-failures).
+
+## Handle command failures
+
+Server validation messages appear against the fields. For other unsuccessful results the dialog stays open and passes the result to your callbacks, so give feedback there. `onFailed` receives the full `CommandResult` for every unsuccessful result. Then `onException(messages, stackTrace)` runs if the result contains exceptions, `onUnauthorized()` if the caller is not authorized, and `onValidationFailure(validationResults)` if validation failed:
+
+```tsx title="AddAuthor.tsx"
+<CommandDialog<RegisterAuthor>
+    command={RegisterAuthor}
+    title='Add author'
+    initialValues={{ id }}
+    onFailed={(result) => console.error('RegisterAuthor failed', result)}
+    onException={(messages) => showError(messages.join(' '))}
+    onUnauthorized={() => showError('You are not allowed to add authors.')}
+>
+    <InputTextField<RegisterAuthor> value={(command) => command.name} title='Name' />
+</CommandDialog>
+```
+
+`showError` stands for your application's own notification code. `CommandForm` takes the same callbacks. The dialog still closes only on success.
 
 ## Show the dialog
 
