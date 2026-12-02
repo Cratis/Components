@@ -15,7 +15,7 @@ const surface = JSON.parse(readFileSync(`${sourceRoot}api-surface.json`, 'utf8')
 const looksLikeComponent = (name: string, signature: string) =>
     /^[A-Z]/u.test(name) &&
     !/^(export )?(interface|type|enum|class)/u.test(signature) &&
-    /JSX\.Element|ReactNode|ForwardRef|ReactElement|FunctionComponent|Memo|=> \{|\(props/u.test(signature);
+    /JSX\.Element|ReactNode|ReactPortal|ForwardRef|ReactElement|FunctionComponent|Memo|=> \{|\(props/u.test(signature);
 
 // CommandDialog and StepperCommandDialog are components with static members, so their exported
 // signature is not a plain function type.

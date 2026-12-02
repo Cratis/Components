@@ -6,6 +6,8 @@ import { Button, type ButtonParts, type ButtonSeverity, type ButtonTone } from '
 import { ToolbarFocusMode } from './ToolbarFocusMode';
 import { useToolbarKeyboardNavigation } from './useToolbarKeyboardNavigation';
 import { ToolbarRovingContext, useRovingTool } from './ToolbarRovingContext';
+import { describeComponent } from '../configuration/identity/describeComponent';
+import { useComponentPresentation } from '../configuration/identity/useComponentPresentation';
 
 /** A single action in an {@link ActionMenubar}. */
 export interface ActionMenuItem {
@@ -79,14 +81,21 @@ const ActionMenubarButton = ({ item, pt }: { item: ActionMenuItem; pt: ActionMen
     );
 };
 
+// `focusMode` is not described: it is a keyboard-behavior enum, and Toolbar leaves it undescribed too.
+const actionMenubarDescriptor = describeComponent<ActionMenubarProps>('ActionMenubar', [
+    { name: 'aria-label', label: 'Accessible label', type: 'string' },
+]);
+
 /** A horizontal, accessible toolbar of command actions. */
-export const ActionMenubar = ({
-    model,
-    focusMode = ToolbarFocusMode.Arrows,
-    className,
-    pt,
-    'aria-label': ariaLabel,
-}: ActionMenubarProps) => {
+export const ActionMenubar = (incoming: ActionMenubarProps) => {
+    const [presented, marker] = useComponentPresentation(actionMenubarDescriptor, incoming);
+    const {
+        model,
+        focusMode = ToolbarFocusMode.Arrows,
+        className,
+        pt,
+        'aria-label': ariaLabel,
+    } = presented;
     const { rootRef, onKeyDown, roving } = useToolbarKeyboardNavigation('horizontal', focusMode);
     return <div
         ref={rootRef}
@@ -94,7 +103,7 @@ export const ActionMenubar = ({
         role='toolbar'
         className={['cratis-action-menubar', className].filter(Boolean).join(' ')}
         data-cratis-part='root'
-        data-cratis-component='ActionMenubar'
+        {...marker}
         aria-label={ariaLabel}
     >
         <ToolbarRovingContext.Provider value={roving}>

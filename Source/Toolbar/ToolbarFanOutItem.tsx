@@ -20,6 +20,8 @@ import {
     ToolbarItemVisibilityProvider,
     useToolbarItemVisibility,
 } from './ToolbarItemVisibilityContext';
+import { describeComponent } from '../configuration/identity/describeComponent';
+import { useComponentPresentation } from '../configuration/identity/useComponentPresentation';
 
 /** Stable part attributes for {@link ToolbarFanOutItem}. */
 export interface ToolbarFanOutParts {
@@ -55,6 +57,12 @@ export interface ToolbarFanOutItemProps {
     children: ReactNode;
 }
 
+const toolbarFanOutItemDescriptor = describeComponent<ToolbarFanOutItemProps>('ToolbarFanOutItem', [
+    { name: 'tooltip', label: 'Tooltip', type: 'string', description: 'Accessible name and tooltip text of the trigger.' },
+    { name: 'tooltipPosition', label: 'Tooltip position', type: 'enum', values: ['top', 'right', 'bottom', 'left'] satisfies TooltipPosition[], defaultValue: 'right' },
+    { name: 'fanOutDirection', label: 'Fan-out direction', type: 'enum', values: ['right', 'left', 'up', 'down'] satisfies NonNullable<ToolbarFanOutItemProps['fanOutDirection']>[], defaultValue: 'right' },
+]);
+
 /**
  * A settled panel has `clip-path: none`, which cannot interpolate — closing
  * straight from it would snap the panel shut instead of wiping it closed.
@@ -85,15 +93,17 @@ const isClipPathTransitionOf = (event: React.TransitionEvent<HTMLDivElement>, pa
  * - Clicking the button again closes the panel
  * - Clicking anywhere outside the panel also closes it
  */
-export const ToolbarFanOutItem = ({
-    icon,
-    tooltip,
-    tooltipPosition = 'right',
-    fanOutDirection = 'right',
-    className,
-    pt,
-    children,
-}: ToolbarFanOutItemProps) => {
+export const ToolbarFanOutItem = (incoming: ToolbarFanOutItemProps) => {
+    const [presented, marker] = useComponentPresentation(toolbarFanOutItemDescriptor, incoming);
+    const {
+        icon,
+        tooltip,
+        tooltipPosition = 'right',
+        fanOutDirection = 'right',
+        className,
+        pt,
+        children,
+    } = presented;
     const [isExpanded, setIsExpanded] = useState(false);
     const [isSettled, setIsSettled] = useState(false);
     const isToolbarItemVisible = useToolbarItemVisibility();
@@ -169,7 +179,7 @@ export const ToolbarFanOutItem = ({
             {...pt?.root}
             className={`toolbar-fanout-item ${pt?.root?.className ?? ''} ${className ?? ''}`}
             data-cratis-part='fanout-root'
-            data-cratis-component='ToolbarFanOutItem'
+            {...marker}
             data-open={isExpanded || undefined}
             ref={containerRef}
         >

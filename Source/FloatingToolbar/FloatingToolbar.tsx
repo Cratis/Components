@@ -8,6 +8,8 @@ import { usePortalTarget } from '../Anchoring/usePortalTarget';
 import { ToolbarFocusMode } from '../Common/ToolbarFocusMode';
 import { ToolbarRovingContext } from '../Common/ToolbarRovingContext';
 import { useToolbarKeyboardNavigation } from '../Common/useToolbarKeyboardNavigation';
+import { describeComponent } from '../configuration/identity/describeComponent';
+import { useComponentPresentation } from '../configuration/identity/useComponentPresentation';
 import { useNearestDialogZIndex } from '../renderer/DialogStackContext';
 import { OVERLAY_OFFSET, zIndexAboveDialog } from '../renderer/dialogStack';
 import type { FloatingToolbarAction } from './FloatingToolbarAction';
@@ -50,21 +52,29 @@ const GAP = 8;
 const toolbarZIndex = (nearestDialogZIndex: string | null) =>
     nearestDialogZIndex === null ? 'calc(var(--cratis-z-index-dialog) - 1)' : zIndexAboveDialog(nearestDialogZIndex, OVERLAY_OFFSET);
 
+const floatingToolbarDescriptor = describeComponent<FloatingToolbarProps>('FloatingToolbar', [
+    { name: 'label', label: 'Label', type: 'string', description: 'Accessible name of the toolbar.' },
+    { name: 'side', label: 'Side', type: 'enum', values: ['above', 'below'] satisfies FloatingToolbarSide[], defaultValue: 'above' },
+    { name: 'align', label: 'Align', type: 'enum', values: ['start', 'center', 'end'] satisfies FloatingToolbarAlign[], defaultValue: 'center' },
+]);
+
 /**
  * A small toolbar of contextual actions that sits above the element it is rendered in, usually a selected
  * canvas item. It portals out of clipping parents, follows the anchor as the canvas pans and zooms (given `track`), stays at
  * a constant size, and keeps pointer and key presses from reaching the canvas below.
  */
-export const FloatingToolbar = ({
-    label,
-    actions,
-    anchor,
-    side = 'above',
-    align = 'center',
-    track,
-    className,
-    children,
-}: FloatingToolbarProps) => {
+export const FloatingToolbar = (incoming: FloatingToolbarProps) => {
+    const [presented, marker] = useComponentPresentation(floatingToolbarDescriptor, incoming);
+    const {
+        label,
+        actions,
+        anchor,
+        side = 'above',
+        align = 'center',
+        track,
+        className,
+        children,
+    } = presented;
     const proxyRef = useRef<HTMLSpanElement | null>(null);
     const anchorElementRef = useRef<HTMLElement | null>(null);
     const commitListeners = useRef(new Set<() => void>());
@@ -137,7 +147,7 @@ export const FloatingToolbar = ({
                     aria-label={label}
                     aria-orientation='horizontal'
                     className={['cratis-floating-toolbar', className].filter(Boolean).join(' ')}
-                    data-cratis-component='FloatingToolbar'
+                    {...marker}
                     data-placement={placement?.placement}
                     onPointerDown={event => event.stopPropagation()}
                     onMouseDown={event => event.stopPropagation()}

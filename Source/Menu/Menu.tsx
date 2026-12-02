@@ -7,6 +7,8 @@ import { useAnchoredPosition } from '../Anchoring/useAnchoredPosition';
 import { useFocusReturn } from '../Anchoring/useFocusReturn';
 import { useOutsidePress } from '../Anchoring/useOutsidePress';
 import { usePortalTarget } from '../Anchoring/usePortalTarget';
+import { describeComponent } from '../configuration/identity/describeComponent';
+import { useComponentPresentation } from '../configuration/identity/useComponentPresentation';
 import { useNearestDialogZIndex } from '../renderer/DialogStackContext';
 import { OVERLAY_OFFSET, zIndexAboveDialog } from '../renderer/dialogStack';
 import { MenuContext, type CloseMenu } from './MenuContext';
@@ -64,23 +66,30 @@ export interface MenuProps {
 const overlayZIndex = (nearestDialogZIndex: string | null) =>
     nearestDialogZIndex === null ? 'var(--cratis-z-index-overlay)' : zIndexAboveDialog(nearestDialogZIndex, OVERLAY_OFFSET);
 
+const menuDescriptor = describeComponent<MenuProps>('Menu', [
+    { name: 'label', label: 'Label', type: 'string', description: 'Accessible name of the panel.' },
+    { name: 'side', label: 'Side', type: 'enum', values: ['right', 'below'] satisfies MenuSide[], defaultValue: 'below' },
+]);
+
 /**
  * An anchored popover that opens from a trigger. It portals out of clipping and scrolling parents, stays in
  * the viewport, flips above the trigger when there is no room below, and closes on Escape, an outside press
  * or its `close` action.
  */
-export const Menu = ({
-    label,
-    trigger,
-    side = 'below',
-    align = 'start',
-    width,
-    role = 'menu',
-    open,
-    onOpenChange,
-    className,
-    children,
-}: MenuProps) => {
+export const Menu = (incoming: MenuProps) => {
+    const [presented, marker] = useComponentPresentation(menuDescriptor, incoming);
+    const {
+        label,
+        trigger,
+        side = 'below',
+        align = 'start',
+        width,
+        role = 'menu',
+        open,
+        onOpenChange,
+        className,
+        children,
+    } = presented;
     const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
     const isOpen = open ?? uncontrolledOpen;
     const panelId = useId();
@@ -175,7 +184,7 @@ export const Menu = ({
                         aria-label={label}
                         tabIndex={-1}
                         className={['cratis-menu', className].filter(Boolean).join(' ')}
-                        data-cratis-component='Menu'
+                        {...marker}
                         data-placement={placement?.placement}
                         onKeyDown={handleKeyDown}
                         {...outsidePress}
