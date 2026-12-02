@@ -8,6 +8,8 @@ import { onbeforeexecuteMustReturn } from './lib/onbeforeexecuteMustReturn.js';
 import { noHooksInViewModel } from './lib/noHooksInViewModel.js';
 import { noRawCommandFormMarker } from './lib/noRawCommandFormMarker.js';
 import { noReactInKernel } from './lib/noReactInKernel.js';
+import { noLiteralJsxColor } from './lib/noLiteralJsxColor.js';
+import { noInlineCssVariable } from './lib/noInlineCssVariable.js';
 
 const { version } = createRequire(import.meta.url)('./package.json');
 
@@ -24,6 +26,8 @@ const plugin = {
         'no-hooks-in-view-model': noHooksInViewModel,
         'no-raw-command-form-marker': noRawCommandFormMarker,
         'no-react-in-kernel': noReactInKernel,
+        'no-literal-jsx-color': noLiteralJsxColor,
+        'no-inline-css-variable': noInlineCssVariable,
     },
     configs: {},
 };
@@ -53,3 +57,4 @@ Object.assign(plugin.configs, {
 export default plugin;
 export const { configs, rules, meta } = plugin;
 export { noPrimereactDialog, noRootBarrelImport, onbeforeexecuteMustReturn, noHooksInViewModel, noRawCommandFormMarker, noReactInKernel };
+export { noLiteralJsxColor, noInlineCssVariable };

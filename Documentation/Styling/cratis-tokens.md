@@ -5,6 +5,32 @@ description: Cratis Components uses semantic CSS tokens for colors, surfaces, co
 
 The `--cratis-*` variables are the supported theming boundary. The `tokens` entry supplies conservative light defaults so an unthemed surface remains usable. A product design system overrides them directly; the optional `theme` entry adds dark, forced-colors, and scoped-subtree behavior.
 
+## Static styles and runtime values
+
+Put fixed token declarations in a CSS class. Choose tokens by purpose: use
+`--cratis-text-color` for regular text and `--cratis-surface-border` for a quiet
+border, rather than matching a literal color to the nearest palette entry.
+
+```css
+/* example-panel.css */
+.example-panel {
+    color: var(--cratis-text-color);
+    border: 1px solid var(--cratis-surface-border);
+}
+```
+
+Keep values that come from props or state inline. Here the class controls the
+panel's colors while the parent supplies its width at runtime:
+
+```tsx
+import '@cratis/components/tokens';
+import './example-panel.css';
+
+export function ExamplePanel({ width }: { width: number }) {
+    return <div className='example-panel' style={{ width }}>Example panel</div>;
+}
+```
+
 ## Core colors
 
 | Token                                                   | Purpose                                                    |

@@ -11,6 +11,8 @@ Cratis base config, [`@cratis/eslint-config`](https://www.npmjs.com/package/@cra
 | `no-hooks-in-view-model`      | Disallows React hooks (including generated Arc proxies' `.use()`) inside a view model class. View models must be plain, hook-free classes that receive injected abstractions.                                                                                                                                                                                        |
 | `no-raw-command-form-marker`  | Disallows identifying a CommandForm field or column by a hand-written `displayName` string, in either direction. Use `markAsCommandFormField`/`markAsCommandFormColumn` and `isCommandFormField`/`isCommandFormColumn` from `@cratis/components/CommandForm` — they go through a marker a build transform cannot rewrite.                                            |
 | `no-react-in-kernel`          | Repository architecture rule that rejects React, React DOM, React Aria Components, and browser DOM globals in the explicit Components kernel inventory. It is intentionally not part of the consumer `recommended` config.                                                                                                                                           |
+| `no-literal-jsx-color`        | Opt-in. Reports hardcoded hex, `rgb()`/`rgba()`, and `hsl()`/`hsla()` colors in static JSX class strings and color-bearing properties of inline `style` objects. Use a CSS class with a [semantic Cratis token](https://www.cratis.io/components/styling/cratis-tokens/). |
+| `no-inline-css-variable`     | Opt-in. Reports fixed `var(--name)` references in values of inline JSX `style` objects. Move fixed declarations to a CSS class and keep runtime values inline. |
 
 Both import rules cover static `import` and re-`export … from` forms. The root-barrel rule also reports TypeScript `import = require(...)`, dynamic `import(...)`, and CommonJS `require(...)` of the package root; ambiguous forms are never autofixed.
 
@@ -45,6 +47,27 @@ export default [
 ];
 ```
 
+### Opt in to styling checks
+
+Neither styling rule is part of `recommended`. To try them as warnings, add this object
+immediately after `...components.configs.recommended` in the flat config above:
+
+```js
+{
+    files: ['**/*.{jsx,tsx}'],
+    rules: {
+        '@cratis/components/no-literal-jsx-color': 'warn',
+        '@cratis/components/no-inline-css-variable': 'warn',
+    },
+},
+```
+
+`no-literal-jsx-color` can inspect literal result branches and complete color tokens in
+interpolated classes, but does not resolve computed colors. `no-inline-css-variable` checks
+only fixed strings (including templates without substitutions), not runtime conditionals or
+custom-property keys. Neither rule follows bindings, spreads, or class-building calls, analyzes
+stylesheets, or restricts the optional `@cratis/components/theme` import. Neither autofixes.
+
 ### Options
 
 ```js
@@ -57,7 +80,8 @@ export default [
 }],
 ```
 
-`onbeforeexecute-must-return`, `no-hooks-in-view-model` and `no-raw-command-form-marker` take no options.
+`onbeforeexecute-must-return`, `no-hooks-in-view-model`, `no-raw-command-form-marker`,
+`no-literal-jsx-color`, and `no-inline-css-variable` take no options.
 
 `no-react-in-kernel` is a repository-owned architecture guard and is not enabled by the consumer preset. Components configures it with the canonical inventory in `lib/kernelBoundary.js`; an explicit `kernelPaths` array may be supplied when testing or applying the rule to another owned tree.
 

@@ -4,7 +4,7 @@
 import { RuleTester } from 'eslint';
 import { afterAll, describe, expect, it } from 'vitest';
 import tsParser from '@typescript-eslint/parser';
-import componentsPlugin from '../index.js';
+import componentsPlugin, { noLiteralJsxColor, noInlineCssVariable } from '../index.js';
 import { noPrimereactDialog } from '../lib/noPrimereactDialog.js';
 import { noRootBarrelImport } from '../lib/noRootBarrelImport.js';
 import {
@@ -48,6 +48,100 @@ describe('recommended consumer coverage', () => {
             '**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}',
         ]);
     });
+});
+
+describe('opt-in JSX styling coverage', () => {
+    it('registers both named rule exports without changing the recommended defaults', () => {
+        const [recommended] = componentsPlugin.configs.recommended;
+        const plugin = recommended.plugins['@cratis/components'];
+        expect(plugin.rules['no-literal-jsx-color']).toBe(noLiteralJsxColor);
+        expect(plugin.rules['no-inline-css-variable']).toBe(noInlineCssVariable);
+        expect(recommended.rules).toEqual({
+            '@cratis/components/no-primereact-dialog': 'error',
+            '@cratis/components/no-root-barrel-import': 'error',
+            '@cratis/components/onbeforeexecute-must-return': 'error',
+            '@cratis/components/no-hooks-in-view-model': 'error',
+            '@cratis/components/no-raw-command-form-marker': 'error',
+        });
+    });
+});
+
+const tsx = code => ({ code, filename: 'example.tsx' });
+const colorError = { messageId: 'useSemanticToken' };
+const variableError = { messageId: 'moveToClass' };
+const optionalThemeImport = "import '@cratis/components/theme';";
+
+tsRuleTester.run('no-literal-jsx-color', noLiteralJsxColor, {
+    valid: [
+        optionalThemeImport,
+        '<div className="example-card" class="bg-[var(--cratis-primary-color)]" />',
+        "<div style={{ color: 'var(--cratis-text-color, #abc)', outlineColor: 'currentColor' }} />",
+        '<div className="bg-[#ab] bg-[#abcde] bg-[#abcdef0] bg-[#abcdefghi] bg-[#abcdefghi-sample] bg-[#abc-sample] sample#abc" />',
+        "<div className=\"bg-[url(#abc)] sample.svg#abc\" style={{ fill: 'url(#abc)', background: 'url(\"sample.svg#abc\")', color: 'var(--theme, rgb(1,2,3))' }} />",
+        "<div className=\"content-['#abc']\" style={{ background: '\"rgb(1,2,3) #abc\"' }} />",
+        "<div title='#abc' style={{ '#abc': 'not-a-color', content: '#abc', '--offset': '#abc' }} />",
+        "const unrelated = { color: '#abc' }; <div style={styles} />;",
+        "<div style={{ ...{ color: '#abc' }, ['color']: '#abc', color: pick('#abc') }} className={classes('bg-[#abc]')} />",
+        '<div className={`bg-[#${digits}] bg-[#abc${suffix}] bg-[rgb(1 ${green} 3)] ${prefix}#abc`} />',
+        '<div className={`bg-[var(--theme, ${fallback} #abc)]`} />',
+        "<div style={{ color: `rgb(1 ${green} 3)`, fill: 'rgb(1, var(--green), 3)', stroke: 'rgb(1, 2)', outlineColor: 'my-rgb(1, 2, 3)' }} />",
+        "<div className={'bg-[#abc]' && variant} />",
+    ].map(tsx),
+    invalid: [
+        ...[
+            '<div className="bg-[#abc] text-[#123456]" />',
+            '<div class="bg-[#abcd]" />',
+            '<div className={`text-[#aabbccdd]`} />',
+            '<div className={`${variant} bg-[#abc] ${size}`} />',
+            "<div className={selected ? 'bg-[#abc]' : variant} />",
+            "<div className={selected && ('bg-[#abc]' as string)} />",
+            "<div style={{ border: '1px solid #abc', content: '#abc' }} />",
+            "<div style={(({ 'background-color': ('#abc' as string) }) satisfies object)} />",
+            "<div style={{ fill: 'url(#pattern) #abc' }} />",
+        ].map(code => ({ ...tsx(code), errors: [colorError], output: null })),
+        ...[
+            'rgb(12, 34, 56)', 'rgba(12, 34, 56, .5)', 'rgb(10% 20% 30% / 50%)',
+            'hsl(210, 60%, 30%)', 'hsla(210, 60%, 30%, .75)', 'hsl(.5turn 60% 30% / .75)',
+        ].map(color => ({ ...tsx(`<div style={{ outline: '1px solid ${color}' }} />`), errors: [colorError] })),
+        {
+            ...tsx("<div style={{ borderColor: selected ? '#abc' : `rgba(1, 2, 3, .5)` }} />"),
+            errors: [colorError, colorError],
+        },
+    ],
+});
+
+tsRuleTester.run('no-inline-css-variable', noInlineCssVariable, {
+    valid: [
+        optionalThemeImport,
+        "<div style={{ color: active ? 'var(--active)' : 'var(--idle)', width: size ? 'var(--width)' : width }} />",
+        '<div style={{ color: `var(--${token})`, width: `calc(var(--gap) + ${offset}px)` }} />',
+        "<div style={{ ['color']: 'var(--theme)', ...{ width: 'var(--width)' }, height: size, opacity: 1, '--offset': offset }} />",
+        '<div style={styles} />',
+        "<div style={makeStyle('var(--accent)')} />",
+        "<div style={active ? { color: 'var(--active)' } : { color: 'var(--idle)' }} />",
+        "const style = { color: 'var(--theme)' }; <div other={{ color: 'var(--theme)' }} />;",
+        "<div style={{ content: '\"var(--example)\"', backgroundImage: 'url(\"/example/var(--image)\")' }} />",
+        "<div style={{ width: 'notvar(--gap)', color: 'var(--)', background: 'var(--accent', outline: 'var(--accent invalid)' }} />",
+    ].map(tsx),
+    invalid: [
+        ...[
+            "<div style={{ color: 'var(--cratis-text-color)' }} />",
+            '<div style={{ border: `1px solid var( --cratis-surface-border , rgb(1, 2, 3) )` }} />',
+            "<div style={{ width: 'calc(var(--example-gap) + var(--example-offset, 1px))' }} />",
+            "<div style={({ color: ('var(--example-color)' as string)! } satisfies object)} />",
+            "<div style={{ '--offset': 'var(--example-gap)' }} />",
+        ].map(code => ({ ...tsx(code), errors: [variableError], output: null })),
+        {
+            ...tsx([
+                '<div style={{',
+                "    color: 'var(--cratis-text-color)',",
+                '    width: size,',
+                "    background: active ? 'var(--active)' : 'var(--idle)',",
+                '}} />',
+            ].join('\n')),
+            errors: [{ ...variableError, line: 2, column: 12 }],
+        },
+    ],
 });
 
 describe('root namespace map parity', () => {
