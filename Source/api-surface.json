@@ -591,6 +591,13 @@
     "buildHistogram": "export declare function buildHistogram(values: number[], min: number, max: number, bucketCount: number, provided?: HistogramBucket[]): RenderedHistogramBucket[];",
     "useFilterState": "export declare function useFilterState(filters: FilterDefinition[] | undefined): UseFilterStateResult;"
   },
+  "./FloatingToolbar": {
+    "FloatingToolbar": "FloatingToolbar: (props: FloatingToolbarProps) => import(\"react\").JSX.Element",
+    "FloatingToolbarAction": "export interface FloatingToolbarAction { id: string; label: string; icon?: Icon; swatch?: string; onClick?: () => void; active?: boolean; danger?: boolean; separated?: boolean; disabled?: boolean; }",
+    "FloatingToolbarAlign": "export type FloatingToolbarAlign = 'start' | 'center' | 'end';",
+    "FloatingToolbarProps": "export interface FloatingToolbarProps { label: string; actions: readonly FloatingToolbarAction[]; anchor?: RefObject<HTMLElement | null>; side?: FloatingToolbarSide; align?: FloatingToolbarAlign; track?: (update: () => void) => () => void; className?: string; children?: ReactNode; }",
+    "FloatingToolbarSide": "export type FloatingToolbarSide = 'above' | 'below';"
+  },
   "./IconPicker": {
     "IconPicker": "IconPicker: (props: IconPickerProps) => import(\"react\").JSX.Element",
     "IconPickerAllowed": "export type IconPickerAllowed = readonly IconPickerValue[] | ((entry: IconPickerEntry) => boolean);",

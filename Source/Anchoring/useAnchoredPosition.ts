@@ -4,7 +4,8 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { measureProbe, probeStyle } from '../renderer/fixedProbe';
-import { computeAnchoredPlacement, type AnchoredAlign, type AnchoredPlacement, type AnchoredSide } from './computeAnchoredPlacement';
+import { clippingRectOf } from './clippingRect';
+import { computeAnchoredPlacement, type AnchoredAlign, type AnchoredRect, type AnchoredPlacement, type AnchoredSide } from './computeAnchoredPlacement';
 
 /** Options for {@link useAnchoredPosition}. */
 export interface AnchoredPositionOptions {
@@ -15,6 +16,16 @@ export interface AnchoredPositionOptions {
     panelRef: RefObject<HTMLElement | null>;
     /** The element the panel is portaled into; fixed positions are measured against its containing block. */
     portalContainer: HTMLElement | null;
+    /** The gap between the trigger and the panel. Defaults to the placement default. */
+    offset?: number;
+    /**
+     * Subscribes to an extra source of movement while the panel is open, such as a pan and zoom heartbeat.
+     * `onChange` re-places at once, without waiting for a frame.
+     * @returns The function that unsubscribes.
+     */
+    subscribe?: (onChange: () => void) => () => void;
+    /** Whether the placement is `hidden` while the trigger lies outside the area that clips it. */
+    clip?: boolean;
 }
 
 /** The scrollbar-free viewport; layoutless renderers report zero, so fall back to the window. */
@@ -38,8 +49,11 @@ const toFixedCoordinates = (container: HTMLElement, placement: AnchoredPlacement
     };
 };
 
+const overlaps = (a: AnchoredRect, b: AnchoredRect) =>
+    a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+
 const samePlacement = (a: AnchoredPlacement | null, b: AnchoredPlacement) =>
-    a !== null && a.left === b.left && a.top === b.top && a.placement === b.placement;
+    a !== null && a.left === b.left && a.top === b.top && a.placement === b.placement && a.hidden === b.hidden;
 
 /**
  * Places an open panel against its trigger and keeps it placed as the panel's content resizes and
@@ -54,6 +68,9 @@ export const useAnchoredPosition = ({
     triggerRef,
     panelRef,
     portalContainer,
+    offset,
+    subscribe,
+    clip = false,
 }: AnchoredPositionOptions): AnchoredPlacement | null => {
     const [placement, setPlacement] = useState<AnchoredPlacement | null>(null);
     const current = useRef<AnchoredPlacement | null>(null);
@@ -70,12 +87,17 @@ export const useAnchoredPosition = ({
             trigger: triggerRect,
             panel: { width: panelRect.width, height: panelRect.height },
             viewport: readViewport(),
+            offset,
         });
-        const next = toFixedCoordinates(portalContainer, computed);
+        const fixed = toFixedCoordinates(portalContainer, computed);
+        const next = clip ? { ...fixed, hidden: !overlaps(triggerRect, clippingRectOf(trigger)) } : fixed;
         if (samePlacement(current.current, next)) return;
         current.current = next;
+        // Write the position now so a panel that follows a moving trigger does not trail it by a render.
+        panel.style.left = `${next.left}px`;
+        panel.style.top = `${next.top}px`;
         setPlacement(next);
-    }, [side, align, triggerRef, panelRef, portalContainer]);
+    }, [side, align, offset, clip, triggerRef, panelRef, portalContainer]);
 
     useLayoutEffect(() => {
         if (!isOpen) {
@@ -102,13 +124,15 @@ export const useAnchoredPosition = ({
         if (trigger) observer?.observe(trigger);
         window.addEventListener('resize', schedule);
         window.addEventListener('scroll', schedule, true);
+        const unsubscribe = subscribe?.(update);
         return () => {
+            unsubscribe?.();
             if (frame !== 0) cancelAnimationFrame(frame);
             observer?.disconnect();
             window.removeEventListener('resize', schedule);
             window.removeEventListener('scroll', schedule, true);
         };
-    }, [isOpen, update, panelRef, triggerRef, portalContainer]);
+    }, [isOpen, update, subscribe, panelRef, triggerRef, portalContainer]);
 
     return isOpen ? placement : null;
 };

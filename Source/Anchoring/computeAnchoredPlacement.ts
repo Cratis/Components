@@ -2,10 +2,10 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 /** Which edge of the trigger the panel opens against. */
-export type AnchoredSide = 'right' | 'below';
+export type AnchoredSide = 'right' | 'below' | 'above';
 
 /** Which edge of the trigger the panel lines up with along the other axis. */
-export type AnchoredAlign = 'start' | 'end';
+export type AnchoredAlign = 'start' | 'center' | 'end';
 
 /** Where the panel ended up relative to the trigger; `above` is a `below` panel that flipped. */
 export type AnchoredPlacementSide = 'right' | 'below' | 'above';
@@ -42,6 +42,8 @@ export interface AnchoredPlacement {
     top: number;
     left: number;
     placement: AnchoredPlacementSide;
+    /** Set by position tracking when the anchor lies outside the area that clips it. */
+    hidden?: boolean;
 }
 
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(value, high));
@@ -50,12 +52,15 @@ const clamp = (value: number, low: number, high: number) => Math.max(low, Math.m
 const clampStart = (start: number, size: number, available: number, margin: number) =>
     clamp(start, margin, Math.max(margin, available - size - margin));
 
-const alignedStart = (align: AnchoredAlign, startEdge: number, endEdge: number, size: number) =>
-    align === 'start' ? startEdge : endEdge - size;
+const alignedStart = (align: AnchoredAlign, startEdge: number, endEdge: number, size: number) => {
+    if (align === 'center') return Math.round((startEdge + endEdge - size) / 2);
+    return align === 'start' ? startEdge : endEdge - size;
+};
 
 /**
  * Computes where a panel opens against a trigger, kept inside the viewport.
- * A `below` panel flips above the trigger when it does not fit below and does fit above.
+ * A `below` panel flips above the trigger when it does not fit below and does fit above; an `above` panel
+ * flips below when it does not fit above and does fit below.
  * @param input - The side, alignment, trigger rectangle, panel size and viewport.
  * @returns The panel's top-left corner in viewport coordinates and the side it landed on.
  */
@@ -81,11 +86,12 @@ export const computeAnchoredPlacement = ({
     const fitsBelow = belowTop + panel.height + margin <= viewport.height;
     const aboveTop = trigger.top - offset - panel.height;
     const fitsAbove = aboveTop >= margin;
-    const flips = !fitsBelow && fitsAbove;
+    const flips = side === 'above' ? !fitsAbove && fitsBelow : !fitsBelow && fitsAbove;
+    const placedAbove = side === 'above' ? !flips : flips;
     const left = alignedStart(align, trigger.left, trigger.right, panel.width);
     return {
         left: clampStart(left, panel.width, viewport.width, margin),
-        top: clampStart(flips ? aboveTop : belowTop, panel.height, viewport.height, margin),
-        placement: flips ? 'above' : 'below',
+        top: clampStart(placedAbove ? aboveTop : belowTop, panel.height, viewport.height, margin),
+        placement: placedAbove ? 'above' : 'below',
     };
 };

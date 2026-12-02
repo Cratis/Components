@@ -314,11 +314,13 @@ const declarationBlocks = styles.match(/\{/gu)?.length ?? 0;
 // Measured when Canvas regions and notes became keyboard-focusable with a visible focus outline: raw 256272 (262 bytes over), two more declaration blocks. Raw and blocks move by the overage; gzip holds.
 // Measured when Menu's stylesheet joined: raw 257744 (1472 bytes over), gzip 38934 (22 bytes over), 7 more declaration blocks.
 // Raw, gzip and blocks move by the overage. A consumer that does not mount a menu imports per-area sheets and pays nothing.
+// Measured when FloatingToolbar's stylesheet joined: raw 259960 (2216 bytes over), gzip 39177 (243 bytes over), 11 more declaration blocks.
+// Raw, gzip and blocks move by the overage. A consumer that does not mount a floating toolbar imports per-area sheets and pays nothing.
 // Never group a :has() selector with others: a browser without :has() drops the whole list.
 const styleBudget = {
-    rawBytes: 257744,
-    gzipBytes: 38934,
-    declarationBlocks: 1414,
+    rawBytes: 259960,
+    gzipBytes: 39177,
+    declarationBlocks: 1425,
 };
 const exceeded = [
     styleBytes > styleBudget.rawBytes &&
@@ -369,6 +371,7 @@ const areaStyleBudgets = new Map([
     ['styles.Display.css', 6144], // measured 5398
     ['styles.Dropdown.css', 6144], // measured 5481
     ['styles.Filter.css', 3584], // measured 2742
+    ['styles.FloatingToolbar.css', 5120], // measured 4861 (includes the shared Tooltip rules)
     ['styles.IconPicker.css', 2560], // measured 1919
     ['styles.MarkdownEditor.css', 2048], // measured 1377
     ['styles.Menu.css', 1024], // measured 651

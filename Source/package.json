@@ -131,6 +131,11 @@
             "import": "./dist/esm/Filter/index.js"
         },
         "./Filter/styles": "./dist/esm/styles.Filter.css",
+        "./FloatingToolbar": {
+            "types": "./dist/esm/FloatingToolbar/index.d.ts",
+            "import": "./dist/esm/FloatingToolbar/index.js"
+        },
+        "./FloatingToolbar/styles": "./dist/esm/styles.FloatingToolbar.css",
         "./IconPicker": {
             "types": "./dist/esm/IconPicker/index.d.ts",
             "import": "./dist/esm/IconPicker/index.js"
