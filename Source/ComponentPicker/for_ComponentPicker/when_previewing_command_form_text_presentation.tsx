@@ -3,7 +3,7 @@
 
 // @vitest-environment jsdom
 
-import React, { act, type ComponentType } from 'react';
+import React, { act, type AllHTMLAttributes, type ComponentType } from 'react';
 import { expect } from 'chai';
 import { vi } from 'vitest';
 
@@ -39,7 +39,7 @@ const nativeAttributes = ({ id, value, placeholder, rows, cols, min, max, step, 
     'data-cratis-component': rest['data-cratis-component'],
     'data-cratis-component-instance': rest['data-cratis-component-instance'],
     'data-cratis-component-id': rest['data-cratis-component-id'],
-});
+}) as unknown as AllHTMLAttributes<HTMLElement>;
 
 const AdapterInput = (props: Record<string, unknown>) => <input {...nativeAttributes(props)} readOnly data-adapter='field' />;
 const AdapterTextArea = (props: Record<string, unknown>) => <textarea {...nativeAttributes(props)} readOnly data-adapter='field' />;
@@ -71,21 +71,21 @@ const common = [
 const cases: FieldCase[] = [
     ...[false, true].flatMap((adapter): FieldCase[] => [
         {
-            component: 'InputTextField', Field: InputTextField as ComponentType<Record<string, unknown>>, adapter,
+            component: 'InputTextField', Field: InputTextField as unknown as ComponentType<Record<string, unknown>>, adapter,
             properties: [common[0], { name: 'type', type: 'enum', values: ['text', 'email', 'password', 'search', 'tel', 'url'] }, common[1]],
             original: { placeholder: 'Example placeholder', 'aria-label': 'Example name' },
             preview: { placeholder: 'Preview placeholder', 'aria-label': 'Preview name' },
             read: (root) => ({ placeholder: control(root).getAttribute('placeholder'), 'aria-label': control(root).getAttribute('aria-label') }),
         },
         {
-            component: 'TextAreaField', Field: TextAreaField as ComponentType<Record<string, unknown>>, adapter,
+            component: 'TextAreaField', Field: TextAreaField as unknown as ComponentType<Record<string, unknown>>, adapter,
             properties: [common[0], { name: 'rows', type: 'number' }, { name: 'cols', type: 'number' }, common[1]],
             original: { placeholder: 'Example placeholder', 'aria-label': 'Example name', rows: 5 },
             preview: { placeholder: 'Preview placeholder', 'aria-label': 'Preview name', rows: 9 },
             read: (root) => ({ placeholder: control(root).getAttribute('placeholder'), 'aria-label': control(root).getAttribute('aria-label'), rows: Number(control(root).getAttribute('rows')) }),
         },
         {
-            component: 'NumberField', Field: NumberField as ComponentType<Record<string, unknown>>, adapter, extra: { value: 4, min: 1 },
+            component: 'NumberField', Field: NumberField as unknown as ComponentType<Record<string, unknown>>, adapter, extra: { value: 4, min: 1 },
             properties: [common[0], { name: 'min', type: 'number' }, { name: 'max', type: 'number' }, { name: 'step', type: 'number' }, common[1]],
             original: { placeholder: 'Example placeholder', 'aria-label': 'Example name', min: 1 },
             preview: { placeholder: 'Preview placeholder', 'aria-label': 'Preview name', min: 0 },
@@ -93,7 +93,7 @@ const cases: FieldCase[] = [
         },
     ]),
     {
-        component: 'PasswordField', Field: PasswordField as ComponentType<Record<string, unknown>>, adapter: false, extra: { showLabel: 'Reveal' },
+        component: 'PasswordField', Field: PasswordField as unknown as ComponentType<Record<string, unknown>>, adapter: false, extra: { showLabel: 'Reveal' },
         properties: [common[0], { name: 'showLabel', type: 'string' }, { name: 'hideLabel', type: 'string' }, common[1]],
         original: { placeholder: 'Example placeholder', 'aria-label': 'Example name', showLabel: 'Reveal' },
         preview: { placeholder: 'Preview placeholder', 'aria-label': 'Preview name', showLabel: 'Show it' },

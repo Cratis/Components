@@ -53,11 +53,11 @@ const labelled = (root: HTMLElement) => ({ label: labelText(root), 'aria-label':
 const labelledCase = { properties: [label, ariaLabel], original: { label: 'Example label', 'aria-label': 'Example name' }, preview: { label: 'Preview label', 'aria-label': 'Preview name' }, read: labelled };
 
 const cases: ChoiceCase[] = [
-    { component: 'CheckboxField', Field: CheckboxField as ComponentType<Record<string, unknown>>, value: true, extra: { label: 'Example label' }, ...labelledCase },
-    { component: 'ToggleSwitchField', Field: ToggleSwitchField as ComponentType<Record<string, unknown>>, value: true, extra: { label: 'Example label' }, ...labelledCase },
-    { component: 'RadioButtonField', Field: RadioButtonField as ComponentType<Record<string, unknown>>, value: 'a', extra: { label: 'Example label', buttonValue: 'a', name: 'choice' }, ...labelledCase },
+    { component: 'CheckboxField', Field: CheckboxField as unknown as ComponentType<Record<string, unknown>>, value: true, extra: { label: 'Example label' }, ...labelledCase },
+    { component: 'ToggleSwitchField', Field: ToggleSwitchField as unknown as ComponentType<Record<string, unknown>>, value: true, extra: { label: 'Example label' }, ...labelledCase },
+    { component: 'RadioButtonField', Field: RadioButtonField as unknown as ComponentType<Record<string, unknown>>, value: 'a', extra: { label: 'Example label', buttonValue: 'a', name: 'choice' }, ...labelledCase },
     {
-        component: 'RadioGroupField', Field: RadioGroupField as ComponentType<Record<string, unknown>>, value: 'a',
+        component: 'RadioGroupField', Field: RadioGroupField as unknown as ComponentType<Record<string, unknown>>, value: 'a',
         extra: { options: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }], optionLabel: 'name', optionValue: 'id', layout: 'vertical' },
         properties: [{ name: 'layout', type: 'enum', values: ['horizontal', 'vertical'] }, ariaLabel],
         original: { layout: 'vertical', 'aria-label': 'Example name' },
@@ -65,14 +65,14 @@ const cases: ChoiceCase[] = [
         read: (root) => ({ layout: root.classList.contains('cratis-radio-group--horizontal') ? 'horizontal' : 'vertical', 'aria-label': root.getAttribute('aria-label') }),
     },
     {
-        component: 'RatingField', Field: RatingField as ComponentType<Record<string, unknown>>, value: 2, extra: { stars: 5 },
+        component: 'RatingField', Field: RatingField as unknown as ComponentType<Record<string, unknown>>, value: 2, extra: { stars: 5 },
         properties: [{ name: 'stars', type: 'number' }, ariaLabel],
         original: { stars: 5, 'aria-label': 'Example name' },
         preview: { stars: 3, 'aria-label': 'Preview name' },
         read: (root) => ({ stars: root.querySelectorAll('input').length, 'aria-label': root.getAttribute('aria-label') }),
     },
     {
-        component: 'SliderField', Field: SliderField as ComponentType<Record<string, unknown>>, value: 4, extra: { min: 0, max: 100, step: 1 },
+        component: 'SliderField', Field: SliderField as unknown as ComponentType<Record<string, unknown>>, value: 4, extra: { min: 0, max: 100, step: 1 },
         properties: [{ name: 'min', type: 'number' }, { name: 'max', type: 'number' }, { name: 'step', type: 'number' }, ariaLabel],
         original: { min: 0, max: 100, step: 1, 'aria-label': 'Example name' },
         preview: { min: 2, max: 50, step: 5, 'aria-label': 'Preview name' },
