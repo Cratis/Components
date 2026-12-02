@@ -163,7 +163,7 @@ export interface TreeSchemaEditorProps {
     /** Id of the element that names the editor. */
     'aria-labelledby'?: string;
 
-    /** @internal Identity attributes for the root, supplied by {@link SchemaEditor}; the editor marks itself when absent. */
+    /** Component identity attributes for the root. {@link SchemaEditor} supplies them; when absent the editor marks itself as `SchemaEditor`. */
     marker?: ComponentMarkerAttributes;
 
     /** Extra class name for the root. */
