@@ -6,7 +6,7 @@ Cratis base config, [`@cratis/eslint-config`](https://www.npmjs.com/package/@cra
 | Rule                          | What it does                                                                                                                                                                                                                                                                                                                                                         |
 | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `no-root-barrel-import`       | Disallows importing a removed Components 3 component namespace from the Components 4 setup-only root. Use the exact component subpath (`@cratis/components/CommandDialog`, `@cratis/components/DataPage`, `@cratis/components/Toolbar`, …). Package-wide provider/configuration symbols remain allowed at the root; an unambiguous namespace violation is autofixed. |
-| `no-primereact-dialog`        | Disallows importing `Dialog` from `primereact/dialog`. Use `CommandDialog` from `@cratis/components/CommandDialog`, or `Dialog` from `@cratis/components/Dialogs` — the wrappers add Arc command binding, overlay/focus fixes, and theming.                                                                                                                          |
+| `no-primereact-dialog`        | Disallows static imports and re-exports of `primereact/dialog`. Use `CommandDialog` from `@cratis/components/CommandDialog`, or `Dialog` from `@cratis/components/Dialogs` — the wrappers add Arc command binding, overlay/focus fixes, and theming. Opt in to additional checks for [mapped vendor controls](#opt-in-to-mapped-vendor-controls). |
 | `onbeforeexecute-must-return` | Requires `onBeforeExecute` on imported Components command dialogs/steppers or Arc `CommandForm` to return command values. It does not flag Arc `CommandScope`, whose callback is void.                                                                                                                         |
 | `no-hooks-in-view-model`      | Disallows React hooks (including generated Arc proxies' `.use()`) inside a view model class. View models must be plain, hook-free classes that receive injected abstractions.                                                                                                                                                                                        |
 | `no-raw-command-form-marker`  | Disallows identifying a CommandForm field or column by a hand-written `displayName` string, in either direction. Use `markAsCommandFormField`/`markAsCommandFormColumn` and `isCommandFormField`/`isCommandFormColumn` from `@cratis/components/CommandForm` — they go through a marker a build transform cannot rewrite.                                            |
@@ -68,6 +68,33 @@ only fixed strings (including templates without substitutions), not runtime cond
 custom-property keys. Neither rule follows bindings, spreads, or class-building calls, analyzes
 stylesheets, or restricts the optional `@cratis/components/theme` import. Neither autofixes.
 
+### Opt in to mapped vendor controls
+
+The `recommended` config keeps the dialog guard at `error` and does not check other
+vendor controls. To retain that severity and check the mappings below, add this object
+immediately after `...components.configs.recommended` in your flat config:
+
+```js
+{
+    rules: {
+        '@cratis/components/no-primereact-dialog': ['error', { mappedControls: true }],
+    },
+},
+```
+
+| Vendor module | Named export | Cratis replacement |
+| --- | --- | --- |
+| `primereact/button` | `Button` | `Button` from `@cratis/components/Common` |
+| `primereact/checkbox` | `Checkbox` | `Checkbox` from `@cratis/components/Common` |
+
+The additional check reports each mapped named value import or re-export, including
+aliases, and reports `export * from` once for a mapped module. It does not report
+type-only, default, namespace, or side-effect forms; deep imports; unmapped exports
+or modules; Cratis renderer adapters; or the optional `@cratis/components/theme`
+import. Dynamic `import()` and `require()` are not checked. These are replacement
+recommendations, not drop-in API equivalents: review the replacement's props and
+behavior when migrating. There is no autofix.
+
 ### Options
 
 ```js
@@ -76,9 +103,15 @@ stylesheets, or restricts the optional `@cratis/components/theme` import. Neithe
     allow: [],                          // exact specifiers to permit wholesale
 }],
 '@cratis/components/no-primereact-dialog': ['error', {
-    source: 'primereact/dialog',        // module to forbid
+    source: 'primereact/dialog',        // replaces the default dialog module
+    mappedControls: false,             // opt in to the vendor mappings above
 }],
 ```
+
+`source` replaces, rather than adds to, `primereact/dialog`. All static imports and
+re-exports from the configured source still report once per statement, including
+type-only and side-effect forms. If that source is also a mapped module, only the
+legacy dialog diagnostic is reported.
 
 `onbeforeexecute-must-return`, `no-hooks-in-view-model`, `no-raw-command-form-marker`,
 `no-literal-jsx-color`, and `no-inline-css-variable` take no options.

@@ -48,6 +48,11 @@ describe('recommended consumer coverage', () => {
             '**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}',
         ]);
     });
+
+    it('keeps the dialog guard registered under its existing rule ID', () => {
+        const [recommended] = componentsPlugin.configs.recommended;
+        expect(recommended.plugins['@cratis/components'].rules['no-primereact-dialog']).toBe(noPrimereactDialog);
+    });
 });
 
 describe('opt-in JSX styling coverage', () => {
@@ -558,6 +563,86 @@ ruleTester.run('no-primereact-dialog', noPrimereactDialog, {
         {
             code: "export { Dialog } from 'primereact/dialog';",
             errors: [{ messageId: 'useWrapper' }],
+        },
+    ],
+});
+
+const withMappedControls = code => ({ code, options: [{ mappedControls: true }] });
+const mappedControlError = (source, control) => ({
+    messageId: 'useMappedControl',
+    data: { source, control, name: control, path: '@cratis/components/Common' },
+});
+
+// Keep the original fixtures above and exercise the opt-in and legacy paths separately.
+tsRuleTester.run('no-primereact-dialog options', noPrimereactDialog, {
+    valid: [
+        ...[
+            "import { ButtonProps as Button } from 'primereact/button';",
+            "export { CheckboxProps as Checkbox } from 'primereact/checkbox';",
+            "import type { Button } from 'primereact/button';",
+            "import { type Button } from 'primereact/button';",
+            "export type { Checkbox } from 'primereact/checkbox';",
+            "export { type Checkbox } from 'primereact/checkbox';",
+            "export type * from 'primereact/checkbox';",
+            "import Button from 'primereact/button';",
+            "import * as controls from 'primereact/button';",
+            "export * as controls from 'primereact/button';",
+            "import 'primereact/button';",
+            "import { Button } from 'primereact/button/button.esm.js';",
+            "import { Dropdown } from 'primereact/dropdown';",
+            "import { Button, Checkbox } from '@cratis/components/Common';",
+            "import { primeReactUiLibrary } from '@cratis/components.primereact';",
+            "import { primeReact10UiLibrary } from '@cratis/components.primereact10';",
+            "import { muiUiLibrary } from '@cratis/components.mui';",
+            "import { designsystemetUiLibrary } from '@cratis/components.designsystemet';",
+            optionalThemeImport,
+            "const lazy = import('primereact/button'); const required = require('primereact/checkbox');",
+        ].map(withMappedControls),
+        {
+            code: "import { Button } from 'primereact/button'; export * from 'primereact/checkbox';",
+            options: [{ mappedControls: false }],
+        },
+        {
+            code: "import { Dialog } from 'primereact/dialog';",
+            options: [{ source: 'example-controls/dialog', mappedControls: true }],
+        },
+    ],
+    invalid: [
+        {
+            ...withMappedControls("import { Button as SaveButton } from 'primereact/button';"),
+            errors: [{ ...mappedControlError('primereact/button', 'Button'), column: 10 }],
+        },
+        {
+            ...withMappedControls("export { Checkbox as Choice } from 'primereact/checkbox';"),
+            errors: [{ ...mappedControlError('primereact/checkbox', 'Checkbox'), column: 10 }],
+        },
+        {
+            ...withMappedControls("export * from 'primereact/checkbox';"),
+            errors: [{
+                messageId: 'useMappedReExports',
+                column: 15,
+                data: { source: 'primereact/checkbox', replacements: "'Checkbox' from '@cratis/components/Common'" },
+            }],
+        },
+        {
+            ...withMappedControls("import { CheckboxProps, Checkbox } from 'primereact/checkbox';"),
+            errors: [mappedControlError('primereact/checkbox', 'Checkbox')],
+        },
+        ...[
+            "export * from 'primereact/dialog';",
+            "import * as dialogs from 'primereact/dialog';",
+            "import type { Dialog } from 'primereact/dialog';",
+            "import 'primereact/dialog';",
+        ].map(code => ({ code, errors: [{ messageId: 'useWrapper' }] })),
+        {
+            code: "export * from 'example-controls/dialog';",
+            options: [{ source: 'example-controls/dialog' }],
+            errors: [{ messageId: 'useWrapper', data: { source: 'example-controls/dialog' } }],
+        },
+        {
+            code: "import { Button } from 'primereact/button';",
+            options: [{ source: 'primereact/button', mappedControls: true }],
+            errors: [{ messageId: 'useWrapper', column: 24, data: { source: 'primereact/button' } }],
         },
     ],
 });
