@@ -56,6 +56,7 @@ Each published stylesheet includes an `Areas:` comment listing its coverage. Che
 | `@cratis/components/Display/styles` | Display components |
 | `@cratis/components/Dropdown/styles` | Dropdown |
 | `@cratis/components/Filter/styles` | FilterPanel |
+| `@cratis/components/FloatingToolbar/styles` | FloatingToolbar |
 | `@cratis/components/IconPicker/styles` | IconPicker |
 | `@cratis/components/MarkdownEditor/styles` | MarkdownEditor |
 | `@cratis/components/Menu/styles` | Menu |

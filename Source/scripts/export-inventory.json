@@ -30,6 +30,8 @@
         "./Dropdown/styles",
         "./Filter",
         "./Filter/styles",
+        "./FloatingToolbar",
+        "./FloatingToolbar/styles",
         "./IconPicker",
         "./IconPicker/styles",
         "./MarkdownEditor",

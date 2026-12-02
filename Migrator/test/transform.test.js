@@ -181,6 +181,7 @@ describe('root namespace maps', () => {
             './ConfigurationEditor',
             './IconPicker',
             './MarkdownEditor',
+            './FloatingToolbar',
             './Menu',
             './ComponentPicker',
             // Per-area CSS entry points (feat/per-area-stylesheets): side-effect stylesheet
@@ -200,6 +201,7 @@ describe('root namespace maps', () => {
             './Display/styles',
             './Dropdown/styles',
             './Filter/styles',
+            './FloatingToolbar/styles',
             './IconPicker/styles',
             './MarkdownEditor/styles',
             './Menu/styles',
