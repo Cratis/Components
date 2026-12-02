@@ -57,6 +57,11 @@ The host carries what the adapter needs from Components:
 - `closeAriaLabel` and `closeIcon` for the close button;
 - `content`, `headerActions`, `footer` and `liveRegion`, rendered by Components with their Cratis
   parts and the consumer's `pt` attributes;
+- `portalContainer`, the configured overlay container the dialog inherits, or `null` while none is
+  available (`undefined` on a host that predates the field, where the adapter keeps its previous
+  behavior). A vendor shell that portals passes it to the vendor portal and defers mounting while it
+  is `null`. Components resolves it afresh at every opening and reports a change only when the
+  element differs, passing through `null` so the shell mounts anew instead of moving an open modal;
 - `dismiss(source)`, which an adapter calls for every user dismissal, naming the gesture
   (`escape`, `outside` or `closeButton`). Components turns it into the dialog's cancel result, and
   ignores it while the dialog is hidden or busy or when `dismissal` blocks that gesture;
