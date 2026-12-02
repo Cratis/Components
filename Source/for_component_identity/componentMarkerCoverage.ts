@@ -42,7 +42,7 @@ export const componentMarkerCoverage: Readonly<Record<string, ComponentMarkerCov
     CheckboxListFilter: { marked: ['Filter/CheckboxListFilter.tsx'] },
     Chip: { marked: ['Display/Chip.tsx'] },
     ChipsField: { marked: ['CommandForm/fields/ChipsRoot.tsx'] },
-    ColorPickerField: { marked: ['CommandForm/fields/ColorPickerField.tsx'] },
+    ColorPickerField: { marked: ['CommandForm/fields/fieldDescriptors.ts'] },
     Column: { exempt: 'Declarative column marker; the table renders its header cell, identified as DataTableColumn.' },
     ColumnFilterMenu: { marked: ['DataTables/ColumnFilterTrigger.tsx'] },
     Columns: { exempt: 'Declarative column container.' },

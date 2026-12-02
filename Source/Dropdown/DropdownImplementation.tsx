@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 import { UNSAFE_PortalProvider } from 'react-aria';
+import type { ComponentMarkerAttributes } from '../configuration/identity/ComponentMarkerAttributes';
 import type { DropdownProps } from './Dropdown';
 import type { DropdownBranchProps } from './DropdownBranchProps';
 import { FilterDropdown } from './FilterDropdown';
@@ -16,11 +17,16 @@ const chooseBranch = <T,>(props: DropdownProps<T>, branch: DropdownBranchProps<T
 };
 
 /** A renderer-independent single or multiple select with stable Cratis parts. */
-export const DropdownImplementation = <T = unknown,>(props: DropdownProps<T>) => {
+export const DropdownImplementation = <T = unknown,>(props: DropdownProps<T> & Partial<ComponentMarkerAttributes>) => {
+    const marker = props['data-cratis-component'] === undefined ? undefined : {
+        'data-cratis-component': props['data-cratis-component'],
+        'data-cratis-component-id': props['data-cratis-component-id'],
+        'data-cratis-component-instance': props['data-cratis-component-instance'],
+    };
     const state = useDropdownState(props);
     const handlers = useDropdownHandlers(props, state);
     const { overlayEnvironment } = state;
-    const branch = { props, state, handlers };
+    const branch = { props, state, handlers, marker };
 
     return (
         <UNSAFE_PortalProvider getContainer={overlayEnvironment.getContainer}>

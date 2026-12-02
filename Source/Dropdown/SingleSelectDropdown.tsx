@@ -9,7 +9,7 @@ import { SingleSelectTrigger } from './SingleSelectTrigger';
 
 /** The single, unfiltered dropdown: a React Aria Select. */
 export const SingleSelectDropdown = <T,>(branch: DropdownBranchProps<T>) => {
-    const { props, state, handlers } = branch;
+    const { props, state, handlers, marker } = branch;
     const { pt, disabled, name, showClear, style, onBlur, panelClassName } = props;
     const { selectedKey, isOpen, effectiveInvalid } = state;
     const selected = selectedKey !== null;
@@ -17,6 +17,7 @@ export const SingleSelectDropdown = <T,>(branch: DropdownBranchProps<T>) => {
     return (
         <DropdownRoot
             pt={pt}
+            marker={marker}
             className={state.rootClassName}
             style={style}
             onBlur={onBlur}

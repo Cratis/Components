@@ -9,7 +9,7 @@ import { DropdownClearButton, DropdownRoot } from './DropdownParts';
 import { selectedKeysOf } from './resolveOptions';
 
 /** The multiple, unfiltered dropdown: a native multiple select, which has no overlay to open. */
-export const MultipleSelectDropdown = <T,>({ props, state, handlers }: DropdownBranchProps<T>) => {
+export const MultipleSelectDropdown = <T,>({ props, state, handlers, marker }: DropdownBranchProps<T>) => {
     const { pt, value, disabled, name, tabIndex, showClear, style, onBlur, onChange } = props;
     const { resolvedOptions, effectiveInvalid } = state;
     const selectedKeys = selectedKeysOf(value, resolvedOptions);
@@ -26,6 +26,7 @@ export const MultipleSelectDropdown = <T,>({ props, state, handlers }: DropdownB
     return (
         <DropdownRoot
             pt={pt}
+            marker={marker}
             className={state.rootClassName}
             style={style}
             onBlur={onBlur}

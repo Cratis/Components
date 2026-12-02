@@ -3,6 +3,7 @@
 
 import type { CSSProperties, MouseEventHandler, ReactNode, Ref } from 'react';
 import { Button as ComboBoxButton, Input } from 'react-aria-components/ComboBox';
+import type { ComponentMarkerAttributes } from '../configuration/identity/ComponentMarkerAttributes';
 import { classNames } from '../ClassNames/classNames';
 import { asReactAriaButtonProps } from '../Common/reactAriaProps';
 import type { DropdownProps } from './Dropdown';
@@ -18,18 +19,20 @@ interface DropdownRootProps {
     disabled: boolean | undefined;
     open: boolean;
     selected: boolean;
+    marker?: ComponentMarkerAttributes;
     children: ReactNode;
 }
 
 const rootStyle = (pt: DropdownParts, style: DropdownProps['style']): CSSProperties => ({ ...pt?.root?.style, ...pt?.select?.style, ...style });
 
 /** The root element every dropdown variant renders; the parts differ only in what they hold. */
-export const DropdownRoot = ({ pt, className, style, onBlur, invalid, disabled, open, selected, children }: DropdownRootProps) => (
+export const DropdownRoot = ({ pt, className, style, onBlur, invalid, disabled, open, selected, marker, children }: DropdownRootProps) => (
     <span
         {...pt?.root}
         className={className}
         data-cratis-part='root'
         data-cratis-component='Dropdown'
+        {...marker}
         data-invalid={invalid || undefined}
         data-disabled={disabled || undefined}
         data-open={open || undefined}

@@ -153,3 +153,37 @@ export const sliderFieldDescriptor = describeComponent<SliderFieldPresentationPr
     { name: 'step', label: 'Step', type: 'number', defaultValue: 1 },
     ariaLabel,
 ]);
+
+/** Presentation props of {@link ColorPickerField} that a preview can change. */
+export interface ColorPickerFieldPresentationProps {
+    inline?: boolean;
+    defaultColor?: string;
+    'aria-label'?: string;
+}
+
+/** Presentation props of {@link ChipsField} that a preview can change. */
+export interface ChipsFieldPresentationProps {
+    placeholder?: string;
+    max?: number;
+    separator?: string;
+    addOnBlur?: boolean;
+    allowDuplicate?: boolean;
+    'aria-label'?: string;
+}
+
+/** Presentation props of {@link ColorPickerField}. */
+export const colorPickerFieldDescriptor = describeComponent<ColorPickerFieldPresentationProps>('ColorPickerField', [
+    { name: 'inline', label: 'Inline', type: 'boolean', defaultValue: false },
+    { name: 'defaultColor', label: 'Default color', type: 'string', defaultValue: '000000', description: 'Six-digit hex shown while the field has no value.' },
+    ariaLabel,
+]);
+
+/** Presentation props of {@link ChipsField}. */
+export const chipsFieldDescriptor = describeComponent<ChipsFieldPresentationProps>('ChipsField', [
+    placeholder,
+    { name: 'max', label: 'Maximum chips', type: 'number' },
+    { name: 'separator', label: 'Separator', type: 'string', description: 'Characters that split typed text into chips.' },
+    { name: 'addOnBlur', label: 'Add on blur', type: 'boolean', defaultValue: false },
+    { name: 'allowDuplicate', label: 'Allow duplicates', type: 'boolean', defaultValue: false },
+    ariaLabel,
+]);

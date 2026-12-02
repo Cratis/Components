@@ -10,6 +10,8 @@ import type {
     SelectHTMLAttributes,
 } from 'react';
 import type { ChangeHandler } from '../types/ChangeHandler';
+import { describeComponent } from '../configuration/identity/describeComponent';
+import { useComponentPresentation } from '../configuration/identity/useComponentPresentation';
 import { unstable_useSlot } from '../renderer/RendererContext';
 import { renderSlot } from '../renderer/renderSlot';
 import type { unstable_SlotDeclaration } from '../renderer/slots';
@@ -127,6 +129,17 @@ export interface DropdownProps<T = unknown> {
     unstyled?: boolean;
 }
 
+// `multiple` is not described: it changes the shape of the bound value (a single value or an array),
+// so previewing it would corrupt the field's command value. `value`, `options` and the option
+// accessors are data; `invalid` is set by validation.
+const dropdownDescriptor = describeComponent<DropdownProps>('Dropdown', [
+    { name: 'placeholder', label: 'Placeholder', type: 'string', description: 'Text shown while nothing is selected.' },
+    { name: 'filterPlaceholder', label: 'Filter placeholder', type: 'string', description: 'Hint shown in the filter input.' },
+    { name: 'filter', label: 'Filter', type: 'boolean', defaultValue: false, description: 'Show a filter input in the options.' },
+    { name: 'showClear', label: 'Show clear', type: 'boolean', defaultValue: false },
+    { name: 'disabled', label: 'Disabled', type: 'boolean', defaultValue: false },
+]);
+
 const coreDropdownDeclaration = Object.freeze({
     mode: 'atomic',
     fidelity: 'native',
@@ -136,7 +149,8 @@ const coreDropdownDeclaration = Object.freeze({
 /** A renderer-independent single or multiple select with stable Cratis parts. */
 export const Dropdown = <T = unknown,>(props: DropdownProps<T>) => {
     const declaration = unstable_useSlot('dropdown.select', coreDropdownDeclaration);
-    return renderSlot(declaration, props as DropdownProps<unknown>);
+    const [presented, marker] = useComponentPresentation(dropdownDescriptor, props as DropdownProps<unknown>, props.id ?? props.name);
+    return renderSlot(declaration, { ...presented, ...marker });
 };
 
 Dropdown.displayName = 'Dropdown';

@@ -3,6 +3,8 @@
 
 import { useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { classNames } from '../ClassNames/classNames';
+import { describeComponent } from '../configuration/identity/describeComponent';
+import { useComponentPresentation } from '../configuration/identity/useComponentPresentation';
 import { unstable_useOverlayEnvironment } from '../renderer/RendererContext';
 import { OVERLAY_OFFSET, zIndexAboveDialog } from '../renderer/dialogStack';
 import { useNearestDialogZIndex } from '../renderer/DialogStackContext';
@@ -32,6 +34,14 @@ void markdownEditorPartsMatchManifest;
 
 /** The height the editor falls back to when its container leaves its height to its content. */
 const defaultHeight = 320;
+
+// `initialMode` and `autoFocus` only act when the editor mounts, so a preview could not change them;
+// `invalid` and `value` are bound by the host.
+const markdownEditorDescriptor = describeComponent<MarkdownEditorProps>('MarkdownEditor', [
+    { name: 'placeholder', label: 'Placeholder', type: 'string', description: 'Hint shown while the editor is empty.' },
+    { name: 'disabled', label: 'Disabled', type: 'boolean', defaultValue: false },
+    { name: 'readOnly', label: 'Read only', type: 'boolean', defaultValue: false },
+]);
 
 /** Props for {@link MarkdownEditor}. */
 export interface MarkdownEditorProps {
@@ -402,7 +412,8 @@ const renderSuggestions = ({ props, labels, editor, suggestionsId, optionId }: E
  * narrow, and a side-by-side preview would halve the writing width for something wanted only now and
  * then.
  */
-export const MarkdownEditor = (props: MarkdownEditorProps) => {
+export const MarkdownEditor = (incoming: MarkdownEditorProps) => {
+    const [props, marker] = useComponentPresentation(markdownEditorDescriptor, incoming);
     const flags = editorFlags(props);
     const { disabled, readOnly, invalid } = flags;
     const labels = { ...defaultMarkdownEditorLabels, ...props.labels };
@@ -424,7 +435,7 @@ export const MarkdownEditor = (props: MarkdownEditorProps) => {
             className={rootClassName(props, canPreview)}
             style={{ minHeight, ...rootParts?.style }}
             data-cratis-part='root'
-            data-cratis-component='MarkdownEditor'
+            {...marker}
             data-disabled={disabled || undefined}
             data-invalid={invalid || undefined}
             data-readonly={readOnly || undefined}

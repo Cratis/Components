@@ -7,6 +7,8 @@ import {
     useFieldAccessibility,
     type FieldAccessibilityProps,
 } from './fieldAccessibility';
+import { useComponentPresentation } from '../../configuration/identity/useComponentPresentation';
+import { chipsFieldDescriptor, type ChipsFieldPresentationProps } from './fieldDescriptors';
 import { ChipsInput } from './ChipsInput';
 import { ChipsItem } from './ChipsItem';
 import { ChipsRoot } from './ChipsRoot';
@@ -44,7 +46,13 @@ interface ChipsFieldComponentProps
     unstyled?: boolean;
 }
 
-const ChipsControl = (props: ChipsFieldComponentProps) => {
+const ChipsControl = (fieldProps: ChipsFieldComponentProps) => {
+    const [presented, marker] = useComponentPresentation<ChipsFieldPresentationProps>(
+        chipsFieldDescriptor,
+        fieldProps,
+        fieldProps.id,
+    );
+    const props = { ...fieldProps, ...presented };
     const { draft, setDraft, commit } = useChipsDraft(props);
     const accessibility = useFieldAccessibility(props, {
         id: props.pt?.input?.id,
@@ -60,6 +68,7 @@ const ChipsControl = (props: ChipsFieldComponentProps) => {
             addOnBlur={props.addOnBlur}
             onBlur={props.onBlur}
             onCommit={commit}
+            marker={marker}
         >
             {props.value.map((item, index) => (
                 <ChipsItem
