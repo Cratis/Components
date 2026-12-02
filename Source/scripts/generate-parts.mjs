@@ -1569,6 +1569,11 @@ export const dynamicTestSelectors = [
         parts: ['root', 'trigger', 'filter', 'multiple', 'value', 'clear'],
     },
     {
+        file: 'ComponentPicker/for_ComponentPicker/when_previewing_command_form_selection_presentation.tsx',
+        expression: '[data-cratis-part="${name}"]',
+        parts: ['value', 'input'],
+    },
+    {
         file: 'Toolbar/for_ToolbarComposition/when_rendering_stable_parts.tsx',
         expression: 'data-cratis-part="${part}"',
         parts: [
