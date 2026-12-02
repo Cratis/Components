@@ -76,48 +76,70 @@ const reserve = (opening: Opening, kind: DialogFlightKind, current: () => boolea
     };
 };
 
-/** Which dialog instance most recently took over each dialog close function, so an earlier instance's work reads as stale. */
-const ownerOfContext = new WeakMap<object, object>();
+/**
+ * What survives a dialog being unmounted while hidden: the current opening, how many instances are
+ * shown, and whether the dialog was seen hidden since its opening began.
+ */
+class OpeningTracker {
+    opening = new Opening();
+    shown = 0;
+    sawHidden = false;
+}
+
+/** Trackers by the host's close function, so a hidden dialog that is remounted and shown again continues its opening history. */
+const trackers = new WeakMap<object, OpeningTracker>();
 
 /**
  * Creates the in-flight state of one dialog instance.
  *
  * When Arc's `useDialog` supplies an opening token, that token decides whether an opening is current;
  * the Arc dialog host also mounts a fresh instance for every opening. Without one, the dialog renews
- * its own opening whenever it is hidden and shown again or receives a different dialog context (a new
- * request), and an instance that takes over a dialog context ends the opening of the instance before
- * it, so work and reservations from an earlier opening can neither close, report nor block the current
- * one. A dialog that is simply unmounted keeps its opening, so work it started still completes.
+ * its own opening when it is shown again after having been hidden, so work and reservations from the
+ * earlier opening can neither close, report nor block the current one. Rebuilding the dialog context,
+ * remounting a dialog that stays shown, unmounting it, or showing another dialog under the same
+ * context does not end an opening.
  * @param visible Whether the dialog is currently shown.
  * @param shared Whether another in-flight state is used instead of this one, which then leaves the opening to it.
  * @returns The in-flight state of the dialog.
  */
 export const useDialogFlight = (visible: boolean | undefined = true, shared = false): DialogFlight => {
     const context = useHostedDialogContext();
-    const opening = useRef<Opening>(undefined as unknown as Opening);
-    opening.current ??= new Opening();
-    const instance = useRef<object>({});
-    const mounted = useRef(false);
-    const tracksOpenings = context?.opening === undefined && !shared;
-    // A request and its close function identify a dialog context; the context object itself can be rebuilt on every render.
-    const request = context?.request;
+    const ownTracker = useRef<OpeningTracker>(undefined as unknown as OpeningTracker);
+    ownTracker.current ??= new OpeningTracker();
     const closeDialog = context?.closeDialog;
+    let tracker = ownTracker.current;
+    if (closeDialog) {
+        tracker = trackers.get(closeDialog) ?? tracker;
+        trackers.set(closeDialog, tracker);
+    }
+    const tracksOpenings = context?.opening === undefined && !shared;
 
     useLayoutEffect(() => {
-        if (!tracksOpenings) return;
-        if (mounted.current) opening.current = new Opening();
-        mounted.current = true;
-        if (closeDialog) ownerOfContext.set(closeDialog, instance.current);
-    }, [request, closeDialog, visible, tracksOpenings]);
+        if (!tracksOpenings) return undefined;
+        if (!visible) {
+            if (tracker.shown === 0) tracker.sawHidden = true;
+            return undefined;
+        }
+        if (tracker.shown === 0 && tracker.sawHidden) {
+            tracker.opening = new Opening();
+            tracker.sawHidden = false;
+        }
+        tracker.shown++;
+        return () => { tracker.shown--; };
+    }, [visible, tracksOpenings, tracker]);
+
+    // Kept current without changing identity, so a rebuilt context object never invalidates a reservation.
+    const latestContext = useRef(context);
+    latestContext.current = context;
 
     return useMemo<DialogFlight>(() => ({
         begin: (kind) => {
-            const taken = opening.current;
-            const current = () => {
-                if (context?.opening !== undefined) return context.opening.isOpen !== false;
-                return opening.current === taken && (!closeDialog || ownerOfContext.get(closeDialog) === instance.current);
-            };
-            return reserve(taken, kind, current, (result) => context?.closeDialog?.(result));
+            const taken = tracker.opening;
+            const token = latestContext.current?.opening;
+            const current = () => token !== undefined
+                ? (latestContext.current?.opening ?? token).isOpen !== false
+                : tracker.opening === taken;
+            return reserve(taken, kind, current, (result) => latestContext.current?.closeDialog?.(result));
         },
-    }), [context, closeDialog]);
+    }), [tracker]);
 };

@@ -40,7 +40,7 @@ describe('when an earlier opening completes after the dialog was reopened withou
         it('should not close the newer opening', () => { expect(closeDialog.mock.calls).to.have.lengthOf(0); });
     });
 
-    describe('and it received a new dialog context', () => {
+    describe('and the host rebuilt its dialog context while the result was pending', () => {
         beforeEach(async () => {
             dialog = await render(opening(true));
             await click('Ok');
@@ -48,20 +48,43 @@ describe('when an earlier opening completes after the dialog was reopened withou
             await act(async () => resolveConfirm(true));
         });
 
-        it('should not close the newer opening', () => { expect(closeDialog.mock.calls).to.have.lengthOf(0); });
+        it('should still close the opening', () => { expect(closeDialog.mock.calls).to.have.lengthOf(1); });
     });
 
-    describe('and it was unmounted and mounted again', () => {
+    describe('and another dialog under the same context is shown meanwhile', () => {
+        const withNested = () => (
+            <DialogContext.Provider value={sameRequest}>
+                <Dialog title='Parent' visible={true} onConfirm={onConfirm}>
+                    <Dialog title='Nested' visible={true}>Nested body</Dialog>
+                </Dialog>
+            </DialogContext.Provider>
+        );
+
         beforeEach(async () => {
             dialog = await render(opening(true));
             await click('Ok');
-            const earlierConfirm = resolveConfirm;
-            await unmount(dialog);
-            dialog = await render(opening(true));
-            await act(async () => earlierConfirm(true));
+            await act(async () => dialog.root.render(withNested()));
+            await act(async () => resolveConfirm(true));
         });
 
-        it('should not close the newer opening', () => { expect(closeDialog.mock.calls).to.have.lengthOf(0); });
+        it('should still close the opening', () => { expect(closeDialog.mock.calls).to.have.lengthOf(1); });
+    });
+
+    describe('and the host remounted the dialog while it stayed shown', () => {
+        const keyed = (key: string) => (
+            <DialogContext.Provider value={sameRequest}>
+                <Dialog key={key} title='Remounted' visible={true} onConfirm={onConfirm}>Body</Dialog>
+            </DialogContext.Provider>
+        );
+
+        beforeEach(async () => {
+            dialog = await render(keyed('first'));
+            await click('Ok');
+            await act(async () => dialog.root.render(keyed('second')));
+            await act(async () => resolveConfirm(true));
+        });
+
+        it('should still close the opening', () => { expect(closeDialog.mock.calls).to.have.lengthOf(1); });
     });
 
     describe('and nothing renewed the opening', () => {
