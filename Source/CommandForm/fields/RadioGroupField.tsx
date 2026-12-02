@@ -14,6 +14,8 @@ import { unstable_useSlot } from '../../renderer/RendererContext';
 import { renderSlot } from '../../renderer/renderSlot';
 import type { unstable_SlotDeclaration } from '../../renderer/slots';
 import type { RadioProps } from '../../Common/Radio';
+import { useComponentPresentation } from '../../configuration/identity/useComponentPresentation';
+import { radioGroupFieldDescriptor, type RadioGroupFieldPresentationProps } from './fieldDescriptors';
 import { joinClassNames, userChange, type ChoiceState } from './fieldSlotHelpers';
 import {
     useFieldAccessibility,
@@ -167,7 +169,13 @@ const coreRadioOptionDeclaration = Object.freeze({
 
 /** A visible radio group bound to a string or number property on an Arc command. */
 export const RadioGroupField = asCommandFormField<RadioGroupFieldComponentProps>(
-    (props) => {
+    (fieldProps) => {
+        const [presented, marker] = useComponentPresentation<RadioGroupFieldPresentationProps>(
+            radioGroupFieldDescriptor,
+            fieldProps,
+            fieldProps.id,
+        );
+        const props = { ...fieldProps, ...presented };
         const generatedName = useId();
         const name = props.name ?? generatedName;
         const declaration = unstable_useSlot('common.radio', coreRadioOptionDeclaration);
@@ -192,7 +200,7 @@ export const RadioGroupField = asCommandFormField<RadioGroupFieldComponentProps>
                     props.className,
                 )}
                 data-cratis-part='root'
-                data-cratis-component='RadioGroupField'
+                {...marker}
                 data-disabled={props.pt?.input?.disabled || undefined}
                 data-invalid={props.invalid || undefined}
             >

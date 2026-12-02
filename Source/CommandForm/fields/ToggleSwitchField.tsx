@@ -12,6 +12,9 @@ import { unstable_useSlot } from '../../renderer/RendererContext';
 import { renderSlot } from '../../renderer/renderSlot';
 import type { unstable_SlotDeclaration } from '../../renderer/slots';
 import type { SwitchProps } from '../../Common/Switch';
+import { useComponentPresentation } from '../../configuration/identity/useComponentPresentation';
+import type { ComponentMarkerAttributes } from '../../configuration/identity/ComponentMarkerAttributes';
+import { toggleSwitchFieldDescriptor, type ToggleSwitchFieldPresentationProps } from './fieldDescriptors';
 import { joinClassNames, userChange, type ChoiceState } from './fieldSlotHelpers';
 import {
     useFieldAccessibility,
@@ -129,7 +132,9 @@ const ToggleSwitchFieldCore = ({
     invalid,
     className,
     pt,
-}: SwitchProps) => {
+    'data-cratis-component-id': componentId,
+    'data-cratis-component-instance': componentInstance,
+}: SwitchProps & Partial<ComponentMarkerAttributes>) => {
     const state: ChoiceState = { disabled: pt?.input?.disabled, invalid, selected: checked };
     return (
         <label
@@ -138,6 +143,8 @@ const ToggleSwitchFieldCore = ({
             onBlur={onBlur as FocusEventHandler<Element> | undefined}
             data-cratis-part='root'
             data-cratis-component='ToggleSwitchField'
+            data-cratis-component-id={componentId}
+            data-cratis-component-instance={componentInstance}
             data-disabled={state.disabled || undefined}
             data-invalid={state.invalid || undefined}
             data-selected={state.selected || undefined}
@@ -169,7 +176,13 @@ const coreSwitchDeclaration = Object.freeze({
 
 /** An on/off switch bound to a boolean property on an Arc command. */
 export const ToggleSwitchField = asCommandFormField<ToggleSwitchFieldComponentProps>(
-    (props) => {
+    (fieldProps) => {
+        const [presented, marker] = useComponentPresentation<ToggleSwitchFieldPresentationProps>(
+            toggleSwitchFieldDescriptor,
+            fieldProps,
+            fieldProps.id,
+        );
+        const props = { ...fieldProps, ...presented };
         const accessibility = useFieldAccessibility(props, {
             id: props.pt?.input?.id,
             ariaLabel: props.pt?.input?.['aria-label'] ?? props.label,
@@ -179,6 +192,7 @@ export const ToggleSwitchField = asCommandFormField<ToggleSwitchFieldComponentPr
         return (
             <>
                 {renderSlot(declaration, {
+                    ...marker,
                     id: accessibility.controlId,
                     'aria-label': accessibility.ariaLabel,
                     'aria-describedby': accessibility.ariaDescribedBy,

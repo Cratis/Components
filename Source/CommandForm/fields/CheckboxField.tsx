@@ -12,6 +12,9 @@ import { unstable_useSlot } from '../../renderer/RendererContext';
 import { renderSlot } from '../../renderer/renderSlot';
 import type { unstable_SlotDeclaration } from '../../renderer/slots';
 import type { CheckboxProps } from '../../Common/Checkbox';
+import { useComponentPresentation } from '../../configuration/identity/useComponentPresentation';
+import type { ComponentMarkerAttributes } from '../../configuration/identity/ComponentMarkerAttributes';
+import { checkboxFieldDescriptor, type CheckboxFieldPresentationProps } from './fieldDescriptors';
 import { joinClassNames, userChange, type ChoiceState } from './fieldSlotHelpers';
 import {
     useFieldAccessibility,
@@ -128,7 +131,9 @@ const CheckboxFieldCore = ({
     invalid,
     className,
     pt,
-}: CheckboxProps) => {
+    'data-cratis-component-id': componentId,
+    'data-cratis-component-instance': componentInstance,
+}: CheckboxProps & Partial<ComponentMarkerAttributes>) => {
     const state: ChoiceState = { disabled: pt?.input?.disabled, invalid, selected: checked };
     return (
         <label
@@ -137,6 +142,8 @@ const CheckboxFieldCore = ({
             onBlur={onBlur as FocusEventHandler<Element> | undefined}
             data-cratis-part='root'
             data-cratis-component='CheckboxField'
+            data-cratis-component-id={componentId}
+            data-cratis-component-instance={componentInstance}
             data-disabled={state.disabled || undefined}
             data-invalid={state.invalid || undefined}
             data-selected={state.selected || undefined}
@@ -170,7 +177,13 @@ const coreCheckboxDeclaration = Object.freeze({
 
 /** A checkbox field bound to a boolean property on an Arc command. */
 export const CheckboxField = asCommandFormField<CheckboxFieldComponentProps>(
-    (props) => {
+    (fieldProps) => {
+        const [presented, marker] = useComponentPresentation<CheckboxFieldPresentationProps>(
+            checkboxFieldDescriptor,
+            fieldProps,
+            fieldProps.id,
+        );
+        const props = { ...fieldProps, ...presented };
         const accessibility = useFieldAccessibility(props, {
             id: props.pt?.input?.id,
             ariaLabel: props.pt?.input?.['aria-label'] ?? props.label,
@@ -180,6 +193,7 @@ export const CheckboxField = asCommandFormField<CheckboxFieldComponentProps>(
         return (
             <>
                 {renderSlot(declaration, {
+                    ...marker,
                     id: accessibility.controlId,
                     'aria-label': accessibility.ariaLabel,
                     'aria-describedby': accessibility.ariaDescribedBy,
