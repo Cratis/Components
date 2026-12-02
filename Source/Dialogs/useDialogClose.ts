@@ -6,7 +6,7 @@ import { useContext } from 'react';
 import type { DialogProps } from './Dialog';
 import { DialogFlightContext, useDialogFlight, type DialogFlight } from './useDialogFlight';
 
-type CloseHandlers = Pick<DialogProps, 'onClose' | 'onConfirm' | 'onCancel'>;
+type CloseHandlers = Pick<DialogProps, 'onClose' | 'onConfirm' | 'onCancel' | 'visible'>;
 
 const isConfirmation = (result: DialogResult) => result === DialogResult.Ok || result === DialogResult.Yes;
 
@@ -30,24 +30,24 @@ const shouldCloseAfter = async (result: DialogResult, { onClose, onConfirm, onCa
  * @returns A handler that closes the dialog with a result.
  */
 export const useDialogClose = (handlers: CloseHandlers, onRefused: () => void, sharedFlight?: DialogFlight) => {
-    const ownFlight = useDialogFlight();
     const inheritedFlight = useContext(DialogFlightContext);
+    const ownFlight = useDialogFlight(handlers.visible, (sharedFlight ?? inheritedFlight) !== undefined);
     const flight = sharedFlight ?? inheritedFlight ?? ownFlight;
 
     return async (result: DialogResult) => {
         const confirming = isConfirmation(result);
-        const release = flight.begin(confirming ? 'commit' : 'dismissal');
-        if (!release) return;
+        const reservation = flight.begin(confirming ? 'commit' : 'dismissal');
+        if (!reservation) return;
 
         let close: boolean;
         try {
             close = await shouldCloseAfter(result, handlers);
         } finally {
-            release();
+            reservation.release();
         }
-        if (!flight.isCurrent()) return;
+        if (!reservation.isCurrent()) return;
 
-        if (close) flight.close(result);
+        if (close) reservation.close(result);
         else if (confirming) onRefused();
     };
 };

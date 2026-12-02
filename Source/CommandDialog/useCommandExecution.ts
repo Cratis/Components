@@ -5,7 +5,7 @@ import { useLayoutEffect, useRef } from 'react';
 import type { ICommandResult } from '@cratis/arc/commands';
 import { applyBeforeExecute, type BeforeExecuteCallback } from './applyBeforeExecute';
 import { reportConfirmationError, type ConfirmBeforeExecute } from './confirmBeforeExecute';
-import { commandValuesUnchanged, snapshotCommandValues } from './commandValuesUnchanged';
+import { commandValuesUnchanged, createCommandDraft, snapshotCommandValues } from './commandValuesUnchanged';
 import { useSubmissionFlight } from './useSubmissionFlight';
 
 /** Approval only counts while mounted, when it is exactly `true` and the approved values are unchanged. */
@@ -22,7 +22,7 @@ const executeCommand = <TResponse>(command: object) =>
  * Owns one submission from transform through execution, releasing busy before result callbacks.
  *
  * `commandVersion` is the form's revision of the command values. A transform result that arrives
- * after the revision has moved on was computed from values the form no longer holds: it is discarded
+ * after the revision has moved on, or the live values changed, was computed from values the form no longer holds: it is discarded
  * and the submission ends without writing or executing anything.
  */
 export const useCommandExecution = <TCommand extends object, TResponse>(
@@ -49,9 +49,12 @@ export const useCommandExecution = <TCommand extends object, TResponse>(
             let values = commandInstance;
             if (onBeforeExecute) {
                 const revision = latestVersion.current;
-                const applied = applyBeforeExecute(onBeforeExecute, commandInstance);
+                const valuesAtStart = snapshotCommandValues(commandInstance);
+                // The transform works on a detached draft so it can never write into the live form.
+                const applied = applyBeforeExecute(onBeforeExecute, createCommandDraft(commandInstance));
                 values = applied instanceof Promise ? await applied : applied;
-                if (latestVersion.current !== revision) return undefined;
+                // Arc writes a field into the command before it bumps the version, so both are checked.
+                if (latestVersion.current !== revision || !commandValuesUnchanged(commandInstance, valuesAtStart)) return undefined;
                 setCommandValues(values);
                 // The transform can set custom field errors; the form's check reads them live.
                 const failure = latestValidateRef.current?.() as ICommandResult<TResponse> | undefined;

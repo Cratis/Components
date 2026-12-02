@@ -12,7 +12,7 @@ export const success = { isSuccess: true, response: {} } as ICommandResult<objec
 export const execute = vi.fn<() => Promise<ICommandResult<object>>>();
 export const onException = vi.fn();
 export const setCommandValues = vi.fn();
-export const command = { name: 'Example', execute };
+export const command = { name: 'Example', execute, propertyDescriptors: [{ name: 'name' }] };
 export type Run = () => Promise<ICommandResult<object> | undefined>;
 let root: Root;
 let container: HTMLDivElement;
