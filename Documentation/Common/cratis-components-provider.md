@@ -79,7 +79,7 @@ export const App = () => (
 );
 ```
 
-Pass Arc's own props, such as `microservice` or `apiBasePath`, to `<Arc>`. The Components provider reads no Arc configuration. An application that uses no Arc-bound components can leave `<Arc>` out.
+Pass Arc's own props, such as `microservice` or `apiBasePath`, to `<Arc>`. The standalone Components provider reads no Arc configuration. Use the [Arc localization bridge](../localization.md#follow-arcs-language) if you want Components to follow Arc’s language. An application that uses no Arc-bound components can leave `<Arc>` out.
 
 ## Stable configuration
 
@@ -113,6 +113,9 @@ A small inline object as in the basic example is inexpensive; the stable form ma
 | `messages.dataTable`     | `DataTableCore`'s search, selection, and loading (`loading`), failed (`failed`), and access-denied (`unauthorized`) messages, and the empty result of an active search (`filteredEmpty` for the loaded page, `filteredEmptyServer` in server mode).   |
 | `messages.filter`        | `FilterPanel` dialog and PivotViewer filter button name (`label`), and panel/group/standalone `CheckboxListFilter` search name (`searchAriaLabel`). |
 | `messages.columnFilter`  | The built-in column filter popup's clear/apply/boolean/match-mode labels.                                                       |
+| `messages.command`       | Refused-submit announcement, GUID field errors, and password visibility button names. |
+| `messages.controls`      | Remove button names for chips and tag groups. |
+| `messages.languageSelector` | The language selector’s accessible name. |
 | `messages.toolbar`       | `Toolbar`'s accessible-name fallback (`label`, default `Tools`) and the drawer folder's close button (`closeDrawer`, default `Close`).  |
 | `icons`                  | Components-owned icon vocabulary replacing the built-in glyphs the library draws. See [Register an icon set](#register-an-icon-set). |
 | `locales`                | Temporary Components 3 compatibility map; migrate to `messages`.                                                                |
@@ -155,7 +158,7 @@ for the cross-adapter ownership rule.
 
 ## Localize owned labels
 
-Every message group follows the same precedence: a named component prop (or its own `labels`/`filterLabels` override) → provider message → English default. Per-instance overrides keep working. For filter search names, the effective placeholder comes between the provider message and `'Search'`, preserving the placeholder fallback when no provider search name is set. `PivotViewer` supplies its own panel search name from `labels.search` (default `Search…`), so `messages.filter.searchAriaLabel` does not name that search. Its group searches use `labels.searchGroup` or `Search ${groupLabel}` rather than assigning one provider string to every group.
+Every message group follows the same precedence: a named component prop (or its own `labels`/`filterLabels` override) → configured provider message → matching legacy locale override → selected pack → English. The built-in packs are opt-in with `messagePacks="builtin"`, or always active with `ArcComponentsProvider`. See [localization](../localization.md) for setup and the language selector. Per-instance overrides keep working. For filter search names, the effective placeholder comes between the provider message and `'Search'`, preserving the placeholder fallback when no provider search name is set. `PivotViewer` supplies its own panel search name from `labels.search` (default `Search…`), so `messages.filter.searchAriaLabel` does not name that search. Its group searches use `labels.searchGroup` or `Search ${groupLabel}` rather than assigning one provider string to every group.
 
 ### Filter accessible-name defaults
 
@@ -163,8 +166,9 @@ Every message group follows the same precedence: a named component prop (or its 
 | --- | --- | --- |
 | `messages.filter.label` | `Filters` | No explicit panel `aria-label` (or PivotViewer `labels.filters`) is passed; it also names PivotViewer's filter button. |
 | `messages.filter.searchAriaLabel` | Unset; effective placeholder, then `Search` | No explicit panel, group, or standalone `CheckboxListFilter` `searchAriaLabel` is passed. `PivotViewer` supplies its own panel and group names. |
+| `messages.filter.searchPlaceholder` | `Search…` | The panel or option list does not supply a search placeholder. |
 
-Filter messages do not change visible placeholders. A partial `filter` group leaves the other key at its default. As in sibling groups, an empty string is a supplied value: `label: ''` leaves the dialog name empty; `searchAriaLabel: ''` (or an explicit empty search name) falls through the search input's existing nonempty-name guard to the English `'Search'`, not to its placeholder.
+Use `messages.filter.searchPlaceholder` to set the default visible placeholder. A partial `filter` group leaves unrelated keys at their defaults. As in sibling groups, an empty string is a supplied value: `label: ''` leaves the dialog name empty; `searchAriaLabel: ''` (or an explicit empty search name) falls through the search input's existing nonempty-name guard to `messages.filter.searchFallback` or `'Search'`, not to its placeholder.
 
 English, spelled out explicitly (this is also what every group defaults to with no provider at all):
 

@@ -6,6 +6,7 @@ import type { FilterValue, HistogramBucket } from './types';
 import { buildHistogram } from './utils';
 import type { RenderedHistogramBucket } from './utils';
 import type { ChangeHandler } from '../types/ChangeHandler';
+import { useCratisComponentsConfig } from '../configuration/CratisComponentsContext';
 import { describeComponent } from '../configuration/identity/describeComponent';
 import { useComponentPresentation } from '../configuration/identity/useComponentPresentation';
 import {
@@ -264,10 +265,13 @@ export function RangeHistogramFilter(incoming: RangeHistogramFilterProps) {
         selectedRange,
         onChange,
         formatValue = defaultFormatValue,
-        itemsLabel = 'items',
-        minimumAriaLabel = 'Minimum value',
-        maximumAriaLabel = 'Maximum value',
+        itemsLabel,
+        minimumAriaLabel,
+        maximumAriaLabel,
     } = presented;
+    const { messages } = useCratisComponentsConfig();
+    const labels = messages?.filter;
+    const resolvedItemsLabel = itemsLabel ?? labels?.items ?? 'items';
     const containerRef = useRef<HTMLDivElement>(null);
     const [isDragging, setIsDragging] = useState<'left' | 'right' | 'range' | null>(null);
     const [dragStart, setDragStart] = useState<{
@@ -331,7 +335,7 @@ export function RangeHistogramFilter(incoming: RangeHistogramFilterProps) {
         >
             <div className='pv-histogram-bars'>
                 {histogram.map((bucket, index) =>
-                    renderHistogramBar({ bucket, index, currentRange, rangeSelected, formatValue, itemsLabel, onBarClick: handleBarClick }),
+                    renderHistogramBar({ bucket, index, currentRange, rangeSelected, formatValue, itemsLabel: resolvedItemsLabel, onBarClick: handleBarClick }),
                 )}
             </div>
 
@@ -353,7 +357,7 @@ export function RangeHistogramFilter(incoming: RangeHistogramFilterProps) {
                 {renderRangeHandle({
                     handle: 'left',
                     position: leftPos,
-                    ariaLabel: minimumAriaLabel,
+                    ariaLabel: minimumAriaLabel ?? labels?.minimum ?? 'Minimum value',
                     valueMin: min,
                     valueMax: currentRange[1] - minimumGap,
                     valueNow: currentRange[0],
@@ -366,7 +370,7 @@ export function RangeHistogramFilter(incoming: RangeHistogramFilterProps) {
                 {renderRangeHandle({
                     handle: 'right',
                     position: rightPos,
-                    ariaLabel: maximumAriaLabel,
+                    ariaLabel: maximumAriaLabel ?? labels?.maximum ?? 'Maximum value',
                     valueMin: currentRange[0] + minimumGap,
                     valueMax: max,
                     valueNow: currentRange[1],

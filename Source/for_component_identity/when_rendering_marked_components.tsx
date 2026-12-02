@@ -17,12 +17,14 @@ import { Badge } from '../Display/Badge';
 import { ProgressSpinner } from '../Display/ProgressSpinner';
 import { Skeleton } from '../Display/Skeleton';
 import { Tag } from '../Display/Tag';
+import { LanguageSelector } from '../Localization';
 
 const examples: Record<string, React.ReactElement> = {
     Button: <Button label='Example' />,
     IconButton: <IconButton icon='*' aria-label='Example' />,
     TextInput: <TextInput aria-label='Example' />,
     TextArea: <TextArea aria-label='Example' />,
+    LanguageSelector: <LanguageSelector value='en' options={['en', 'nb']} onChange={() => undefined} />,
     Page: <Page title='Example page' />,
     Badge: <Badge value='3' />,
     Tag: <Tag value='Example' />,

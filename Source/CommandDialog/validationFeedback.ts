@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 import type { CommandFormProps } from '@cratis/arc.react/commands';
+import type { CratisCommandMessages } from '../Common/CratisComponentsProvider';
 import type { DialogRefusalFeedback } from '../Dialogs/DialogRefusalFeedback';
 
 /** The validation results a refused command reports. */
@@ -42,14 +43,19 @@ export const firstInvalidField = (container: HTMLElement | null): HTMLElement | 
  * Describes a refusal caused by validation: the announcement and the field to focus.
  * @param results The validation results of the refused command; empty when it was not refused by validation.
  * @param container The element holding the fields.
- * @param announce Builds the announcement text.
+ * @param announce Overrides the announcement text for this dialog.
+ * @param configuredMessage Builds the configured announcement text.
  * @returns The feedback, or `undefined` to keep the dialog's generic refusal behavior.
  */
 export const validationRefusalFeedback = (
     results: CommandValidationResults,
     container: HTMLElement | null,
-    announce: ValidationAnnouncement = defaultValidationAnnouncement,
+    announce?: ValidationAnnouncement,
+    configuredMessage?: CratisCommandMessages['validationAnnouncement'],
 ): DialogRefusalFeedback | undefined => {
     if (results.length === 0) return undefined;
-    return { message: announce(results), focus: firstInvalidField(container) };
+    const message = announce?.(results)
+        ?? configuredMessage?.(results.length, results[0].message)
+        ?? defaultValidationAnnouncement(results);
+    return { message, focus: firstInvalidField(container) };
 };

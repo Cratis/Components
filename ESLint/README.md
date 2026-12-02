@@ -212,7 +212,7 @@ Components 4 removes every component-family namespace from the package root. The
 
 - `CratisComponentsProvider`, `useCratisComponentsConfig`, `cratisDefaults`, and `mergeCratisComponentsConfig`;
 - `CratisComponentsConfig`, `CratisComponentsProviderProps`, `CratisComponentsRouter`, and `CratisComponentsMessages`;
-- `CratisPaginatorMessages`, `CratisDatePickerMessages`, `CratisDropdownMessages`, `CratisDialogMessages`, `CratisStepperMessages`, `CratisNotificationsMessages`, `CratisDataTableMessages`, `CratisFilterMessages`, and `CratisColumnFilterMessages`;
+- `CratisPaginatorMessages`, `CratisDatePickerMessages`, `CratisDropdownMessages`, `CratisDialogMessages`, `CratisStepperMessages`, `CratisNotificationsMessages`, `CratisDataTableMessages`, `CratisFilterMessages`, `CratisColumnFilterMessages`, `CratisCommandMessages`, `CratisControlMessages`, and `CratisLanguageSelectorMessages`;
 - `CratisComponentsIcons`, `CratisIconResolver`, and `useCratisIcon`.
 
 ```ts

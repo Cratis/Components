@@ -38,7 +38,8 @@
  * `TimeMachine` (`./TimeMachine`), and a `useFormatting` consumer - with
  * sentinel `messages` unique to this run and a non-English `locale`. The rendered server
  * markup is asserted to contain every sentinel label/locale-formatted value, proving the
- * same context instances actually reach all four subpaths.
+ * same context instances actually reach all five subpaths. The separate Localization entry
+ * also consumes Arc’s exported context and passes both locale settings to packed components.
  *
  * Usage:  node scripts/verify-provider-context-identity.mjs [--keep-fixture]
  * Exits non-zero if any subpath fails to reflect the root provider's configuration.
@@ -139,7 +140,7 @@ if (result.status !== 0) {
 
 console.log(
     '\nRoot provider configuration (messages + locales) reaches Dialog, Dropdown, DataTableCore, ' +
-        'TimeMachine, and Formatting, each imported from its own separately built subpath, in server-rendered markup.',
+        'TimeMachine, and Formatting. The Localization entry shares Arc and Components contexts.',
 );
 
 /** Builds the child probe's source: a react-dom/server render and label/markup assertions. */
@@ -147,6 +148,7 @@ function buildProbeSource(packageName, nonce) {
     return `
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { ArcContext } from '@cratis/arc.react';
 import { CratisComponentsProvider } from '${packageName}';
 import { Dialog } from '${packageName}/Dialogs';
 import { DialogButtons } from '@cratis/arc.react/dialogs';
@@ -154,6 +156,7 @@ import { Dropdown } from '${packageName}/Dropdown';
 import { DataTableCore, Column } from '${packageName}/DataTables';
 import { TimeMachine } from '${packageName}/TimeMachine';
 import { useFormatting } from '${packageName}/Formatting';
+import { ArcComponentsProvider, LanguageSelector } from '${packageName}/Localization';
 
 const nonce = ${JSON.stringify(nonce)};
 const sentinelMessages = {
@@ -189,9 +192,22 @@ const markup = renderToStaticMarkup(
     ),
 );
 
+const arcMarkup = renderToStaticMarkup(
+    h(ArcContext.Provider, {
+        value: {
+            microservice: 'Test',
+            locale: { locale: LOCALE, supported: [LOCALE, 'en-US'], formatLocale: FORMAT_LOCALE, setLocale() {} },
+        },
+    }, h(ArcComponentsProvider, null,
+        h(LanguageSelector),
+        h(Dialog, { title: 'Identity dialog', buttons: DialogButtons.OkCancel }, 'Body'),
+        h(Amount),
+    )),
+);
+
 const failures = [];
-const contains = (label, needle) => {
-    if (markup.includes(needle)) {
+const contains = (label, needle, rendered = markup) => {
+    if (rendered.includes(needle)) {
         console.log('  ok   - ' + label);
     } else {
         failures.push(label);
@@ -217,10 +233,14 @@ if (nbFormatted === enFormatted) {
     );
 }
 
+contains('LanguageSelector resolves the Arc locale through the bridge', 'aria-label="Velg språk"', arcMarkup);
+contains('Dialog resolves the bridge message pack across subpaths', 'Avbryt', arcMarkup);
+contains('Formatting resolves the Arc regional locale across subpaths', '<output>1.234,5</output>', arcMarkup);
+
 if (failures.length > 0) {
     console.error('\\n' + failures.length + ' identity assertion(s) failed.');
     process.exit(1);
 }
-console.log('\\nAll 5 subpath consumers reflect the root provider configuration in server-rendered markup.');
+console.log('\\nPacked subpaths share the root provider and Arc locale contexts in server-rendered markup.');
 `;
 }

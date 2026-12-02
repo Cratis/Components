@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 import { classNames } from '../../ClassNames/classNames';
+import { useCratisComponentsConfig } from '../../configuration/CratisComponentsContext';
 import { useCratisIcon } from '../../configuration/useCratisIcon';
 import type { ChipsParts } from './ChipsField';
 
@@ -18,14 +19,16 @@ export interface ChipsItemProps {
 
 const removeLabel = (
     { item, index, removeAriaLabel }: Pick<ChipsItemProps, 'item' | 'index' | 'removeAriaLabel'>,
+    removeItem: ((item: string) => string) | undefined,
 ) =>
     typeof removeAriaLabel === 'function'
         ? removeAriaLabel(item, index)
-        : (removeAriaLabel ?? `Remove ${item}`);
+        : (removeAriaLabel ?? removeItem?.(item) ?? `Remove ${item}`);
 
 /** One selected chip with its remove button. */
 export const ChipsItem = ({ item, index, removeAriaLabel, parts: pt, onRemove }: ChipsItemProps) => {
     const icon = useCratisIcon();
+    const { messages } = useCratisComponentsConfig();
     return (
         <span
             {...pt?.item}
@@ -41,7 +44,7 @@ export const ChipsItem = ({ item, index, removeAriaLabel, parts: pt, onRemove }:
                 data-cratis-part='remove'
                 data-disabled={pt?.remove?.disabled || undefined}
                 data-selected
-                aria-label={removeLabel({ item, index, removeAriaLabel })}
+                aria-label={removeLabel({ item, index, removeAriaLabel }, messages?.controls?.removeItem)}
                 onClick={onRemove}
             >
                 {icon('remove', '×')}

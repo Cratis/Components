@@ -173,7 +173,17 @@ export function areaStylesheetsForExports(pkg, esmPath, manifestEntries) {
             aliasOf: undefined,
         };
         byJavaScriptEntry.set(entryFile, sheet);
-        if (sheet.areas.length > 0) sheets.push(sheet);
+        if (subpath === './Localization') {
+            // The bridge renders the Common provider and the native selector has no stylesheet.
+            // Reuse Common's stylesheet rather than packing another copy of the same rules.
+            const common = sheets.find((candidate) => candidate.subpath === './Common');
+            if (!common || common.areas.join(',') !== sheet.areas.join(',')) {
+                throw new Error('Localization and Common no longer reach the same CSS areas. Review the Localization stylesheet.');
+            }
+            sheets.push({ ...sheet, fileName: common.fileName, aliasOf: common.subpath });
+        } else if (sheet.areas.length > 0) {
+            sheets.push(sheet);
+        }
     }
 
     return sheets;

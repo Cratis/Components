@@ -340,6 +340,11 @@ export const partDefinitions = {
         ptFiles: ['Common/Tabs.tsx'],
         ptKeys: ['root', 'list', 'tab', 'panel'],
     },
+    LanguageSelector: {
+        parts: ['root', 'option'],
+        sources: ['Localization/LanguageSelector.tsx'],
+        ptKeys: ['root', 'option'],
+    },
     TagGroup: {
         parts: ['root', 'list', 'tag', 'remove', 'input'],
         sources: ['Common/TagGroup.tsx'],
@@ -1134,6 +1139,10 @@ export const partStateDefinitions = {
         list: [],
         tab: ['selected', 'disabled'],
         panel: ['selected'],
+    },
+    LanguageSelector: {
+        root: [],
+        option: [],
     },
     TagGroup: {
         root: ['disabled', 'invalid'],

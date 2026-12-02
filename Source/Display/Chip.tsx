@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 import type { ReactNode } from 'react';
+import { useCratisComponentsConfig } from '../configuration/CratisComponentsContext';
 import { useCratisIcon } from '../configuration/useCratisIcon';
 import { describeComponent } from '../configuration/identity/describeComponent';
 import { useComponentPresentation } from '../configuration/identity/useComponentPresentation';
@@ -30,8 +31,9 @@ const chipDescriptor = describeComponent<ChipProps>('Chip', [
 /** A labeled, optionally removable chip. */
 export const Chip = (props: ChipProps) => {
     const [presentation, marker] = useComponentPresentation(chipDescriptor, props);
-    const { label, icon, removable, onRemove, removeAriaLabel = 'Remove', className } = presentation;
+    const { label, icon, removable, onRemove, removeAriaLabel, className } = presentation;
     const resolveIcon = useCratisIcon();
+    const { messages } = useCratisComponentsConfig();
     return (
         <span
             className={['cratis-chip', className].filter(Boolean).join(' ')}
@@ -52,7 +54,7 @@ export const Chip = (props: ChipProps) => {
                     className='cratis-chip__remove'
                     data-cratis-part='remove'
                     onClick={onRemove}
-                    aria-label={removeAriaLabel}
+                    aria-label={removeAriaLabel ?? messages?.controls?.remove ?? 'Remove'}
                 >
                     <span aria-hidden='true'>{resolveIcon('remove', '×')}</span>
                 </button>

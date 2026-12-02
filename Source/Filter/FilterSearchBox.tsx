@@ -18,7 +18,7 @@ export function FilterSearchBox({ search, placeholder, ariaLabel, onSearchChange
             <input
                 type='search'
                 placeholder={placeholder}
-                aria-label={(ariaLabel ?? messages?.filter?.searchAriaLabel ?? placeholder) || 'Search'}
+                aria-label={(ariaLabel ?? messages?.filter?.searchAriaLabel ?? placeholder) || (messages?.filter?.searchFallback ?? 'Search')}
                 value={search ?? ''}
                 onChange={(event) => onSearchChange(event.target.value)}
             />

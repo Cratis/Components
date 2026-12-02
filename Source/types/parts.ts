@@ -39,6 +39,7 @@ export const cratisParts = {
     Tooltip: ['trigger', 'popup'],
     ToggleGroup: ['root', 'option', 'icon', 'label'],
     Tabs: ['root', 'list', 'tab', 'panel'],
+    LanguageSelector: ['root', 'option'],
     TagGroup: ['root', 'list', 'tag', 'remove', 'input'],
     Breadcrumbs: ['root', 'item', 'link', 'separator'],
     Dialog: ['backdrop', 'positioner', 'root', 'header', 'title', 'subtitle', 'header-actions', 'close', 'content', 'busy-scope', 'footer', 'confirm', 'cancel'],
@@ -338,6 +339,10 @@ export const cratisPartStates = {
         'list': [],
         'tab': ['selected', 'disabled'],
         'panel': ['selected'],
+    },
+    LanguageSelector: {
+        'root': [],
+        'option': [],
     },
     TagGroup: {
         'root': ['disabled', 'invalid'],

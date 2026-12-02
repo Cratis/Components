@@ -13,6 +13,7 @@ import {
     TagList as AriaTagList,
 } from 'react-aria-components/TagGroup';
 import { Button as AriaButton } from 'react-aria-components/Button';
+import { useCratisComponentsConfig } from '../configuration/CratisComponentsContext';
 import { useCratisIcon } from '../configuration/useCratisIcon';
 import type { ExactPartKeys } from '../types/ExactPartKeys';
 import type { PartsOf } from '../types/parts';
@@ -198,6 +199,8 @@ export const TagGroup = (incoming: TagGroupProps) => {
         pt,
     } = props;
     const icon = useCratisIcon();
+    const { messages } = useCratisComponentsConfig();
+    const resolvedRemoveLabel = removeLabel ?? messages?.controls?.removeItem;
     const resolvedRemoveIcon = icon('remove', '×', removeIcon);
     const generatedId = useId();
     const inputId = id ?? `cratis-tag-group-${generatedId}`;
@@ -229,11 +232,11 @@ export const TagGroup = (incoming: TagGroupProps) => {
                 <AriaTagList
                     {...list}
                     items={items}
-                    dependencies={[disabled, removeLabel, resolvedRemoveIcon, pt]}
+                    dependencies={[disabled, resolvedRemoveLabel, resolvedRemoveIcon, pt]}
                     className={classNames('cratis-tag-group__list', list?.className)}
                     data-cratis-part='list'
                 >
-                    {(item) => renderTag(item, { disabled, removeLabel, resolvedRemoveIcon, pt })}
+                    {(item) => renderTag(item, { disabled, removeLabel: resolvedRemoveLabel, resolvedRemoveIcon, pt })}
                 </AriaTagList>
             </AriaTagGroup>
             {editable && (

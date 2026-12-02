@@ -88,7 +88,7 @@ function resolveSearchAriaLabel(
     messages: ReturnType<typeof useCratisComponentsConfig>['messages'],
     searchPlaceholder: string,
 ): string {
-    return (searchAriaLabel ?? messages?.filter?.searchAriaLabel ?? searchPlaceholder) || 'Search';
+    return (searchAriaLabel ?? messages?.filter?.searchAriaLabel ?? searchPlaceholder) || (messages?.filter?.searchFallback ?? 'Search');
 }
 
 /** What every real option row in one list shares. */
@@ -192,14 +192,15 @@ export function CheckboxListFilter(incoming: CheckboxListFilterProps) {
         multi = false,
         onToggle,
         searchable,
-        searchPlaceholder = 'Search…',
+        searchPlaceholder,
         searchAriaLabel,
         autoFocusSearch = false,
-        emptyMessage = 'Nothing to choose from.',
-        noMatchesMessage = 'No matches.',
+        emptyMessage,
+        noMatchesMessage,
         name,
     } = presented;
     const { messages } = useCratisComponentsConfig();
+    const resolvedPlaceholder = searchPlaceholder ?? messages?.filter?.searchPlaceholder ?? 'Search…';
     const [search, setSearch] = useState('');
     const containerRef = useRef<HTMLDivElement>(null);
     const mirrorRef = useRef<HTMLUListElement>(null);
@@ -226,7 +227,7 @@ export function CheckboxListFilter(incoming: CheckboxListFilterProps) {
     const rowSettings: OptionRowSettings = { selected, inputType, groupName, onToggle };
 
     if (!hasOptions) {
-        return <p className='pv-option-list-empty' {...marker}>{emptyMessage}</p>;
+        return <p className='pv-option-list-empty' {...marker}>{emptyMessage ?? messages?.filter?.empty ?? 'Nothing to choose from.'}</p>;
     }
 
     return (
@@ -236,8 +237,8 @@ export function CheckboxListFilter(incoming: CheckboxListFilterProps) {
                     <input
                         ref={searchInputRef}
                         type='search'
-                        placeholder={searchPlaceholder}
-                        aria-label={resolveSearchAriaLabel(searchAriaLabel, messages, searchPlaceholder)}
+                        placeholder={resolvedPlaceholder}
+                        aria-label={resolveSearchAriaLabel(searchAriaLabel, messages, resolvedPlaceholder)}
                         value={search}
                         onChange={(event) => setSearch(event.target.value)}
                     />
@@ -247,7 +248,7 @@ export function CheckboxListFilter(incoming: CheckboxListFilterProps) {
                 {visibleOptions.map((option) => renderOptionRow(option, rowSettings))}
                 {visibleOptions.length === 0 && (
                     <li className='pv-option-list-empty'>
-                        <span>{noMatchesMessage}</span>
+                        <span>{noMatchesMessage ?? messages?.filter?.noMatches ?? 'No matches.'}</span>
                     </li>
                 )}
             </ul>

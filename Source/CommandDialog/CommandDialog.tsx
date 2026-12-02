@@ -3,6 +3,7 @@
 
 import { DialogButtons, DialogResult } from '@cratis/arc.react/dialogs';
 import { Dialog, type DialogProps } from '../Dialogs/Dialog';
+import { useCratisComponentsConfig } from '../configuration/CratisComponentsContext';
 import React from 'react';
 import {
     CommandForm,
@@ -134,8 +135,10 @@ const CommandDialogWrapper = <TCommand extends object, TResponse = object>({
 
     const bodyRef = React.useRef<HTMLDivElement>(null);
     const refusedValidation = React.useRef<CommandValidationResults>([]);
-    const refusalFeedback = () =>
-        validationRefusalFeedback(refusedValidation.current, bodyRef.current, validationAnnouncement);
+    const { messages } = useCratisComponentsConfig();
+    const refusalFeedback = () => validationRefusalFeedback(
+        refusedValidation.current, bodyRef.current, validationAnnouncement, messages?.command?.validationAnnouncement,
+    );
 
     // The one submission every path runs: the confirm button through the dialog, and `formRef.execute()`.
     const submit = async (): Promise<{ result?: ICommandResult<TResponse>; close: boolean }> => {

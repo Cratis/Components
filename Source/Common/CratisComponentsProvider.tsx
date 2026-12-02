@@ -11,6 +11,7 @@ import type { CratisRendererSetup, unstable_UiLibrary } from '../renderer/manife
 import type { CratisOverlayEnvironment } from '../renderer/overlayEnvironment';
 import { CratisComponentsContext } from '../configuration/CratisComponentsContext';
 import { cratisDefaults } from '../configuration/CratisComponentsDefaults';
+import { resolveBuiltinMessages } from '../configuration/builtinMessages';
 import type { DialogHeaderActionsRenderer } from '../configuration/DialogHeaderActionsRenderer';
 import { withLegacyLocaleMessages } from './legacyLocaleMessages';
 
@@ -140,10 +141,28 @@ export interface CratisFilterMessages {
     label?: string;
     /**
      * Search-input name for FilterPanel, its option groups, and standalone CheckboxListFilter.
-     * Unset by default so an effective search placeholder retains precedence over 'Search'.
+     * Unset in the built-in packs so the effective search placeholder can name the input.
      * PivotViewer supplies group-specific names instead of using this shared name for its groups.
      */
     searchAriaLabel?: string;
+    /** Search placeholder for the panel and option groups. */
+    searchPlaceholder?: string;
+    /** Accessible name when the search has no nonempty label or placeholder. */
+    searchFallback?: string;
+    /** Message when the options list is empty. */
+    empty?: string;
+    /** Message when a search matches none of the options. */
+    noMatches?: string;
+    /** Accessible name for the clear-filter button. */
+    clearFilter?: string;
+    /** Accessible name for the clear-range button. */
+    clearRange?: string;
+    /** Accessible name for the lower-bound slider. */
+    minimum?: string;
+    /** Accessible name for the upper-bound slider. */
+    maximum?: string;
+    /** Unit shown after the histogram bar count. */
+    items?: string;
 }
 
 /** Localizable labels owned by the Cratis column-filter popup. */
@@ -174,6 +193,34 @@ export interface CratisToolbarMessages {
     closeDrawer?: string;
 }
 
+/** Components-owned command validation and field feedback. */
+export interface CratisCommandMessages {
+    /** Builds a refused submission announcement from the problem count and the first validation message. */
+    validationAnnouncement?: (count: number, firstMessage: string) => string;
+    /** Error shown when a GUID field contains an invalid value. */
+    guidFormat?: string;
+    /** Error shown when a required GUID field is empty. */
+    guidRequired?: string;
+    /** Accessible name for the button that reveals a password. */
+    showPassword?: string;
+    /** Accessible name for the button that conceals a password. */
+    hidePassword?: string;
+}
+
+/** Localizable names for shared value controls. */
+export interface CratisControlMessages {
+    /** Accessible name for the remove button in a Chip. */
+    remove?: string;
+    /** Builds the accessible name for removing a named item in a TagGroup or ChipsField. */
+    removeItem?: (item: string) => string;
+}
+
+/** Localizable names for the language selector. */
+export interface CratisLanguageSelectorMessages {
+    /** Accessible name for the language selector. */
+    label?: string;
+}
+
 /** Components-owned message groups. */
 export interface CratisComponentsMessages {
     /** Paginator labels. */
@@ -196,6 +243,12 @@ export interface CratisComponentsMessages {
     columnFilter?: CratisColumnFilterMessages;
     /** Toolbar accessible-name fallback. */
     toolbar?: CratisToolbarMessages;
+    /** Command validation and field feedback. */
+    command?: CratisCommandMessages;
+    /** Shared value-control labels. */
+    controls?: CratisControlMessages;
+    /** Language selector labels. */
+    languageSelector?: CratisLanguageSelectorMessages;
 }
 
 /**
@@ -279,6 +332,8 @@ export interface CratisComponentsConfig {
 export interface CratisComponentsProviderProps {
     /** Locale and Components-owned messages. */
     value?: CratisComponentsConfig;
+    /** Opt into the built-in message packs selected by the UI locale. Omit for the legacy defaults. */
+    messagePacks?: 'builtin';
     /**
      * Registers header actions once for every dialog. The renderer receives each dialog's
      * `DialogHeaderContext`, and may return `null` to hide itself for that dialog. The result
@@ -335,6 +390,7 @@ const validLocale = (locale: string | undefined) => {
 /** Application root for locale, labels, and the optional app-wide toaster. */
 export const CratisComponentsProvider = ({
     value,
+    messagePacks,
     dialogHeaderActions,
     toaster,
     library,
@@ -345,10 +401,12 @@ export const CratisComponentsProvider = ({
     children,
 }: CratisComponentsProviderProps) => {
     const resolved = useMemo(() => {
-        const config = withLegacyLocaleMessages(mergeCratisComponentsConfig(value), value?.messages);
+        const merged = mergeCratisComponentsConfig(value);
+        if (messagePacks === 'builtin') merged.messages = resolveBuiltinMessages(merged.locale, value?.messages);
+        const config = withLegacyLocaleMessages(merged, value?.messages);
         const headerActions = dialogHeaderActions ?? value?.dialogHeaderActions;
         return headerActions ? { ...config, dialogHeaderActions: headerActions } : config;
-    }, [value, dialogHeaderActions]);
+    }, [value, messagePacks, dialogHeaderActions]);
 
     const content = (
         <I18nProvider locale={validLocale(resolved.locale)}>
