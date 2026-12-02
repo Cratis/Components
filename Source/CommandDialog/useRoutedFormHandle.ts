@@ -20,6 +20,13 @@ export interface RoutedSubmission<TResponse> {
     /** The form's custom field errors; an empty message is no error. */
     customFieldErrors?: Record<string, string>;
 
+    /**
+     * The form's own custom field error check. It reads the errors live, so it sees one set in the same
+     * event, publishes the failure as the form's result and reports it to the form's callbacks. Absent
+     * from older Arc versions, where the rendered `customFieldErrors` stand in.
+     */
+    validateCustomFieldErrors?: () => ICommandResult<unknown> | undefined;
+
     /** Publishes a successful result to the form, as the form's own handle does. */
     publishResult: (result: ICommandResult<TResponse>) => void;
 
@@ -50,8 +57,10 @@ const customFieldErrorFailure = <TResponse>(errors: Record<string, string> = {})
     return results.length > 0 ? CommandResult.validationFailed(results) as unknown as ICommandResult<TResponse> : undefined;
 };
 
-/** Reports the custom field errors, as the form's own handle does, when there are any. */
-const refuseCustomFieldErrors = async <TResponse>({ customFieldErrors, onFailed, onValidationFailure }: RoutedSubmission<TResponse>) => {
+/** Refuses the call, as the form's own handle does, while custom field errors are set. */
+const refuseCustomFieldErrors = async <TResponse>({ customFieldErrors, validateCustomFieldErrors, onFailed, onValidationFailure }: RoutedSubmission<TResponse>) => {
+    // The form's check publishes and reports the failure itself, so the callbacks are not repeated here.
+    if (validateCustomFieldErrors) return validateCustomFieldErrors() as ICommandResult<TResponse> | undefined;
     const failure = customFieldErrorFailure<TResponse>(customFieldErrors);
     if (!failure) return undefined;
     await onFailed?.(failure);
@@ -81,8 +90,9 @@ const executeRouted = async <TResponse>(
  * transform, the confirmation and the in-flight lock the confirm button uses - instead of the form's
  * independent execution.
  *
- * `execute` rejects only when the submission itself throws. It resolves a validation failure, after
- * `onFailed` and `onValidationFailure`, while custom field errors are set. A call the dialog turns away
+ * `execute` rejects only when the submission itself throws. It resolves a validation failure, having
+ * invoked `onFailed` and `onValidationFailure`, while custom field errors are set. The form's own check
+ * (Arc 25.7.0 or later) invokes them without awaiting them; the fallback for older Arc awaits them. A call the dialog turns away
  * (another `execute` or a button submission is still running, a dismissal is being decided, the
  * confirmation was declined, or the values changed under a pending transform) resolves a non-success
  * result with no callbacks, exactly as declining through the button reports nothing.

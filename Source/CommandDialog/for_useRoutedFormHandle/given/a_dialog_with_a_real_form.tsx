@@ -48,6 +48,7 @@ interface Callbacks {
     formRef: React.Ref<CommandFormHandle>;
     onFailed: (result: ICommandResult<object>) => void;
     onValidationFailure: (results: ICommandResult<object>['validationResults']) => void;
+    onBeforeExecute?: (values: SampleCommand) => SampleCommand;
 }
 
 function Probe({ capture }: { capture: (context: CommandFormContextValue<SampleCommand>) => void }) {
@@ -99,8 +100,8 @@ export class a_dialog_with_a_real_form {
         });
     }
 
-    async render(dialog: (typeof dialogs)[number][1]) {
-        const callbacks = { formRef: this.formRef, onFailed: this.onFailed, onValidationFailure: this.onValidationFailure };
+    async render(dialog: (typeof dialogs)[number][1], onBeforeExecute?: (values: SampleCommand) => SampleCommand) {
+        const callbacks = { formRef: this.formRef, onFailed: this.onFailed, onValidationFailure: this.onValidationFailure, onBeforeExecute };
         const probe = <Probe capture={(context) => { this.context = context; }} />;
         await act(async () => this.root.render(dialog(callbacks, probe)));
     }

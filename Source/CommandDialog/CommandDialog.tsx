@@ -123,10 +123,12 @@ const CommandDialogWrapper = <TCommand extends object, TResponse = object>({
         isValid: isCommandFormValid,
         commandVersion,
         customFieldErrors,
+        validateCustomFieldErrors,
     } = useCommandFormContext<TCommand>();
     const commandInstance = useCommandInstance<TCommand>();
     const submission = useCommandExecution<TCommand, TResponse>(
         commandInstance, setCommandValues, onBeforeExecute, confirmBeforeExecute, onException, commandVersion,
+        validateCustomFieldErrors,
     );
     const flight = useDialogFlight();
 
@@ -140,6 +142,12 @@ const CommandDialogWrapper = <TCommand extends object, TResponse = object>({
         refusedValidation.current = [];
         const result = await submission.run();
         if (!result) return { close: false };
+
+        // The form already published and reported a custom field error caught after the transform.
+        if (submission.wasReported(result)) {
+            refusedValidation.current = result.validationResults ?? [];
+            return { result, close: false };
+        }
 
         if (!result.isSuccess) {
             await onFailed?.(result);
@@ -187,6 +195,7 @@ const CommandDialogWrapper = <TCommand extends object, TResponse = object>({
         isSubmitting: submission.isSubmitting,
         isRunning: submission.isRunning,
         customFieldErrors,
+        validateCustomFieldErrors,
         publishResult: (result) => { if (submission.isMounted()) setCommandResult(result); },
         onFailed,
         onValidationFailure,
