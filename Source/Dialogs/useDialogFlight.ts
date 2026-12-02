@@ -94,10 +94,10 @@ const trackers = new WeakMap<object, OpeningTracker>();
  *
  * When Arc's `useDialog` supplies an opening token, that token decides whether an opening is current;
  * the Arc dialog host also mounts a fresh instance for every opening. Without one, the dialog renews
- * its own opening when it is shown again after having been hidden, so work and reservations from the
- * earlier opening can neither close, report nor block the current one. Rebuilding the dialog context,
- * remounting a dialog that stays shown, unmounting it, or showing another dialog under the same
- * context does not end an opening.
+ * its own opening when it is shown again after having been hidden or unmounted, so work and reservations
+ * from the earlier opening can neither close, report nor block the current one. Rebuilding the dialog
+ * context, remounting a dialog within one commit while it stays shown, unmounting it without reopening,
+ * or showing another dialog under the same context does not end an opening.
  * @param visible Whether the dialog is currently shown.
  * @param shared Whether another in-flight state is used instead of this one, which then leaves the opening to it.
  * @returns The in-flight state of the dialog.
@@ -125,7 +125,12 @@ export const useDialogFlight = (visible: boolean | undefined = true, shared = fa
             tracker.sawHidden = false;
         }
         tracker.shown++;
-        return () => { tracker.shown--; };
+        return () => {
+            tracker.shown--;
+            // A remount commits its cleanup and its next effect together, so by the time this microtask runs a
+            // dialog that stays shown is counted again; one that is still uncounted was closed or unmounted.
+            queueMicrotask(() => { if (tracker.shown === 0) tracker.sawHidden = true; });
+        };
     }, [visible, tracksOpenings, tracker]);
 
     // Kept current without changing identity, so a rebuilt context object never invalidates a reservation.

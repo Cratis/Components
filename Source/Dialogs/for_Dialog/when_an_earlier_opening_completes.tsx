@@ -87,6 +87,28 @@ describe('when an earlier opening completes after the dialog was reopened withou
         it('should still close the opening', () => { expect(closeDialog.mock.calls).to.have.lengthOf(1); });
     });
 
+    describe('and the dialog was unmounted and mounted again as the reopening', () => {
+        let earlierConfirm: (close: boolean) => void;
+
+        beforeEach(async () => {
+            dialog = await render(opening(true));
+            await click('Ok');
+            earlierConfirm = resolveConfirm;
+            await unmount(dialog);
+            dialog = await render(opening(true));
+        });
+
+        it('should not close the reopened dialog when the earlier result arrives', async () => {
+            await act(async () => earlierConfirm(true));
+            expect(closeDialog.mock.calls).to.have.lengthOf(0);
+        });
+
+        it('should let the reopened dialog be cancelled while the earlier result is pending', async () => {
+            await click('Cancel');
+            expect(closeDialog.mock.calls).to.have.lengthOf(1);
+        });
+    });
+
     describe('and nothing renewed the opening', () => {
         beforeEach(async () => {
             dialog = await render(opening(true));
