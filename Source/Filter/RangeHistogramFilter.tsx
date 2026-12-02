@@ -6,6 +6,8 @@ import type { FilterValue, HistogramBucket } from './types';
 import { buildHistogram } from './utils';
 import type { RenderedHistogramBucket } from './utils';
 import type { ChangeHandler } from '../types/ChangeHandler';
+import { describeComponent } from '../configuration/identity/describeComponent';
+import { useComponentPresentation } from '../configuration/identity/useComponentPresentation';
 import {
     draggedRange,
     histogramBarClassName,
@@ -59,6 +61,13 @@ export interface RangeHistogramFilterProps {
     /** Accessible name for the upper-bound slider. Defaults to `'Maximum value'`. */
     maximumAriaLabel?: string;
 }
+
+const rangeHistogramFilterDescriptor = describeComponent<RangeHistogramFilterProps>('RangeHistogramFilter', [
+    { name: 'buckets', label: 'Buckets', type: 'number', description: 'Number of histogram buckets to divide the range into.', defaultValue: 20 },
+    { name: 'itemsLabel', label: 'Items label', type: 'string', description: 'Unit shown after a histogram bar count.', defaultValue: 'items' },
+    { name: 'minimumAriaLabel', label: 'Minimum accessible name', type: 'string', defaultValue: 'Minimum value' },
+    { name: 'maximumAriaLabel', label: 'Maximum accessible name', type: 'string', defaultValue: 'Maximum value' },
+]);
 
 const defaultFormatValue = (value: number) => {
     if (Number.isInteger(value)) return value.toString();
@@ -244,19 +253,21 @@ const renderRangeHandle = (options: RangeHandleOptions) => {
  *
  * @param props - {@link RangeHistogramFilterProps}.
  */
-export function RangeHistogramFilter({
-    values,
-    histogram: providedHistogram,
-    min,
-    max,
-    buckets = 20,
-    selectedRange,
-    onChange,
-    formatValue = defaultFormatValue,
-    itemsLabel = 'items',
-    minimumAriaLabel = 'Minimum value',
-    maximumAriaLabel = 'Maximum value',
-}: RangeHistogramFilterProps) {
+export function RangeHistogramFilter(incoming: RangeHistogramFilterProps) {
+    const [presented, marker] = useComponentPresentation(rangeHistogramFilterDescriptor, incoming);
+    const {
+        values,
+        histogram: providedHistogram,
+        min,
+        max,
+        buckets = 20,
+        selectedRange,
+        onChange,
+        formatValue = defaultFormatValue,
+        itemsLabel = 'items',
+        minimumAriaLabel = 'Minimum value',
+        maximumAriaLabel = 'Maximum value',
+    } = presented;
     const containerRef = useRef<HTMLDivElement>(null);
     const [isDragging, setIsDragging] = useState<'left' | 'right' | 'range' | null>(null);
     const [dragStart, setDragStart] = useState<{
@@ -316,7 +327,7 @@ export function RangeHistogramFilter({
             className='pv-range-histogram'
             ref={containerRef}
             data-selected={rangeSelected || undefined}
-            data-cratis-component='RangeHistogramFilter'
+            {...marker}
         >
             <div className='pv-histogram-bars'>
                 {histogram.map((bucket, index) =>

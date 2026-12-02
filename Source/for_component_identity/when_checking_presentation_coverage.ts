@@ -6,7 +6,7 @@ import { componentPresentationCoverage } from './componentPresentationCoverage';
 import { descriptorsIn, sourceRoot } from './describedComponents';
 
 // Lowered as components are classified; it must never be raised.
-const PENDING_CEILING = 32;
+const PENDING_CEILING = 26;
 
 // Described identities that are not public components: the table header cell a column renders.
 const describedButNotPublic = ['DataTableColumn'];

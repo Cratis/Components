@@ -3,6 +3,8 @@
 
 import { useMemo, useCallback } from 'react';
 import { ActionMenubar } from '../Common/ActionMenubar';
+import { describeComponent } from '../configuration/identity/describeComponent';
+import { useComponentPresentation } from '../configuration/identity/useComponentPresentation';
 import { Message } from '../Display/Message';
 import type { ReactNode } from 'react';
 import type { ChangeHandler } from '../types/ChangeHandler';
@@ -151,6 +153,15 @@ export interface SchemaEditorProps extends TreeOnlyProps {
     footer?: ReactNode;
 }
 
+const schemaEditorDescriptor = describeComponent<SchemaEditorProps>('SchemaEditor', [
+    { name: 'layout', label: 'Layout', type: 'enum', values: ['table', 'tree'] satisfies SchemaEditorLayout[], defaultValue: 'table' },
+    { name: 'eventTypeName', label: 'Event type name', type: 'string', description: 'Event-type label shown in the table layout header.' },
+    { name: 'canEdit', label: 'Can edit', type: 'boolean', description: 'Table layout: whether the Edit action can enter edit mode.', defaultValue: true },
+    { name: 'canNotEditReason', label: 'Cannot edit reason', type: 'string', description: 'Table layout: tooltip on the inert Edit action.' },
+    { name: 'allowRequired', label: 'Allow required', type: 'boolean', description: 'Offers the toggle for whether a property must be present.' },
+    { name: 'readOnly', label: 'Read only', type: 'boolean', description: 'Tree layout: offers no edits at all.', defaultValue: false },
+]);
+
 /**
  * A breadcrumb-navigated editor for JSON Schemas. Lets users browse nested
  * `object` and `array` property definitions, add or remove properties, change
@@ -185,6 +196,7 @@ const TableSchemaEditor = ({
     onPropertyRenamed,
     header,
     footer,
+    marker,
 }: SchemaEditorProps) => {
     const l = useMemo(() => ({ ...defaultSchemaEditorLabels, ...labels }) as Required<SchemaEditorLabels>, [labels]);
     const document = useSchemaDocument({
@@ -235,7 +247,7 @@ const TableSchemaEditor = ({
 
     return (
         <div
-            data-cratis-component='SchemaEditor'
+            {...(marker ?? { 'data-cratis-component': 'SchemaEditor' })}
             className={className ? `schema-editor ${className}` : 'schema-editor'}
             style={{ display: 'flex', flexDirection: 'column', height: '100%' }}
         >
@@ -296,5 +308,9 @@ const TableSchemaEditor = ({
  *
  * @param props - {@link SchemaEditorProps}.
  */
-export const SchemaEditor = (props: SchemaEditorProps) =>
-    props.layout === 'tree' ? <TreeSchemaEditor {...props} /> : <TableSchemaEditor {...props} />;
+export const SchemaEditor = (incoming: SchemaEditorProps) => {
+    const [presented, marker] = useComponentPresentation(schemaEditorDescriptor, incoming);
+    return presented.layout === 'tree'
+        ? <TreeSchemaEditor {...presented} marker={marker} />
+        : <TableSchemaEditor {...presented} marker={marker} />;
+};
