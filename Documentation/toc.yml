@@ -54,6 +54,8 @@
   href: Filter/toc.yml
 - name: Dropdown
   href: Dropdown/toc.yml
+- name: FloatingToolbar
+  href: FloatingToolbar/toc.yml
 - name: IconPicker
   href: IconPicker/toc.yml
 - name: ComponentPicker

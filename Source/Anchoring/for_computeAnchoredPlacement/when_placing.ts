@@ -69,4 +69,20 @@ describe('when placing a panel against a trigger', () => {
         });
         ({ left: result.left, top: result.top }).should.deep.equal({ left: 8, top: 8 });
     });
+
+    describe('above a trigger', () => {
+        const cases: Array<[string, ReturnType<typeof triggerAt>, { left: number; top: number; placement: string }]> = [
+            ['fits above', triggerAt(300, 300), { left: 240, top: 196, placement: 'above' }],
+            ['does not fit above but fits below', triggerAt(300, 40), { left: 240, top: 74, placement: 'below' }],
+            ['is centred at the left viewport edge', triggerAt(10, 300), { left: 8, top: 196, placement: 'above' }],
+            ['is centred at the right viewport edge', triggerAt(760, 300), { left: 592, top: 196, placement: 'above' }],
+        ];
+
+        for (const [name, trigger, expected] of cases) {
+            it(`should place a centred panel that ${name}`, () => {
+                const result = computeAnchoredPlacement({ side: 'above', align: 'center', trigger, panel, viewport, ...options });
+                result.should.deep.equal(expected);
+            });
+        }
+    });
 });

@@ -77,6 +77,7 @@ export const componentMarkerCoverage: Readonly<Record<string, ComponentMarkerCov
     InputTextField: { marked: ['CommandForm/fields/InputTextField.tsx'] },
     MarkdownEditor: { marked: ['MarkdownEditor/MarkdownEditor.tsx'] },
     MentionSuggestions: { marked: ['Chat/Kit/Mentions/MentionSuggestions.tsx'] },
+    FloatingToolbar: { marked: ['FloatingToolbar/FloatingToolbar.tsx'] },
     Menu: { marked: ['Menu/Menu.tsx'] },
     MenuItem: { marked: ['Menu/MenuItem.tsx'] },
     MenuItems: { exempt: 'Declarative menu item container.' },

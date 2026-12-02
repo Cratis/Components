@@ -1,0 +1,81 @@
+/* Copyright (c) Cratis. All rights reserved. */
+/* Licensed under the MIT license. See LICENSE file in the project root for full license information. */
+
+.cratis-floating-toolbar {
+    position: fixed;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    box-sizing: border-box;
+    padding: 0.25rem;
+    background: var(--cratis-surface-card);
+    color: var(--cratis-text-color);
+    border: 1px solid var(--cratis-surface-border);
+    border-radius: var(--cratis-border-radius);
+    box-shadow: var(--cratis-shadow-overlay);
+}
+
+.cratis-floating-toolbar__proxy {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+    outline: none;
+}
+
+.cratis-floating-toolbar__button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: 0;
+    border-radius: calc(var(--cratis-border-radius) / 2);
+    background: transparent;
+    color: var(--cratis-text-color-secondary);
+    cursor: pointer;
+}
+
+.cratis-floating-toolbar__button:hover {
+    background: var(--cratis-surface-hover);
+}
+
+.cratis-floating-toolbar__button[aria-pressed='true'] {
+    background: var(--cratis-action-background);
+    color: var(--cratis-action-text);
+}
+
+.cratis-floating-toolbar__button--danger {
+    color: var(--cratis-danger-background);
+}
+
+.cratis-floating-toolbar__button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.cratis-floating-toolbar__button:focus-visible {
+    outline: var(--cratis-focus-outline);
+    outline-offset: var(--cratis-focus-outline-offset);
+    box-shadow: var(--cratis-focus-ring);
+}
+
+.cratis-floating-toolbar__icon {
+    display: inline-flex;
+}
+
+.cratis-floating-toolbar__swatch {
+    width: 1rem;
+    height: 1rem;
+    box-sizing: border-box;
+    border-radius: 50%;
+    background: var(--cratis-floating-toolbar-swatch);
+    border: 1px solid var(--cratis-surface-border);
+}
+
+.cratis-floating-toolbar__separator {
+    width: 1px;
+    height: 1.25rem;
+    background: var(--cratis-surface-border);
+}
