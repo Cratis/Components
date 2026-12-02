@@ -144,7 +144,7 @@ const bokmal: MessagePack = {
         clearRange: 'Nullstill intervallet',
         minimum: 'Laveste verdi',
         maximum: 'Høyeste verdi',
-        items: 'stk.',
+        items: 'elementer',
     },
     columnFilter: {
         filterTriggerAriaLabel: (field) => `Filtrer etter ${field}`,
@@ -153,8 +153,8 @@ const bokmal: MessagePack = {
         matchModeLabel: (mode, defaultLabel) => bokmalMatchModes.get(mode) ?? defaultLabel,
         clear: 'Nullstill',
         apply: 'Bruk',
-        true: 'Sann',
-        false: 'Usann',
+        true: 'Ja',
+        false: 'Nei',
     },
     toolbar: {
         label: 'Verktøy',
