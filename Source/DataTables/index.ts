@@ -3,6 +3,8 @@
 
 export * from './DataTableCore';
 export * from './DataTableStatus';
+export { resolveDataTableStatus } from './resolveDataTableStatus';
+export type { QueryStatusFlags } from '../QueryStatus/resolveQueryStatus';
 export * from './DataTableForQuery';
 export * from './DataTableForObservableQuery';
 export * from './Column';
