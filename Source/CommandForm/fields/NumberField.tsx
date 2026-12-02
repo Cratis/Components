@@ -7,6 +7,8 @@ import type { NumericInputProps } from '../../Common/NumericInput';
 import { unstable_useSlot } from '../../renderer/RendererContext';
 import { renderSlot } from '../../renderer/renderSlot';
 import type { unstable_SlotDeclaration } from '../../renderer/slots';
+import { useComponentPresentation } from '../../configuration/identity/useComponentPresentation';
+import { numberFieldDescriptor, type NumberFieldPresentationProps } from './fieldDescriptors';
 import { joinClassNames, userChange } from './fieldSlotHelpers';
 import {
     useFieldAccessibility,
@@ -94,7 +96,13 @@ const SlotNumberInput = (props: NumericInputProps) =>
 
 /** A numeric field bound to a number property on an Arc command. */
 export const NumberField = asCommandFormField<NumberFieldComponentProps>(
-    (props) => {
+    (fieldProps) => {
+        const [presented, marker] = useComponentPresentation<NumberFieldPresentationProps>(
+            numberFieldDescriptor,
+            fieldProps,
+            fieldProps.id,
+        );
+        const props = { ...fieldProps, ...presented };
         const accessibility = useFieldAccessibility(props, {
             id: props.pt?.input?.id,
             ariaLabel: props.pt?.input?.['aria-label'],
@@ -105,7 +113,7 @@ export const NumberField = asCommandFormField<NumberFieldComponentProps>(
             {...props.pt?.root}
             onBlur={props.onBlur}
             data-cratis-part='root'
-            data-cratis-component='NumberField'
+            {...marker}
             data-disabled={props.pt?.input?.disabled || undefined}
             data-invalid={props.invalid || undefined}
             data-readonly={props.pt?.input?.readOnly || undefined}

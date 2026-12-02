@@ -1,0 +1,113 @@
+// Copyright (c) Cratis. All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the project root for full license information.
+
+/**
+ * How each identity-marked component satisfies the presentation-descriptor rule: the component
+ * picker lists the props its root's `describeComponent` descriptor declares.
+ *
+ * - `described`: a `describeComponent<Props>('<Name>'` descriptor exists in production source.
+ * - `delegatesTo`: the root carries another component's marker, so that component's descriptor is
+ *   what the picker shows; the target must itself be `described`.
+ * - `notApplicable`: the component has no presentation props; the reason is recorded.
+ * - `pending`: not classified yet. This list only shrinks: a component that gains a descriptor
+ *   must move to `described`, and a new marked component can never be added here.
+ */
+export type ComponentPresentationCoverage =
+    | { described: true }
+    | { delegatesTo: string }
+    | { notApplicable: string }
+    | { pending: true };
+
+export const componentPresentationCoverage: Readonly<Record<string, ComponentPresentationCoverage>> = {
+    ActionMenubar: { pending: true },
+    Avatar: { described: true },
+    Badge: { described: true },
+    Breadcrumbs: { described: true },
+    Button: { described: true },
+    CalendarField: { delegatesTo: 'DatePickerInput' },
+    Canvas: { pending: true },
+    CanvasMinimap: { pending: true },
+    ChatComposer: { pending: true },
+    ChatConversation: { pending: true },
+    ChatMessageBody: { pending: true },
+    ChatMessageBubble: { pending: true },
+    ChatSidebar: { pending: true },
+    ChatTopicList: { pending: true },
+    Checkbox: { described: true },
+    CheckboxField: { pending: true },
+    CheckboxListFilter: { pending: true },
+    Chip: { described: true },
+    ChipsField: { pending: true },
+    ColorPickerField: { pending: true },
+    ColumnFilterMenu: { pending: true },
+    ComboBox: { described: true },
+    CommandStepper: { pending: true },
+    DataPage: { pending: true },
+    DataTableCore: { pending: true },
+    DatePickerInput: { described: true },
+    Dialog: { described: true },
+    Dropdown: { pending: true },
+    EmojiPicker: { pending: true },
+    EventsView: { pending: true },
+    FailedReply: { pending: true },
+    FilterPanel: { pending: true },
+    FloatingToolbar: { pending: true },
+    FormElement: { notApplicable: 'Its props are ReactNode content (icon, children) with nothing to preview.' },
+    GlyphMenu: { described: true },
+    IconButton: { described: true },
+    IconPicker: { pending: true },
+    InputTextField: { described: true },
+    MarkdownEditor: { pending: true },
+    MentionSuggestions: { pending: true },
+    Menu: { pending: true },
+    MenuItem: { pending: true },
+    Message: { described: true },
+    MessageReactions: { pending: true },
+    NumberField: { described: true },
+    NumberInput: { described: true },
+    NumberInputField: { delegatesTo: 'NumberInput' },
+    NumericInput: { described: true },
+    ObjectContentEditor: { pending: true },
+    ObjectNavigationalBar: { pending: true },
+    OrderedItemEditor: { pending: true },
+    Page: { described: true },
+    PasswordField: { described: true },
+    PersonAvatarCircle: { pending: true },
+    PivotViewer: { pending: true },
+    PresentationPropertyEditor: { notApplicable: 'Picker chrome: the editor for picked presentation properties; describing its own presentation is not a meaningful pick target.' },
+    ProgressBar: { described: true },
+    ProgressSpinner: { described: true },
+    PropertyControls: { pending: true },
+    PropertyTypeGlyph: { pending: true },
+    Radio: { described: true },
+    RadioButtonField: { pending: true },
+    RadioGroupField: { pending: true },
+    RangeHistogramFilter: { pending: true },
+    RatingField: { pending: true },
+    ReactionPicker: { pending: true },
+    Region: { pending: true },
+    SchemaEditor: { pending: true },
+    Skeleton: { described: true },
+    SliderField: { pending: true },
+    Surface: { described: true },
+    Switch: { described: true },
+    TablePaginator: { pending: true },
+    Tabs: { described: true },
+    Tag: { described: true },
+    TagGroup: { pending: true },
+    TextArea: { described: true },
+    TextAreaField: { described: true },
+    TextInput: { described: true },
+    Toaster: { pending: true },
+    ToggleGroup: { described: true },
+    ToggleSwitchField: { pending: true },
+    Toolbar: { described: true },
+    ToolbarButton: { pending: true },
+    ToolbarFanOutItem: { pending: true },
+    ToolbarFolder: { pending: true },
+    ToolbarGroup: { described: true },
+    ToolbarLayout: { pending: true },
+    ToolbarSection: { pending: true },
+    ToolbarSeparator: { described: true },
+    TypingIndicator: { pending: true },
+};
