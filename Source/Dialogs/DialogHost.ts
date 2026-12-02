@@ -63,7 +63,9 @@ export interface CratisDialogHost {
      * inherits from its surroundings, or `null` while none is available. An adapter whose vendor shell
      * portals passes it to the vendor portal and defers mounting while it is `null`, rather than
      * falling back to the document body. A shell that does not portal ignores it. `undefined` marks a
-     * host that predates this field: the adapter keeps its previous behavior.
+     * host that predates this field: the adapter keeps its previous behavior. The element is stable: the
+     * same one is returned until the container really changes, so a changed value means the dialog has to
+     * move, never that it is being asked again.
      */
     readonly portalContainer?: HTMLElement | null;
     /**

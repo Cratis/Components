@@ -7,7 +7,11 @@
  *
  */
 export interface CratisOverlayEnvironment {
-    /** Resolves the current overlay container without requiring browser globals during import. */
+    /**
+     * Resolves the current overlay container without requiring browser globals during import.
+     * Must be idempotent: return the same element until the container really changes. A fresh element
+     * on every call would make a dialog portaled into it remount repeatedly.
+     */
     getContainer(): HTMLElement | null;
 }
 
