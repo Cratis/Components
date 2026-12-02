@@ -34,6 +34,8 @@
         "./IconPicker/styles",
         "./MarkdownEditor",
         "./MarkdownEditor/styles",
+        "./Menu",
+        "./Menu/styles",
         "./Notifications",
         "./Notifications/styles",
         "./ObjectContentEditor",

@@ -23,7 +23,7 @@ import { FilterEditor } from './FilterEditor';
 import { setOwn } from './ownEntries';
 import { FilterPanelContent } from './FilterPanelContent';
 import { usePanelPosition } from './usePanelPosition';
-import { usePortalTarget } from './usePortalTarget';
+import { usePortalTarget } from '../Anchoring/usePortalTarget';
 import { useDismissOnOutsideClick, useCloseOnAnchorEscape, closeOnPanelEscape, focusPanelUnlessFocused } from './usePanelDismissal';
 
 /**

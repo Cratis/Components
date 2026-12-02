@@ -312,11 +312,13 @@ const declarationBlocks = styles.match(/\{/gu)?.length ?? 0;
 // Measured when the Designsystemet bridge gained the secondary-button and Arc error mappings and the column sort buttons a forced-colors border and focus outline: raw 254357 (317 bytes over), two more declaration blocks. Raw and blocks move by the overage; gzip holds.
 // Measured when opt-in DataTable mobile cards joined: raw 256010 (1653 bytes over), 14 more declaration blocks. Raw and blocks move by the overage; gzip holds.
 // Measured when Canvas regions and notes became keyboard-focusable with a visible focus outline: raw 256272 (262 bytes over), two more declaration blocks. Raw and blocks move by the overage; gzip holds.
+// Measured when Menu's stylesheet joined: raw 257744 (1472 bytes over), gzip 38934 (22 bytes over), 7 more declaration blocks.
+// Raw, gzip and blocks move by the overage. A consumer that does not mount a menu imports per-area sheets and pays nothing.
 // Never group a :has() selector with others: a browser without :has() drops the whole list.
 const styleBudget = {
-    rawBytes: 256272,
-    gzipBytes: 38 * 1024,
-    declarationBlocks: 1407,
+    rawBytes: 257744,
+    gzipBytes: 38934,
+    declarationBlocks: 1414,
 };
 const exceeded = [
     styleBytes > styleBudget.rawBytes &&
@@ -369,6 +371,7 @@ const areaStyleBudgets = new Map([
     ['styles.Filter.css', 3584], // measured 2742
     ['styles.IconPicker.css', 2560], // measured 1919
     ['styles.MarkdownEditor.css', 2048], // measured 1377
+    ['styles.Menu.css', 1024], // measured 651
     ['styles.Notifications.css', 5632], // measured 1099 (4988 before the configuration seam left Common/)
     ['styles.ObjectContentEditor.css', 5632], // measured 5049
     ['styles.ObjectNavigationalBar.css', 5120], // measured 4576
