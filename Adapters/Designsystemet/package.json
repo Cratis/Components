@@ -109,7 +109,7 @@
     "scripts": {
         "clean": "rm -rf dist",
         "build": "node ../../scripts/run-typescript.mjs -p tsconfig.build.json",
-        "typecheck-specs": "yarn workspace @cratis/components prepare && yarn workspace @cratis/components.conformance build && node ../../scripts/run-typescript.mjs -p tsconfig.json",
+        "typecheck-specs": "node ../../scripts/prepare-core.mjs && yarn workspace @cratis/components.conformance build && node ../../scripts/run-typescript.mjs -p tsconfig.json",
         "lint": "node ../../node_modules/eslint/bin/eslint.js . --quiet",
         "test": "node ../../node_modules/vitest/vitest.mjs run --config vitest.config.ts",
         "verify-package": "node ./scripts/verify-packed-package.mjs",

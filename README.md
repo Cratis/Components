@@ -213,6 +213,11 @@ This is a framework-library repository. [Component source](https://github.com/Cr
 keeps public types, stories, and specifications near each component; export and
 package verification lives under `Source/scripts/`.
 
+A warm local `yarn build` at the repository root skips the full Source prepare when
+its inputs and built artifacts are unchanged. CI still runs the clean, full prepare.
+To force the same full prepare locally, run `node scripts/prepare-core.mjs --force`
+from the repository root.
+
 The public API of every typed subpath is kept in a reviewable snapshot, `Source/api-surface.json`.
 `yarn ci` fails when the built declarations differ from it; after an intentional API change, run
 `cd Source && yarn generate-api-surface` and commit the snapshot, so the pull request shows exactly

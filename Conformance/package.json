@@ -45,7 +45,7 @@
     "cratisUiAbi": 1,
     "scripts": {
         "clean": "rm -rf dist",
-        "prepare-core": "yarn workspace @cratis/components prepare",
+        "prepare-core": "node ../scripts/prepare-core.mjs",
         "build": "yarn prepare-core && node ../scripts/run-typescript.mjs -p tsconfig.build.json",
         "typecheck-specs:prepared": "node ../scripts/run-typescript.mjs -p tsconfig.json",
         "typecheck-specs": "yarn prepare-core && yarn typecheck-specs:prepared",
