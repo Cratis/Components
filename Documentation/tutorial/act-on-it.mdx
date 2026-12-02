@@ -70,6 +70,8 @@ You also need `src/Authors/RegisterAuthor.ts`, the TypeScript command proxy gene
     };
     ```
 
+    If your `src/App.tsx` still has the Arc tutorial's own **Add author** button and `AddAuthorDialog`, remove them so `App.tsx` renders only `<Authors />` inside the providers. The screen now owns that action, and keeping both shows two **Add author** buttons.
+
 3. **Open the form.** Keep `<Authors />` mounted in your application and click **Add author**. With the required id already supplied, entering a valid name enables **Add**. Submit a recognizable synthetic name such as **Sample Author**. The dialog is busy while `RegisterAuthor` executes and closes on success.
 
 </Steps>
