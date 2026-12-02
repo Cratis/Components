@@ -19,6 +19,7 @@ export type ComponentMarkerCoverage =
 
 export const componentMarkerCoverage: Readonly<Record<string, ComponentMarkerCoverage>> = {
     ActionMenubar: { marked: ['Common/ActionMenubar.tsx'] },
+    ArcComponentsProvider: { exempt: 'Context provider that renders no element of its own.' },
     AutoCommandFields: { exempt: 'Renders only the generated host fields in a fragment, with no root element of its own.' },
     AutoCommandForm: { exempt: 'Renders fields and a footer inside the Arc CommandForm root; owns no DOM root to mark.' },
     Avatar: { marked: ['Display/Avatar.tsx'] },
@@ -75,6 +76,7 @@ export const componentMarkerCoverage: Readonly<Record<string, ComponentMarkerCov
     IconDisplay: { exempt: 'Renders a bare icon element or the node it was given, so picking targets the component that owns the icon.' },
     IconPicker: { marked: ['IconPicker/IconPicker.tsx'] },
     InputTextField: { marked: ['CommandForm/fields/InputTextField.tsx'] },
+    LanguageSelector: { marked: ['Localization/LanguageSelector.tsx'] },
     MarkdownEditor: { marked: ['MarkdownEditor/MarkdownEditor.tsx'] },
     MentionSuggestions: { marked: ['Chat/Kit/Mentions/MentionSuggestions.tsx'] },
     FloatingToolbar: { marked: ['FloatingToolbar/FloatingToolbar.tsx'] },

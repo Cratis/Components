@@ -56,6 +56,7 @@ export const componentPresentationCoverage: Readonly<Record<string, ComponentPre
     IconButton: { described: true },
     IconPicker: { described: true },
     InputTextField: { described: true },
+    LanguageSelector: { described: true },
     MarkdownEditor: { described: true },
     MentionSuggestions: { notApplicable: 'Internal sub-part of the chat composer; its props are candidates, the highlighted index and selection callbacks driven by the composer.' },
     Menu: { described: true },

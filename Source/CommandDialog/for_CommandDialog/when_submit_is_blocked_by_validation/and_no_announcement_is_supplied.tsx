@@ -5,6 +5,7 @@
 
 import { expect } from 'chai';
 import { afterEach, beforeEach, describe, it, vi } from 'vitest';
+import { CratisComponentsProvider } from '../../../Common/CratisComponentsProvider';
 import {
     click,
     focusedElement,
@@ -23,7 +24,10 @@ vi.mock('@cratis/arc.react/commands', async () => (await import('./given/a_comma
 
 const validationFailure = vi.fn();
 
-describe('when submit is blocked by validation and no announcement is supplied', () => {
+describe.each([
+    { messagePacks: undefined, confirm: 'Ok', announcement: 'There are 2 problems. First: Name is required' },
+    { messagePacks: 'builtin', confirm: 'OK', announcement: 'Det er 2 feil. Første feil: Name is required' },
+] as const)('when submit is blocked by validation with default announcement ($messagePacks)', ({ messagePacks, confirm, announcement }) => {
     let dialog: DialogInTheDom;
 
     beforeEach(async () => {
@@ -33,20 +37,22 @@ describe('when submit is blocked by validation and no announcement is supplied',
             { message: 'Email is invalid', members: ['email'] },
         ];
         dialog = await render(
-            <CommandDialog<TestCommand> command={TestCommand} title='Update user' onValidationFailure={validationFailure}>
-                <Fields />
-            </CommandDialog>,
-            'button:Ok',
+            <CratisComponentsProvider value={{ locale: 'nb-NO' }} messagePacks={messagePacks}>
+                <CommandDialog<TestCommand> command={TestCommand} title='Update user' onValidationFailure={validationFailure}>
+                    <Fields />
+                </CommandDialog>
+            </CratisComponentsProvider>,
+            `button:${confirm}`,
         );
         await initialFocusSettled();
-        await click('Ok');
+        await click(confirm);
         await refusalAnnounced();
     });
 
     afterEach(async () => unmount(dialog));
 
     it('should announce the number of problems and the first message', () =>
-        expect(liveRegionText()).to.equal('There are 2 problems. First: Name is required'));
+        expect(liveRegionText()).to.equal(announcement));
 
     it('should focus the first invalid field', () => expect(focusedElement()).to.equal('input:Name'));
 

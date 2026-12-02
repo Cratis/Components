@@ -35,6 +35,8 @@
         "./Formatting",
         "./IconPicker",
         "./IconPicker/styles",
+        "./Localization",
+        "./Localization/styles",
         "./MarkdownEditor",
         "./MarkdownEditor/styles",
         "./Menu",

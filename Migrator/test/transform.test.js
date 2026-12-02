@@ -185,6 +185,7 @@ describe('root namespace maps', () => {
             './Menu',
             './ComponentPicker',
             './Formatting',
+            './Localization',
             // Per-area CSS entry points (feat/per-area-stylesheets): side-effect stylesheet
             // imports, not symbol imports, so the codemod has nothing to rewrite for them —
             // same as the pre-existing aggregate './styles' above.
@@ -204,6 +205,7 @@ describe('root namespace maps', () => {
             './Filter/styles',
             './FloatingToolbar/styles',
             './IconPicker/styles',
+            './Localization/styles',
             './MarkdownEditor/styles',
             './Menu/styles',
             './Notifications/styles',

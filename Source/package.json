@@ -145,6 +145,11 @@
             "import": "./dist/esm/IconPicker/index.js"
         },
         "./IconPicker/styles": "./dist/esm/styles.IconPicker.css",
+        "./Localization": {
+            "types": "./dist/esm/Localization/index.d.ts",
+            "import": "./dist/esm/Localization/index.js"
+        },
+        "./Localization/styles": "./dist/esm/styles.Common.css",
         "./MarkdownEditor": {
             "types": "./dist/esm/MarkdownEditor/index.d.ts",
             "import": "./dist/esm/MarkdownEditor/index.js"

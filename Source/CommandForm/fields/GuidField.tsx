@@ -12,6 +12,7 @@ import {
     type WrappedFieldProps,
 } from '@cratis/arc.react/commands';
 import { Guid } from '@cratis/fundamentals';
+import { useCratisComponentsConfig } from '../../configuration/CratisComponentsContext';
 import { markAsCommandFormField } from '../commandFormMarkers';
 import { useFieldAccessibility, type FieldAccessibilityProps } from './fieldAccessibility';
 import {
@@ -44,9 +45,9 @@ export interface GuidFieldProps<TCommand = unknown>
     className?: string;
     /** Native input attributes. */
     pt?: GuidParts;
-    /** Localizable error for a nonempty draft that is not a Guid. Defaults to `Enter a valid Guid.`; an empty string keeps the default. */
+    /** Localizable error for a nonempty draft that is not a Guid. Defaults to `Enter a valid Guid.`; an empty string uses the provider message or the default. */
     formatErrorMessage?: string;
-    /** Localizable error for an empty required field. Defaults to `A value is required.`; an empty string keeps the default. */
+    /** Localizable error for an empty required field. Defaults to `A value is required.`; an empty string uses the provider message or the default. */
     requiredErrorMessage?: string;
     /**
      * Change this value to discard the text draft even when the command value has not changed, such
@@ -91,7 +92,13 @@ function GuidControl(props: GuidControlProps) {
     const { value: currentValue, boundFieldName: fieldName, resetKey, required } = props;
     const { getFieldError, customFieldErrors, setCustomFieldError } = useCommandFormContext<unknown>();
     const { text, setDraft } = useGuidDraft(currentValue, resetKey);
-    const error = guidErrorForText(text, props);
+    const { messages } = useCratisComponentsConfig();
+    const errorSettings = {
+        required,
+        formatErrorMessage: props.formatErrorMessage || messages?.command?.guidFormat,
+        requiredErrorMessage: props.requiredErrorMessage || messages?.command?.guidRequired,
+    };
+    const error = guidErrorForText(text, errorSettings);
     const ownedErrorRef = useRef<string | undefined>(undefined);
     const latestGetFieldErrorRef = useRef(getFieldError);
     latestGetFieldErrorRef.current = getFieldError;
@@ -135,7 +142,7 @@ function GuidControl(props: GuidControlProps) {
                     publishError(undefined);
                     props.onChange(nextValue);
                     // Publish again after binding: onFieldValidate may have replaced the error synchronously.
-                    publishError(guidErrorForText(nextText, props));
+                    publishError(guidErrorForText(nextText, errorSettings));
                 }}
                 onBlur={props.onBlur}
                 placeholder={props.placeholder}

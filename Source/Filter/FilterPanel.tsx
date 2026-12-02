@@ -198,11 +198,11 @@ export function FilterPanel(incoming: FilterPanelProps) {
         rangeValues,
         customValues,
         search,
-        searchPlaceholder = 'Search…',
+        searchPlaceholder,
         'aria-label': ariaLabel,
         searchAriaLabel,
-        clearFilterAriaLabel = 'Clear filter',
-        clearRangeAriaLabel = 'Clear range',
+        clearFilterAriaLabel,
+        clearRangeAriaLabel,
         expandedFilterKey,
         anchorRef,
         onClose,
@@ -269,10 +269,10 @@ export function FilterPanel(incoming: FilterPanelProps) {
                         rangeValues={rangeValues}
                         customValues={customValues}
                         search={search}
-                        searchPlaceholder={searchPlaceholder}
+                        searchPlaceholder={searchPlaceholder ?? messages?.filter?.searchPlaceholder ?? 'Search…'}
                         searchAriaLabel={searchAriaLabel}
-                        clearFilterAriaLabel={clearFilterAriaLabel}
-                        clearRangeAriaLabel={clearRangeAriaLabel}
+                        clearFilterAriaLabel={clearFilterAriaLabel ?? messages?.filter?.clearFilter ?? 'Clear filter'}
+                        clearRangeAriaLabel={clearRangeAriaLabel ?? messages?.filter?.clearRange ?? 'Clear range'}
                         expandedFilterKey={expandedFilterKey}
                         editorMap={editorMap}
                         onSearchChange={onSearchChange}
