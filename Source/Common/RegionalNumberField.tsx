@@ -16,8 +16,9 @@ interface RegionalNumberFieldProps extends NumberFieldProps {
 export const RegionalNumberField = ({ formatLocale, ...props }: RegionalNumberFieldProps) => {
     const inputRef = useRef<HTMLInputElement>(null);
     const state = useNumberFieldState({ ...props, locale: formatLocale ?? 'en-US', validationBehavior: 'aria' });
+    const fieldProps = Object.fromEntries(Object.entries(props).filter(([key]) => !key.startsWith('data-'))) as NumberFieldProps;
     const { groupProps, inputProps, incrementButtonProps, decrementButtonProps, isInvalid } = useNumberField(
-        { ...props, validationBehavior: 'aria' }, state, inputRef,
+        { ...fieldProps, validationBehavior: 'aria' }, state, inputRef,
     );
     const renderProps = useRenderProps({
         ...props,

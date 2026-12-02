@@ -47,4 +47,16 @@ describe('when the number region differs from the UI language', () => {
         expect(mounted.input.value.replace(/[\u00a0\u202f]/gu, ' ')).to.equal('1 234,50');
         expect(new FormData(mounted.form).get('amount')).to.equal('1234.5');
     });
+
+    it('should keep the component identity marker on the root only', async () => {
+        mounted = await mountNumberInput({
+            initialValue: 12,
+            providerLocale: 'en-US',
+            formatLocale: 'nb-NO',
+            'aria-label': 'Sample amount',
+        });
+
+        expect(mounted.container.querySelectorAll('[data-cratis-component="NumberInput"]').length).to.equal(1);
+        expect(mounted.input.hasAttribute('data-cratis-component')).to.equal(false);
+    });
 });
