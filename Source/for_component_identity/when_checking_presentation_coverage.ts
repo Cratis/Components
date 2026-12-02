@@ -5,9 +5,6 @@ import { componentMarkerCoverage } from './componentMarkerCoverage';
 import { componentPresentationCoverage } from './componentPresentationCoverage';
 import { descriptorsIn, sourceRoot } from './describedComponents';
 
-// Lowered as components are classified; it must never be raised.
-const PENDING_CEILING = 17;
-
 // Described identities that are not public components: the table header cell a column renders.
 const describedButNotPublic = ['DataTableColumn'];
 
@@ -51,7 +48,10 @@ describe('when checking presentation coverage', () => {
         unexplained.should.deep.equal([]);
     });
 
-    it('should only ever shrink the pending list', () => {
-        entries.filter(([, coverage]) => 'pending' in coverage).length.should.be.at.most(PENDING_CEILING);
+    it('should classify every component as described, delegated or not applicable', () => {
+        const unclassified = entries
+            .filter(([, coverage]) => !('described' in coverage || 'delegatesTo' in coverage || 'notApplicable' in coverage))
+            .map(([name]) => name);
+        unclassified.should.deep.equal([]);
     });
 });
