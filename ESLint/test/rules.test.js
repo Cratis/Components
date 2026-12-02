@@ -4,7 +4,7 @@
 import { RuleTester } from 'eslint';
 import { afterAll, describe, expect, it } from 'vitest';
 import tsParser from '@typescript-eslint/parser';
-import componentsPlugin, { noLiteralJsxColor, noInlineCssVariable } from '../index.js';
+import componentsPlugin, { noLiteralJsxColor, noInlineCssVariable, noInertButton } from '../index.js';
 import { noPrimereactDialog } from '../lib/noPrimereactDialog.js';
 import { noRootBarrelImport } from '../lib/noRootBarrelImport.js';
 import {
@@ -145,6 +145,83 @@ tsRuleTester.run('no-inline-css-variable', noInlineCssVariable, {
                 '}} />',
             ].join('\n')),
             errors: [{ ...variableError, line: 2, column: 12 }],
+        },
+    ],
+});
+
+describe('opt-in button action coverage', () => {
+    it('registers the named rule export without enabling it in recommended', () => {
+        const [recommended] = componentsPlugin.configs.recommended;
+        expect(recommended.plugins['@cratis/components'].rules['no-inert-button']).toBe(noInertButton);
+        expect(recommended.rules).not.toHaveProperty('@cratis/components/no-inert-button');
+    });
+});
+
+const commonButtonImport = "import { Button } from '@cratis/components/Common';";
+const inertButtonError = { messageId: 'provideAction', suggestions: null };
+
+tsRuleTester.run('no-inert-button', noInertButton, {
+    valid: [
+        '<button>Save</button>',
+        '<Button label="Save" />',
+        "import { Button } from 'primereact/button'; <Button label='Save' />;",
+        "import { Button } from '@cratis/components'; <Button label='Save' />;",
+        "import { MenuButton } from '@cratis/components/Common'; <MenuButton label='Open' />;",
+        "import Button from '@cratis/components/Common'; <Button label='Save' />;",
+        "import type { Button } from '@cratis/components/Common'; <Button label='Save' />;",
+        "import { type Button as SaveButton } from '@cratis/components/Common'; <SaveButton label='Save' />;",
+        "import type * as Common from '@cratis/components/Common'; <Common.IconButton icon='example-icon' aria-label='Save' />;",
+        "import { Button as SaveButton } from '@cratis/components/Common'; function render(SaveButton) { return <SaveButton label='Save' />; }",
+        "import { Button as save } from '@cratis/components/Common'; <save />;",
+        "import * as Common from '@cratis/components/Common'; function render(Common) { return <Common.Button label='Save' />; }",
+        ...['type="submit"', 'type="reset"', 'type={kind}', 'type="invalid"'].map(type => `<button ${type}>Save</button>`),
+        ...['type="submit"', 'type="reset"', 'type={kind}'].map(type => `${commonButtonImport} <Button ${type} />`),
+        ...[
+            'disabled', 'disabled={true}', 'disabled={pending}', 'disabled="false"',
+            'aria-disabled="true"', 'aria-disabled={pending}', 'loading', 'loading={pending}',
+            'onClick={save}', 'onKeyDownCapture={save}', 'onPointerUp={save}', 'onFocus={save}',
+            'command="show-modal"', 'commandFor="example-dialog"', 'commandfor="example-dialog"',
+            'popoverTarget="example-menu"', 'popovertarget="example-menu"',
+            'href="/examples"', 'to="/examples"', 'form="example-form"', 'formAction={save}',
+            '{...props}', 'ref={buttonRef}', 'pt={parts}', 'passThrough={parts}',
+            'asChild', 'as="a"', 'render={renderButton}', 'trigger={trigger}',
+            'label={<ExampleLabel />}', 'icon={icon}', 'children={renderContent}',
+        ].map(props => `${commonButtonImport} <Button ${props} />`),
+        ...[
+            ['<div onClick={save}>', '</div>'],
+            ['<div onPointerUpCapture={save}><section>', '</section></div>'],
+            ['<div {...delegation}>', '</div>'],
+            ['<div ref={delegationRef}>', '</div>'],
+            ['<ExampleTrigger><>', '</></ExampleTrigger>'],
+            ['<example-trigger>', '</example-trigger>'],
+            ['<label>', '</label>'],
+            ['<a href="/examples">', '</a>'],
+            ['<div role="button">', '</div>'],
+            ['<div popover="auto">', '</div>'],
+            ['<form>', '</form>'],
+            ['<fieldset disabled={pending}>', '</fieldset>'],
+            ['<div aria-disabled="true">', '</div>'],
+        ].map(([before, after]) => `${before}<button type="button">Save</button>${after}`),
+        '<ExampleTrigger render={() => <button type="button">Open</button>} />',
+        `${commonButtonImport} <Button><ExampleLabel /></Button>`,
+        `${commonButtonImport} <Button><span children={<ExampleLabel />} /></Button>`,
+        `${commonButtonImport} <Button><i onClick={save} /></Button>`,
+    ].map(tsx),
+    invalid: [
+        ...[
+            '<button type="button">Save</button>',
+            '<button type="button" disabled={false} aria-disabled="false">Save</button>',
+            '<fieldset disabled={false}><div><button type="button"><span>Save</span></button></div></fieldset>',
+            "import { Button as SaveButton } from '@cratis/components/Common'; <SaveButton label='Save' />;",
+            "import { IconButton } from '@cratis/components/Common'; <IconButton aria-label='Save' icon='example-icon' />;",
+            "import * as Common from '@cratis/components/Common'; <Common.IconButton aria-label='Save' icon={<svg aria-hidden='true'><path d='M0 0' /></svg>} />;",
+            "import * as Common from '@cratis/components/Common'; <><Common.Button label='Save' /></>;",
+            `${commonButtonImport} <Button label="Save" loading={false} disabled={false} />`,
+        ].map(code => ({ ...tsx(code), errors: [inertButtonError], output: null })),
+        {
+            ...tsx('<button type="button" />'),
+            errors: [{ ...inertButtonError, line: 1, column: 2, endLine: 1, endColumn: 8 }],
+            output: null,
         },
     ],
 });

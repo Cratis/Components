@@ -13,6 +13,7 @@ Cratis base config, [`@cratis/eslint-config`](https://www.npmjs.com/package/@cra
 | `no-react-in-kernel`          | Repository architecture rule that rejects React, React DOM, React Aria Components, and browser DOM globals in the explicit Components kernel inventory. It is intentionally not part of the consumer `recommended` config.                                                                                                                                           |
 | `no-literal-jsx-color`        | Opt-in. Reports hardcoded hex, `rgb()`/`rgba()`, and `hsl()`/`hsla()` colors in static JSX class strings and color-bearing properties of inline `style` objects. Use a CSS class with a [semantic Cratis token](https://www.cratis.io/components/styling/cratis-tokens/). |
 | `no-inline-css-variable`     | Opt-in. Reports fixed `var(--name)` references in values of inline JSX `style` objects. Move fixed declarations to a CSS class and keep runtime values inline. |
+| `no-inert-button`            | Opt-in. Reports standalone buttons with no apparent action. Connect the button to a user action or remove it. |
 
 Both import rules cover static `import` and re-`export … from` forms. The root-barrel rule also reports TypeScript `import = require(...)`, dynamic `import(...)`, and CommonJS `require(...)` of the package root; ambiguous forms are never autofixed.
 
@@ -95,6 +96,65 @@ import. Dynamic `import()` and `require()` are not checked. These are replacemen
 recommendations, not drop-in API equivalents: review the replacement's props and
 behavior when migrating. There is no autofix.
 
+### Opt in to button action checks
+
+`no-inert-button` is not part of `recommended`. To try it as a warning, add this
+object immediately after `...components.configs.recommended` in your flat config:
+
+```js
+{
+    files: ['**/*.{jsx,tsx}'],
+    rules: {
+        '@cratis/components/no-inert-button': 'warn',
+    },
+},
+```
+
+Before: the button offers to toggle a preview but does nothing.
+
+```tsx
+import { Button } from '@cratis/components/Common';
+
+export const Preview = () => <Button label="Toggle preview" />;
+```
+
+After: activating the button shows or hides the preview.
+
+```tsx
+import { useState } from 'react';
+import { Button } from '@cratis/components/Common';
+
+export function Preview() {
+    const [visible, setVisible] = useState(false);
+    return (
+        <>
+            <Button label="Toggle preview" onClick={() => setVisible(current => !current)} />
+            <p hidden={!visible}>Example preview</p>
+        </>
+    );
+}
+```
+
+The rule checks native `<button>` with explicit `type="button"` and value imports
+of `Button` and `IconButton` from `@cratis/components/Common`, including aliases
+and namespace members. The Common buttons default to `type="button"`. Native
+buttons with no explicit type may submit a form, even when that form isn't in the
+same component. Submit, reset, and unknown types are not reported.
+
+Only standalone buttons with known presentation props and plain content are
+reported. The rule skips event handlers (including keyboard, pointer, and capture
+handlers), command or popover targets, navigation, form association and form
+actions. It also skips disabled, ARIA-disabled, or loading states unless set to
+literal false (including `aria-disabled="false"`); spreads, refs, and pass-through
+props; and composition such as `render`, `asChild`, triggers, or component-valued
+content. Only simple layout and decorative ancestors are considered transparent.
+A custom JSX wrapper, an interactive ancestor, a disabled fieldset, or an ancestor
+with a handler or spread can suppress a report.
+
+This is a JSX heuristic, not proof that a button works. It does not trace runtime
+behavior outside the JSX and favors missing a bug over flagging an uncertain control.
+It has no options, autofix, or editor suggestions.
+
 ### Options
 
 ```js
@@ -114,7 +174,7 @@ type-only and side-effect forms. If that source is also a mapped module, only th
 legacy dialog diagnostic is reported.
 
 `onbeforeexecute-must-return`, `no-hooks-in-view-model`, `no-raw-command-form-marker`,
-`no-literal-jsx-color`, and `no-inline-css-variable` take no options.
+`no-literal-jsx-color`, `no-inline-css-variable`, and `no-inert-button` take no options.
 
 `no-react-in-kernel` is a repository-owned architecture guard and is not enabled by the consumer preset. Components configures it with the canonical inventory in `lib/kernelBoundary.js`; an explicit `kernelPaths` array may be supplied when testing or applying the rule to another owned tree.
 
