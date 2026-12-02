@@ -32,10 +32,14 @@ export const useCommandExecution = <TCommand extends object, TResponse>(
     confirmBeforeExecute?: ConfirmBeforeExecute<TCommand>,
     onException?: (messages: string[], stackTrace: string) => void | Promise<void>,
     commandVersion?: number,
+    validateCustomFieldErrors?: () => ICommandResult<unknown> | undefined,
 ) => {
     const submission = useSubmissionFlight();
     const latestVersion = useRef(commandVersion);
-    useLayoutEffect(() => { latestVersion.current = commandVersion; }, [commandVersion]);
+    const latestValidateRef = useRef(validateCustomFieldErrors);
+    useLayoutEffect(() => { latestVersion.current = commandVersion; latestValidateRef.current = validateCustomFieldErrors; });
+    // Failures the form's own check already published and reported, so the dialog does not repeat that.
+    const reportedRef = useRef(new WeakSet<object>());
 
     const run = async (): Promise<ICommandResult<TResponse> | undefined> => {
         if (!submission.begin(confirmBeforeExecute !== undefined)) return undefined;
@@ -49,6 +53,13 @@ export const useCommandExecution = <TCommand extends object, TResponse>(
                 values = applied instanceof Promise ? await applied : applied;
                 if (latestVersion.current !== revision) return undefined;
                 setCommandValues(values);
+                // The transform can set custom field errors; the form's check reads them live.
+                const failure = latestValidateRef.current?.() as ICommandResult<TResponse> | undefined;
+                if (failure) {
+                    reportedRef.current.add(failure);
+                    result = failure;
+                    return result;
+                }
             }
             // A declined, stale or failed confirmation stops the submission before execution.
             let confirmed = confirmBeforeExecute === undefined;
@@ -69,5 +80,11 @@ export const useCommandExecution = <TCommand extends object, TResponse>(
         return result;
     };
 
-    return { run, isSubmitting: submission.isSubmitting, isMounted: submission.isMounted, isRunning: submission.isRunning };
+    return {
+        run,
+        isSubmitting: submission.isSubmitting,
+        isMounted: submission.isMounted,
+        isRunning: submission.isRunning,
+        wasReported: (result: ICommandResult<TResponse>) => reportedRef.current.has(result),
+    };
 };

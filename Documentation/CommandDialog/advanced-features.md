@@ -178,7 +178,7 @@ The promise resolves with the command result whenever the command ran, whether i
 
 | Situation | Resolved result | Callbacks |
 | --- | --- | --- |
-| A custom field error is set (`setCustomFieldError`, or a message returned from `onFieldValidate`) | `isValid` is `false`; `validationResults` holds one error per field with a message | `onFailed`, then `onValidationFailure` |
+| A custom field error is set (`setCustomFieldError`, or a message returned from `onFieldValidate`), including one set in the same event just before `execute()` or by `onBeforeExecute` | `isValid` is `false`; `validationResults` holds one error per field with a message; the form's `commandResult` holds it too | `onFailed`, then `onValidationFailure` |
 | `confirmBeforeExecute` did not return `true` | `isValid` and `isAuthorized` are `true`, `hasExceptions` is `false`, no validation results | None |
 | The values changed while an async `onBeforeExecute` or the confirmation was pending | Same as above | None |
 | A submission is already running, from the confirm button or from an earlier `execute()` that has not settled, including its result callbacks | Same as above | None |

@@ -223,10 +223,12 @@ const StepperCommandDialogWrapper = <TCommand extends object, TResponse = object
         getFieldError,
         commandVersion,
         customFieldErrors,
+        validateCustomFieldErrors,
     } = useCommandFormContext<TCommand>();
     const commandInstance = useCommandInstance<TCommand>();
     const submission = useCommandExecution<TCommand, TResponse>(
         commandInstance, setCommandValues, onBeforeExecute, confirmBeforeExecute, onException, commandVersion,
+        validateCustomFieldErrors,
     );
     const isBusy = submission.isSubmitting;
     const [activeStep, setActiveStep] = useState(0);
@@ -279,6 +281,8 @@ const StepperCommandDialogWrapper = <TCommand extends object, TResponse = object
     const submit = async () => {
         const result = await submission.run();
         if (!result) return undefined;
+        // The form already published and reported a custom field error caught after the transform.
+        if (submission.wasReported(result)) return result;
 
         if (!result.isSuccess) {
             await onFailed?.(result);
@@ -314,6 +318,7 @@ const StepperCommandDialogWrapper = <TCommand extends object, TResponse = object
         isSubmitting: isBusy,
         isRunning: submission.isRunning,
         customFieldErrors,
+        validateCustomFieldErrors,
         publishResult: (result) => { if (submission.isMounted()) setCommandResult(result); },
         onFailed,
         onValidationFailure,
