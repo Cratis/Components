@@ -3,6 +3,8 @@
 
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { useCloseMenu } from './MenuContext';
+import { describeComponent } from '../configuration/identity/describeComponent';
+import { useComponentPresentation } from '../configuration/identity/useComponentPresentation';
 
 /** Props for {@link MenuItem}. */
 export interface MenuItemProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onClick' | 'role' | 'type' | 'children'> {
@@ -25,12 +27,18 @@ export interface MenuItemProps extends Omit<ButtonHTMLAttributes<HTMLButtonEleme
     children?: ReactNode;
 }
 
+const menuItemDescriptor = describeComponent<MenuItemProps>('MenuItem', [
+    { name: 'disabled', label: 'Disabled', type: 'boolean', defaultValue: false },
+]);
+
 /**
  * One choice in a {@link Menu}. Choosing it calls `onSelect` and closes the menu. Other attributes (`id`,
  * `aria-*`, `data-*`) go to the button. Use it in the default `role='menu'` panel; in `role='dialog'` mode
  * use regular buttons and content, because `menuitem` is only valid inside a menu.
  */
-export const MenuItem = ({ onSelect, disabled = false, icon, label, className, children, ...rest }: MenuItemProps) => {
+export const MenuItem = (incoming: MenuItemProps) => {
+    const [presented, marker] = useComponentPresentation(menuItemDescriptor, incoming, incoming.id);
+    const { onSelect, disabled = false, icon, label, className, children, ...rest } = presented;
     const close = useCloseMenu();
     return (
         <button
@@ -40,7 +48,7 @@ export const MenuItem = ({ onSelect, disabled = false, icon, label, className, c
             tabIndex={-1}
             disabled={disabled}
             className={['cratis-menu__item', className].filter(Boolean).join(' ')}
-            data-cratis-component='MenuItem'
+            {...marker}
             onClick={() => {
                 onSelect?.();
                 close();

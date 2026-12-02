@@ -12,6 +12,8 @@ import {
 } from 'react';
 import { useToolbarSlot } from './ToolbarSlot';
 import { ToolbarItemVisibilityProvider } from './ToolbarItemVisibilityContext';
+import { describeComponent } from '../configuration/identity/describeComponent';
+import { useComponentPresentation } from '../configuration/identity/useComponentPresentation';
 
 /** How long the fade-out animation runs (ms). React unmounts exiting content after this. */
 const LAYOUT_TRANSITION_MS = 220;
@@ -152,6 +154,10 @@ export interface ToolbarLayoutProps {
     pt?: ToolbarLayoutParts;
 }
 
+const toolbarLayoutDescriptor = describeComponent<ToolbarLayoutProps>('ToolbarLayout', [
+    { name: 'orientation', label: 'Orientation', type: 'enum', values: ['vertical', 'horizontal'] satisfies NonNullable<ToolbarLayoutProps['orientation']>[], defaultValue: 'vertical' },
+]);
+
 /**
  * A named, transparent layout region inside a {@link Toolbar} that enables decoupled,
  * dynamically swappable toolbar content.
@@ -197,12 +203,9 @@ export interface ToolbarLayoutProps {
  * );
  * ```
  */
-export const ToolbarLayout = ({
-    name,
-    children,
-    orientation = 'vertical',
-    pt,
-}: ToolbarLayoutProps) => {
+export const ToolbarLayout = (incoming: ToolbarLayoutProps) => {
+    const [presented, marker] = useComponentPresentation(toolbarLayoutDescriptor, incoming, incoming.name);
+    const { name, children, orientation = 'vertical', pt } = presented;
     const slotItems = useToolbarSlot(name);
     const flexClass = orientation === 'horizontal' ? 'cratis:flex-row' : 'cratis:flex-col';
     const fallbackItems = useMemo(() => Children.toArray(children), [children]);
@@ -215,7 +218,7 @@ export const ToolbarLayout = ({
             {...pt?.root}
             className={`toolbar-layout cratis:inline-flex ${flexClass} cratis:items-center cratis:gap-1 ${pt?.root?.className ?? ''}`}
             data-cratis-part='toolbar-layout'
-            data-cratis-component='ToolbarLayout'
+            {...marker}
             data-layout-name={name}
             data-orientation={orientation}
         >

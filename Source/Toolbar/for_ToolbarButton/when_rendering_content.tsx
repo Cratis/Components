@@ -14,7 +14,8 @@ vi.mock('../../Common/Tooltip', () => ({
 const iconPart = 'data-cratis-part="icon"';
 const textPart = 'class="toolbar-button__text';
 const titlePart = 'class="toolbar-button__label';
-const emptyButton = 'data-cratis-component="ToolbarButton"></button>';
+// The picker's instance attribute follows the component marker; an empty button has nothing after it.
+const emptyButton = /data-cratis-component="ToolbarButton" data-cratis-component-instance="[^"]*"><\/button>/u;
 
 describe.each([
     ['text and an icon', { text: '120%', icon: 'zoom-icon' }, [textPart, '120%'], [iconPart, titlePart]],
@@ -29,7 +30,7 @@ describe.each([
     });
 
     it('should render the expected content', () => {
-        present.forEach((fragment) => html.should.include(fragment));
+        present.forEach((fragment) => (typeof fragment === 'string' ? html.should.include(fragment) : html.should.match(fragment)));
     });
 
     it('should leave out the other content', () => {

@@ -21,6 +21,8 @@ import { useToastAutoDismiss } from './useToastAutoDismiss';
 import type { ExactPartKeys } from '../types/ExactPartKeys';
 import type { PartsOf } from '../types/parts';
 import { classNames } from '../ClassNames/classNames';
+import { describeComponent } from '../configuration/identity/describeComponent';
+import { useComponentPresentation } from '../configuration/identity/useComponentPresentation';
 
 /** Supported viewport positions for the global toast region. */
 export type ToasterPosition =
@@ -138,15 +140,25 @@ const ToastFrame = ({ item, timeout, dismissAriaLabel, pt }: ToastFrameProps) =>
     );
 };
 
+const toasterDescriptor = describeComponent<ToasterProps>('Toaster', [
+    { name: 'position', label: 'Position', type: 'enum', values: ['top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-center', 'bottom-right'] satisfies ToasterPosition[], defaultValue: 'top-right' },
+    { name: 'limit', label: 'Visible toast limit', type: 'number', defaultValue: 3 },
+    { name: 'timeout', label: 'Timeout (ms)', type: 'number', defaultValue: 6000 },
+    { name: 'dismissAriaLabel', label: 'Dismiss label', type: 'string' },
+    { name: 'regionAriaLabel', label: 'Region label', type: 'string' },
+]);
+
 /** App-wide accessible toast region backed by the Cratis-owned toast queue. */
-export const Toaster = ({
-    position = 'top-right',
-    limit = 3,
-    timeout = 6000,
-    dismissAriaLabel,
-    regionAriaLabel,
-    pt,
-}: ToasterProps) => {
+export const Toaster = (incoming: ToasterProps) => {
+    const [presented, marker] = useComponentPresentation(toasterDescriptor, incoming);
+    const {
+        position = 'top-right',
+        limit = 3,
+        timeout = 6000,
+        dismissAriaLabel,
+        regionAriaLabel,
+        pt,
+    } = presented;
     const { messages } = useCratisComponentsConfig();
     const notificationsMessages = messages?.notifications;
     const resolvedDismissAriaLabel =
@@ -164,7 +176,7 @@ export const Toaster = ({
         <div
             {...pt?.region}
             className={classNames('cratis-toaster', pt?.region?.className)}
-            data-cratis-component='Toaster'
+            {...marker}
             data-cratis-part='region'
             data-position={position}
             role='region'

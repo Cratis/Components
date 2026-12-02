@@ -15,9 +15,8 @@ import { ToolbarDrawerTile } from './ToolbarDrawerTile';
 import { useToolbarFolderMode } from './ToolbarFolderContext';
 import { useToolbarItemVisibility } from './ToolbarItemVisibilityContext';
 import { useRovingTool } from '../Common/ToolbarRovingContext';
-
-// SAFETY: A data-* attribute is not part of the typed button attributes; the drawer tile spreads it onto its button root.
-const drawerTileMarker = { 'data-cratis-component': 'ToolbarButton' } as ButtonHTMLAttributes<HTMLButtonElement>;
+import { describeComponent } from '../configuration/identity/describeComponent';
+import { useComponentPresentation } from '../configuration/identity/useComponentPresentation';
 
 /** Stable part attributes for {@link ToolbarButton}. */
 export interface ToolbarButtonParts {
@@ -74,6 +73,15 @@ export interface ToolbarButtonProps {
      */
     onDragStart?: (data: unknown, event: React.DragEvent<HTMLButtonElement>) => void;
 }
+
+const toolbarButtonDescriptor = describeComponent<ToolbarButtonProps>('ToolbarButton', [
+    { name: 'title', label: 'Title', type: 'string', description: 'Accessible name and tooltip text.' },
+    { name: 'text', label: 'Text', type: 'string', description: 'Text shown instead of the icon.' },
+    { name: 'active', label: 'Active', type: 'boolean', defaultValue: false },
+    { name: 'tooltipPosition', label: 'Tooltip position', type: 'enum', values: ['top', 'right', 'bottom', 'left'] satisfies TooltipPosition[], defaultValue: 'right' },
+]);
+
+type ComponentMarker = ReturnType<typeof useComponentPresentation>[1];
 
 type ButtonPart = ButtonHTMLAttributes<HTMLButtonElement> | undefined;
 type SpanPart = HTMLAttributes<HTMLSpanElement> | undefined;
@@ -144,6 +152,7 @@ const useToolbarButtonSurroundings = (root: ButtonPart, draggable: boolean | und
 };
 
 const ToolbarButtonContent = ({
+    marker,
     icon,
     text,
     title,
@@ -155,7 +164,7 @@ const ToolbarButtonContent = ({
     onDragStart,
     className,
     pt,
-}: ToolbarButtonProps) => {
+}: ToolbarButtonProps & { marker: ComponentMarker }) => {
     const parts = pt ?? {};
     const { dragContext, isListMode, isToolbarItemVisible, rovingTool, isDraggable } = useToolbarButtonSurroundings(parts.root, draggable);
 
@@ -186,7 +195,7 @@ const ToolbarButtonContent = ({
             onDragStart={isDraggable ? handleDragStart : undefined}
             className={withClassName(buttonClassName(isListMode ? listLayoutClass : tileLayoutClassName, active, isDraggable, parts.root), className)}
             data-cratis-part='button'
-            data-cratis-component='ToolbarButton'
+            {...marker}
             data-active={active || undefined}
             data-selected={active || undefined}
         >
@@ -214,12 +223,13 @@ const ToolbarButtonContent = ({
  * Inside a drawer {@link ToolbarFolder} the button renders as a labeled tile instead, with its
  * `title` always visible, so a drawer can be composed from children as well as from `items`.
  */
-export const ToolbarButton = (props: ToolbarButtonProps) => {
+export const ToolbarButton = (incoming: ToolbarButtonProps) => {
+    const [props, marker] = useComponentPresentation(toolbarButtonDescriptor, incoming);
     const drawer = useToolbarDrawer();
     const dragContext = useToolbarDragContext();
 
     if (drawer === null) {
-        return <ToolbarButtonContent {...props} />;
+        return <ToolbarButtonContent {...props} marker={marker} />;
     }
 
     return (
@@ -232,7 +242,7 @@ export const ToolbarButton = (props: ToolbarButtonProps) => {
             onClick={props.onClick}
             onDragStart={props.onDragStart}
             className={props.className}
-            root={{ ...props.pt?.root, ...drawerTileMarker }}
+            root={{ ...props.pt?.root, ...(marker as ButtonHTMLAttributes<HTMLButtonElement>) }}
             iconPart={props.pt?.icon}
             label={props.pt?.label}
         />

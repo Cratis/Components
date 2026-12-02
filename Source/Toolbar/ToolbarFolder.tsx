@@ -11,6 +11,8 @@ import type { ToolbarFolderPresentation } from './ToolbarFolderPresentation';
 import { ToolbarFolderContext } from './ToolbarFolderContext';
 import type { ToolbarFolderMode } from './ToolbarFolderContext';
 import { useToolbarFolder } from './useToolbarFolder';
+import { describeComponent } from '../configuration/identity/describeComponent';
+import { useComponentPresentation } from '../configuration/identity/useComponentPresentation';
 import { renderToolbarFolderPanel, toolbarFolderDrawerStyle } from './ToolbarFolderPanel';
 
 /** Stable part attributes for {@link ToolbarFolder}. */
@@ -107,6 +109,12 @@ export interface ToolbarFolderProps {
     children?: ReactNode;
 }
 
+const toolbarFolderDescriptor = describeComponent<ToolbarFolderProps>('ToolbarFolder', [
+    { name: 'title', label: 'Title', type: 'string', description: 'Accessible name and tooltip text of the trigger.' },
+    { name: 'tooltipPosition', label: 'Tooltip position', type: 'enum', values: ['top', 'right', 'bottom', 'left'] satisfies TooltipPosition[], defaultValue: 'right' },
+    { name: 'folderDirection', label: 'Folder direction', type: 'enum', values: ['right', 'left'] satisfies NonNullable<ToolbarFolderProps['folderDirection']>[], defaultValue: 'right' },
+]);
+
 /**
  * A toolbar folder that reveals a panel of buttons when clicked.
  *
@@ -120,7 +128,8 @@ export interface ToolbarFolderProps {
  * action and labeled icon tiles. Tiles come from a data-driven `items` catalogue and/or `children`.
  * The drawer only presents the palette: dropping a tile and deciding what it creates stay with the consumer.
  */
-export const ToolbarFolder = (props: ToolbarFolderProps) => {
+export const ToolbarFolder = (incoming: ToolbarFolderProps) => {
+    const [props, marker] = useComponentPresentation(toolbarFolderDescriptor, incoming);
     const view = useToolbarFolder(props);
     const { pt, containerRef, className, isToolbarItemVisible, mode } = view;
     const { tooltipPosition, title, setTriggerRef, isExpanded, rovingTrigger, panelId, toggleExpanded, icon } = view;
@@ -133,7 +142,7 @@ export const ToolbarFolder = (props: ToolbarFolderProps) => {
                 {...pt?.root}
                 className={`toolbar-folder-item ${pt?.root?.className ?? ''} ${className ?? ''}`}
                 data-cratis-part='toolbar-folder'
-                data-cratis-component='ToolbarFolder'
+                {...marker}
                 data-open={isExpanded || undefined}
                 ref={containerRef}
             >

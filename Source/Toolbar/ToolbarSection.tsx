@@ -19,6 +19,8 @@ import {
 import type { ToolbarContextProps } from './ToolbarContext';
 import { useToolbarSlot } from './ToolbarSlot';
 import { ToolbarItemVisibilityProvider } from './ToolbarItemVisibilityContext';
+import { describeComponent } from '../configuration/identity/describeComponent';
+import { useComponentPresentation } from '../configuration/identity/useComponentPresentation';
 
 /** Width/height transition duration used by the section resize animation (ms). */
 const SECTION_TRANSITION_MS = 350;
@@ -206,6 +208,10 @@ const renderContext = (
     );
 };
 
+const toolbarSectionDescriptor = describeComponent<ToolbarSectionProps>('ToolbarSection', [
+    { name: 'orientation', label: 'Orientation', type: 'enum', values: ['vertical', 'horizontal'] satisfies NonNullable<ToolbarSectionProps['orientation']>[], defaultValue: 'vertical' },
+]);
+
 /**
  * A section within a {@link Toolbar} that supports multiple named contexts.
  *
@@ -217,12 +223,9 @@ const renderContext = (
  * Contexts are defined by placing {@link ToolbarContext} children inside this section.
  * Switching contexts only affects this section; other sections are unaffected.
  */
-export const ToolbarSection = ({
-    activeContext,
-    children,
-    orientation = 'vertical',
-    pt,
-}: ToolbarSectionProps) => {
+export const ToolbarSection = (incoming: ToolbarSectionProps) => {
+    const [presented, marker] = useComponentPresentation(toolbarSectionDescriptor, incoming);
+    const { activeContext, children, orientation = 'vertical', pt } = presented;
     const contextRefs = useRef<Map<string, HTMLDivElement | null>>(new Map());
     const resizeObserverRef = useRef<ResizeObserver | null>(null);
     const mutationObserverRef = useRef<MutationObserver | null>(null);
@@ -288,7 +291,7 @@ export const ToolbarSection = ({
             className={sectionClassName(isTransitioning, pt?.root)}
             style={sectionStyle(pt?.root, size)}
             data-cratis-part='toolbar-section'
-            data-cratis-component='ToolbarSection'
+            {...marker}
             data-transitioning={isTransitioning || undefined}
             data-orientation={orientation}
         >
