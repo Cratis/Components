@@ -373,11 +373,9 @@ export interface CratisComponentsProviderProps {
 export const mergeCratisComponentsConfig = (
     value: CratisComponentsConfig | undefined,
 ): CratisComponentsConfig => {
-    const { icons, router, ...rest } = value ?? {};
+    const { icons, ...rest } = value ?? {};
     const merged = merge(cratisDefaults, rest) as CratisComponentsConfig;
-    if (icons) merged.icons = { ...cratisDefaults.icons, ...icons };
-    if (value && Object.hasOwn(value, 'router')) merged.router = router;
-    return merged;
+    return icons ? { ...merged, icons: { ...cratisDefaults.icons, ...icons } } : merged;
 };
 
 const validLocale = (locale: string | undefined) => {
