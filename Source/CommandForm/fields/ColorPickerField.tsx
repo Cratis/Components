@@ -3,6 +3,8 @@
 
 import type { HTMLAttributes, InputHTMLAttributes } from 'react';
 import { asCommandFormField, type WrappedFieldProps } from '@cratis/arc.react/commands';
+import { useComponentPresentation } from '../../configuration/identity/useComponentPresentation';
+import { colorPickerFieldDescriptor, type ColorPickerFieldPresentationProps } from './fieldDescriptors';
 import {
     useFieldAccessibility,
     type FieldAccessibilityProps,
@@ -39,7 +41,13 @@ const normalizeHex = (value: string, fallback: string) =>
 
 /** A native color picker bound to a bare six-digit hex string on an Arc command. */
 export const ColorPickerField = asCommandFormField<ColorPickerFieldComponentProps>(
-    (props) => {
+    (fieldProps) => {
+        const [presented, marker] = useComponentPresentation<ColorPickerFieldPresentationProps>(
+            colorPickerFieldDescriptor,
+            fieldProps,
+            fieldProps.id,
+        );
+        const props = { ...fieldProps, ...presented };
         const accessibility = useFieldAccessibility(props, {
             id: props.pt?.input?.id,
             ariaLabel: props.pt?.input?.['aria-label'],
@@ -61,7 +69,7 @@ export const ColorPickerField = asCommandFormField<ColorPickerFieldComponentProp
                     .join(' ')}
                 onBlur={props.onBlur}
                 data-cratis-part='root'
-                data-cratis-component='ColorPickerField'
+                {...marker}
                 data-disabled={props.pt?.input?.disabled || undefined}
                 data-invalid={props.invalid || undefined}
                 data-inline={props.inline || undefined}

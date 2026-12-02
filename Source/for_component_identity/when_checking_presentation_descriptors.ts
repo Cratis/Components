@@ -3,7 +3,7 @@
 
 import { descriptorNames, descriptorsIn, sourceRoot } from './describedComponents';
 
-const MINIMUM_DESCRIBED_COMPONENTS = 40;
+const MINIMUM_DESCRIBED_COMPONENTS = 46;
 
 describe('when checking presentation descriptor coverage', () => {
     it('should recognize typed declarations rather than identity markers alone', () => {

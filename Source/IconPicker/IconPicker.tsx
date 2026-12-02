@@ -7,6 +7,8 @@ import { Modal, ModalOverlay } from 'react-aria-components/Modal';
 import { Popover } from 'react-aria-components/Popover';
 import { UNSAFE_PortalProvider } from 'react-aria';
 import { classNames } from '../ClassNames/classNames';
+import { describeComponent } from '../configuration/identity/describeComponent';
+import { useComponentPresentation } from '../configuration/identity/useComponentPresentation';
 import { unstable_useOverlayEnvironment } from '../renderer/RendererContext';
 import { OVERLAY_OFFSET, zIndexAboveDialog } from '../renderer/dialogStack';
 import { useNearestDialogZIndex } from '../renderer/DialogStackContext';
@@ -91,6 +93,10 @@ export interface IconPickerProps {
     /** Pass-through attributes for the picker's stable parts. */
     pt?: IconPickerParts;
 }
+
+const iconPickerDescriptor = describeComponent<IconPickerProps>('IconPicker', [
+    { name: 'readOnly', label: 'Read only', type: 'boolean', defaultValue: false },
+]);
 
 const pickerFlags = ({ readOnly = false, disabled = false, invalid, validationMessage }: IconPickerProps) => ({
     readOnly,
@@ -230,7 +236,8 @@ const renderMessages = ({ props, selection, messages }: PickerView) =>
  * a qualified `library`/`key`/`variant` identity, and never substitutes a same-named icon from another
  * library for a selection it cannot find. On a narrow viewport the popout becomes a contained sheet.
  */
-export const IconPicker = (props: IconPickerProps) => {
+export const IconPicker = (incoming: IconPickerProps) => {
+    const [props, marker] = useComponentPresentation(iconPickerDescriptor, incoming, incoming.id);
     const { value, onChange, catalog, allowed } = props;
     const flags = pickerFlags(props);
     const { readOnly, disabled, editable, invalid } = flags;
@@ -275,7 +282,7 @@ export const IconPicker = (props: IconPickerProps) => {
             {...rootParts}
             className={classNames('cratis-icon-picker', props.className, rootParts?.className)}
             data-cratis-part='root'
-            data-cratis-component='IconPicker'
+            {...marker}
             data-disabled={disabled || undefined}
             data-invalid={invalid || undefined}
             data-readonly={readOnly || undefined}

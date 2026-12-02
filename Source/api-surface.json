@@ -365,7 +365,7 @@
     "TabsPartAttributes": "export type TabsPartAttributes = Pick<HTMLAttributes<HTMLElement>, 'className' | 'style' | 'title'> & { [dataAttribute: `data-${string}`]: string | number | boolean | undefined; };",
     "TabsParts": "export interface TabsParts { root?: TabsPartAttributes; list?: TabsPartAttributes; tab?: TabsPartAttributes; panel?: TabsPartAttributes; }",
     "TabsProps": "export interface TabsProps { tabs: TabItem[]; value: string; onChange: (value: string) => void; disabled?: boolean; 'aria-label'?: string; 'aria-labelledby'?: string; className?: string; pt?: TabsParts; }",
-    "TagGroup": "TagGroup: (props: TagGroupProps) => import(\"react\").JSX.Element",
+    "TagGroup": "TagGroup: (incoming: TagGroupProps) => import(\"react\").JSX.Element",
     "TagGroupPartAttributes": "export type TagGroupPartAttributes = Pick<HTMLAttributes<HTMLElement>, 'className' | 'style' | 'title'> & { [dataAttribute: `data-${string}`]: string | number | boolean | undefined; };",
     "TagGroupParts": "export interface TagGroupParts { root?: TagGroupPartAttributes; list?: TagGroupPartAttributes; tag?: TagGroupPartAttributes; remove?: TagGroupPartAttributes; input?: InputHTMLAttributes<HTMLInputElement>; }",
     "TagGroupProps": "export interface TagGroupProps { value: string[]; onChange: (value: string[]) => void; editable?: boolean; placeholder?: string; separators?: string[]; allowDuplicates?: boolean; disabled?: boolean; 'aria-label'?: string; 'aria-labelledby'?: string; 'aria-describedby'?: string; invalid?: boolean; id?: string; removeLabel?: (value: string) => string; removeIcon?: ReactNode; className?: string; pt?: TagGroupParts; }",
@@ -599,7 +599,7 @@
     "FloatingToolbarSide": "export type FloatingToolbarSide = 'above' | 'below';"
   },
   "./IconPicker": {
-    "IconPicker": "IconPicker: (props: IconPickerProps) => import(\"react\").JSX.Element",
+    "IconPicker": "IconPicker: (incoming: IconPickerProps) => import(\"react\").JSX.Element",
     "IconPickerAllowed": "export type IconPickerAllowed = readonly IconPickerValue[] | ((entry: IconPickerEntry) => boolean);",
     "IconPickerCatalog": "export interface IconPickerCatalog { libraries: readonly IconPickerLibrary[]; icons: readonly IconPickerEntry[]; status?: IconPickerCatalogStatus; error?: string; }",
     "IconPickerCatalogStatus": "export type IconPickerCatalogStatus = 'ready' | 'loading' | 'error';",
@@ -622,7 +622,7 @@
   "./MarkdownEditor": {
     "MarkdownCompletion": "export interface MarkdownCompletion { trigger: string | RegExp; allowSpaces?: boolean; minimumQueryLength?: number; debounce?: number; suggest: (query: string, context: MarkdownCompletionContext) => readonly MarkdownSuggestion[] | Promise<readonly MarkdownSuggestion[]>; label?: string; renderSuggestion?: (suggestion: MarkdownSuggestion) => ReactNode; }",
     "MarkdownCompletionContext": "export interface MarkdownCompletionContext { signal: AbortSignal; }",
-    "MarkdownEditor": "MarkdownEditor: (props: MarkdownEditorProps) => import(\"react\").JSX.Element",
+    "MarkdownEditor": "MarkdownEditor: (incoming: MarkdownEditorProps) => import(\"react\").JSX.Element",
     "MarkdownEditorLabels": "export interface MarkdownEditorLabels { editor?: string; toolbar?: string; bold?: string; italic?: string; strikethrough?: string; heading?: string; quote?: string; code?: string; codeBlock?: string; link?: string; bulletList?: string; numberedList?: string; taskList?: string; showPreview?: string; showMarkdown?: string; emptyPreview?: string; suggestions?: string; uploading?: (fileNames: readonly string[]) => string; }",
     "MarkdownEditorMode": "export declare enum MarkdownEditorMode { Write = \"write\", Preview = \"preview\" }",
     "MarkdownEditorPartAttributes": "export type MarkdownEditorPartAttributes<TElement> = HTMLAttributes<TElement> & { [attribute: `data-${string}`]: string | number | boolean | undefined; };",

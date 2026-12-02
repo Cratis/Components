@@ -17,6 +17,8 @@ import { useCratisIcon } from '../configuration/useCratisIcon';
 import type { ExactPartKeys } from '../types/ExactPartKeys';
 import type { PartsOf } from '../types/parts';
 import { classNames } from '../ClassNames/classNames';
+import { describeComponent } from '../configuration/identity/describeComponent';
+import { useComponentPresentation } from '../configuration/identity/useComponentPresentation';
 import { useTagOccurrences } from './tagOccurrences';
 import { useTagGroupEntry } from './useTagGroupEntry';
 
@@ -90,6 +92,12 @@ export interface TagGroupProps {
     /** Cratis-owned per-part attributes. */
     pt?: TagGroupParts;
 }
+
+const tagGroupDescriptor = describeComponent<TagGroupProps>('TagGroup', [
+    { name: 'editable', label: 'Editable', type: 'boolean', defaultValue: true, description: 'Offer a text entry for adding values.' },
+    { name: 'allowDuplicates', label: 'Allow duplicates', type: 'boolean', defaultValue: false },
+    { name: 'placeholder', label: 'Placeholder', type: 'string', description: 'Hint shown in the text entry.' },
+]);
 
 type TagItem = ReturnType<typeof useTagOccurrences>['items'][number];
 type TagRendering = Pick<TagGroupProps, 'removeLabel' | 'pt'> & {
@@ -169,24 +177,26 @@ function TagEntry({
  * separator commit the typed value, Backspace on an empty entry removes the last tag, and a pasted
  * string is split on the separators.
  */
-export const TagGroup = ({
-    value,
-    onChange,
-    editable = true,
-    placeholder,
-    separators = [','],
-    allowDuplicates = false,
-    disabled = false,
-    'aria-label': ariaLabel,
-    'aria-labelledby': ariaLabelledBy,
-    'aria-describedby': ariaDescribedBy,
-    invalid = false,
-    id,
-    removeLabel,
-    removeIcon,
-    className,
-    pt,
-}: TagGroupProps) => {
+export const TagGroup = (incoming: TagGroupProps) => {
+    const [props, marker] = useComponentPresentation(tagGroupDescriptor, incoming, incoming.id);
+    const {
+        value,
+        onChange,
+        editable = true,
+        placeholder,
+        separators = [','],
+        allowDuplicates = false,
+        disabled = false,
+        'aria-label': ariaLabel,
+        'aria-labelledby': ariaLabelledBy,
+        'aria-describedby': ariaDescribedBy,
+        invalid = false,
+        id,
+        removeLabel,
+        removeIcon,
+        className,
+        pt,
+    } = props;
     const icon = useCratisIcon();
     const resolvedRemoveIcon = icon('remove', '×', removeIcon);
     const generatedId = useId();
@@ -201,7 +211,7 @@ export const TagGroup = ({
             {...root}
             className={classNames('cratis-tag-group', root?.className, className)}
             data-cratis-part='root'
-            data-cratis-component='TagGroup'
+            {...marker}
             data-disabled={disabled || undefined}
             data-invalid={invalid || undefined}
         >

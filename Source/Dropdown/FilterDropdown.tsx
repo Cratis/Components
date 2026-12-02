@@ -18,7 +18,7 @@ import { selectedKeysOf } from './resolveOptions';
  * The filterable dropdown, single or multiple: a React Aria ComboBox. One component serves both
  * selection modes so switching `multiple` keeps the ComboBox and the filter input mounted.
  */
-export const FilterDropdown = <T,>({ props, state, handlers }: DropdownBranchProps<T>) => {
+export const FilterDropdown = <T,>({ props, state, handlers, marker }: DropdownBranchProps<T>) => {
     const { pt, value, multiple, placeholder, filterPlaceholder, disabled, name, tabIndex, showClear, style, onBlur, panelClassName } = props;
     const { selectedKey, isOpen, effectiveInvalid } = state;
     const selectedKeys = multiple ? selectedKeysOf(value, state.resolvedOptions) : [];
@@ -91,6 +91,7 @@ export const FilterDropdown = <T,>({ props, state, handlers }: DropdownBranchPro
     return (
         <DropdownRoot
             pt={pt}
+            marker={marker}
             className={state.rootClassName}
             style={style}
             onBlur={onBlur}
