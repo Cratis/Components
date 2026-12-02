@@ -514,6 +514,7 @@
     "DataTableSortDirection": "export declare enum DataTableSortDirection { Ascending = \"ascending\", Descending = \"descending\" }",
     "DataTableStatus": "export declare enum DataTableStatus { Ready = \"ready\", Loading = \"loading\", Failed = \"failed\", Unauthorized = \"unauthorized\" }",
     "PaginatorPageItem": "export type PaginatorPageItem = { kind: 'page'; page: number; } | { kind: 'ellipsis'; key: 'start' | 'end'; };",
+    "QueryStatusFlags": "export interface QueryStatusFlags { isSuccess?: boolean; isAuthorized?: boolean; hasExceptions?: boolean; isValid?: boolean; isPerforming?: boolean; isReady?: boolean; }",
     "TablePaginator": "TablePaginator: (props: TablePaginatorProps) => import(\"react\").ReactElement<unknown, string | import(\"react\").JSXElementConstructor<any>>",
     "TablePaginatorParts": "export interface TablePaginatorParts { root?: HTMLAttributes<HTMLDivElement>; range?: HTMLAttributes<HTMLSpanElement>; info?: HTMLAttributes<HTMLSpanElement>; pages?: HTMLAttributes<HTMLDivElement>; page?: ButtonHTMLAttributes<HTMLButtonElement>; ellipsis?: HTMLAttributes<HTMLSpanElement>; first?: ButtonParts; previous?: ButtonParts; next?: ButtonParts; last?: ButtonParts; }",
     "TablePaginatorProps": "export interface TablePaginatorProps { page: number; pageCount: number; onPageChange: (page: number) => void; totalItems?: number; pageSize?: number; pageLinks?: boolean | { siblings?: number; boundaries?: number; }; ariaLabels?: { navigation?: string; first?: string; previous?: string; next?: string; last?: string; page?: (page: number) => string; pages?: string; range?: (start: number, end: number, total: number) => string; }; className?: string; pt?: TablePaginatorParts; ptOptions?: object; }",
@@ -522,6 +523,7 @@
     "paginatorPages": "paginatorPages: (page: number, pageCount: number, siblings?: number, boundaries?: number) => PaginatorPageItem[]",
     "registerDataTableFilterMatcher": "registerDataTableFilterMatcher: (name: string, matcher: DataTableFilterMatcher) => DataTableFilterMatcherRegistration",
     "resolveDataTableFilterMatcher": "resolveDataTableFilterMatcher: (name: string) => DataTableFilterMatcher | undefined",
+    "resolveDataTableStatus": "resolveDataTableStatus: (result: QueryStatusFlags) => DataTableStatus",
     "unregisterDataTableFilterMatcher": "unregisterDataTableFilterMatcher: (registration: DataTableFilterMatcherRegistration) => void"
   },
   "./Dialogs": {

@@ -5,11 +5,22 @@ import { QueryStatus } from './QueryStatus';
 
 /** The Arc query flags a display state is resolved from. */
 export interface QueryStatusFlags {
+    /** Whether the query completed successfully. `false` on a settled result means it failed. */
     isSuccess?: boolean;
+
+    /** Whether the caller is authorized to run the query. `false` resolves to unauthorized. */
     isAuthorized?: boolean;
+
+    /** Whether the query raised exceptions. `true` resolves to failed. */
     hasExceptions?: boolean;
+
+    /** Whether the query arguments were valid. `false` resolves to failed. */
     isValid?: boolean;
+
+    /** Whether the query is currently running. `true` resolves to loading. */
     isPerforming?: boolean;
+
+    /** Whether the query has the arguments it needs and has produced a result. `false` resolves to loading. */
     isReady?: boolean;
 }
 
