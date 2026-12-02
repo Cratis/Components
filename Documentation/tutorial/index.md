@@ -1,5 +1,5 @@
 ---
-title: "Tutorial: Build the library screen"
+title: "Cratis Components tutorial: Build the library screen"
 description: Build an Arc-backed React library screen with an observable author table, command dialogs, and a books panel that follows the selected author.
 ---
 

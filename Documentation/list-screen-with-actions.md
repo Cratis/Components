@@ -7,9 +7,31 @@ Use `DataPage` in Cratis Components when a list needs an action bar and actions 
 
 Complete the providers and styles from [Getting started](/components/getting-started/), and keep the Arc backend running. You need the generated contracts from the [tutorial prerequisites](tutorial/index.md#before-you-start): `Author`/`AllAuthors`, `RegisterAuthor`, `BooksForAuthor`, and `AddBook`.
 
-Reuse `AddAuthor` from the [form recipe](/components/building-a-form/) and `AddBookDialog` from the [tutorial](/components/tutorial/list-and-detail/). The latter accepts `authorId` and passes it to `AddBook` through `initialValues`, so the user only enters the book's details. The example below composes those dialogs; it does not define replacement proxies.
+Reuse `AddAuthor` from the [form recipe](/components/building-a-form/). `AddBookDialog` accepts `authorId` and passes it to `AddBook` through `initialValues`, so the user only enters the book's title. This minimal version matches the [tutorial's](/components/tutorial/list-and-detail/); reuse yours if you already have one. It does not define a replacement proxy:
 
-Declare `react-icons` in the frontend package when importing its icons directly, even though Components also uses it internally:
+```tsx title="AddBook.tsx"
+import { useState } from 'react';
+import { Guid } from '@cratis/fundamentals';
+import { CommandDialog } from '@cratis/components/CommandDialog';
+import { InputTextField } from '@cratis/components/CommandForm';
+import { AddBook } from './Books/AddBook'; // generated proxy
+
+export const AddBookDialog = ({ authorId }: { authorId: Guid }) => {
+    const [bookId] = useState(() => Guid.create());
+    return (
+        <CommandDialog<AddBook>
+            command={AddBook}
+            title='Add book'
+            okLabel='Add'
+            initialValues={{ authorId, bookId }}
+        >
+            <InputTextField<AddBook> value={(command) => command.title} title='Title' />
+        </CommandDialog>
+    );
+};
+```
+
+If your `AddBook` has no client-generated `bookId`, drop it and its `useState`. The screen below imports icons from `react-icons`. Declare that package in the frontend package when you import its icons directly, even though Components also uses it internally:
 
 ```bash
 npm install react-icons
