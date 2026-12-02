@@ -79,4 +79,39 @@ describe('when using standalone messages', () => {
         await act(async () => userEvent.selectOptions(selector, 'nb'));
         expect(selector.value).to.equal('nb');
     });
+
+    it.each([
+        { value: 'en-US', options: ['en-GB', 'en-US'], selected: 'en-US' },
+        { value: 'nb-NO', options: ['en', 'nb'], selected: 'nb' },
+        { value: 'fr-FR', options: ['en', 'nb'], selected: '' },
+    ])('should show the supported selection for $value', async ({ value, options, selected }) => {
+        await act(async () => root.render(<LanguageSelector value={value} options={options} onChange={nothing} />));
+        const selector = within(container).getByRole<HTMLSelectElement>('combobox', { name: 'Select language' });
+        expect(selector.value).to.equal(selected);
+    });
+
+    it('should distinguish regional options and capitalize endonyms', async () => {
+        await act(async () => root.render(
+            <LanguageSelector value='en-US' options={['en-US', 'en-GB', 'fr']} onChange={nothing} />,
+        ));
+        const selector = within(container).getByRole('combobox', { name: 'Select language' });
+        for (const name of ['English (United States)', 'English (United Kingdom)', 'Français']) {
+            expect(within(selector).getByRole('option', { name })).to.be.instanceOf(HTMLOptionElement);
+        }
+    });
+
+    it.each([
+        { rootAttributes: { id: 'language' }, visibleLabel: <label htmlFor='language'>Display language</label>, name: 'Display language' },
+        { rootAttributes: { 'aria-labelledby': 'language-label' }, visibleLabel: <span id='language-label'>UI language</span>, name: 'UI language' },
+        { rootAttributes: { 'aria-label': 'Preferred language' }, visibleLabel: null, name: 'Preferred language' },
+        { rootAttributes: { id: 'language' }, visibleLabel: null, name: 'Select language' },
+    ])('should be accessible as $name', async ({ rootAttributes, visibleLabel, name }) => {
+        await act(async () => root.render(
+            <>
+                <LanguageSelector value='en' options={['en', 'nb']} onChange={nothing} pt={{ root: rootAttributes }} />
+                {visibleLabel}
+            </>,
+        ));
+        expect(within(container).getByRole('combobox', { name })).to.be.instanceOf(HTMLSelectElement);
+    });
 });

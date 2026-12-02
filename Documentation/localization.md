@@ -32,7 +32,7 @@ import { ArcComponentsProvider, LanguageSelector } from '@cratis/components/Loca
 </Arc>;
 ```
 
-Configure the available languages in Arc. `LanguageSelector` displays those languages by their own names, such as **English** and **Norsk bokmål**. Selecting an option asks Arc to switch locale without reloading the page. On Arc versions that do not expose locale state, the bridge uses the standalone defaults and an uncontrolled selector renders nothing. The setup-only `@cratis/components` import does not use Arc.
+Configure the available languages in Arc. `LanguageSelector` displays those languages by their own names, such as **English** and **Norsk bokmål**. When multiple supported tags share a language, regional options include the region, such as **English (United Kingdom)**. Selecting an option asks Arc to switch locale without reloading the page. On Arc versions that do not expose locale state, the bridge uses the standalone defaults and an uncontrolled selector renders nothing. The setup-only `@cratis/components` import does not use Arc.
 
 ## Override a message
 
@@ -50,7 +50,7 @@ See [provider configuration](Common/cratis-components-provider.md#localize-owned
 
 ## Control the selector yourself
 
-`LanguageSelector` also accepts `value`, `options`, and `onChange`, so you can connect it to application state instead of Arc. The native select uses the localized accessible name by default. Override it with `label`, add a class with `className`, or apply attributes through `pt.root` and `pt.option`.
+`LanguageSelector` also accepts `value`, `options`, and `onChange`, so you can connect it to application state instead of Arc. The selector prefers an exact supported tag, then the first option with the same base language. It shows no selection when neither matches. The native select uses the localized accessible name when no name is supplied. To name it yourself, use `label`, `pt.root['aria-label']`, `pt.root['aria-labelledby']`, or a visible label associated with `pt.root.id`. Add a class with `className` or pass other attributes through `pt.root` and `pt.option`.
 
 ```tsx
 import { useState } from 'react';
