@@ -7,6 +7,9 @@ import { unstable_useSlot } from '../../renderer/RendererContext';
 import { renderSlot } from '../../renderer/renderSlot';
 import type { unstable_SlotDeclaration } from '../../renderer/slots';
 import type { TextAreaProps } from '../../Common/TextArea';
+import { useComponentPresentation } from '../../configuration/identity/useComponentPresentation';
+import type { ComponentMarkerAttributes } from '../../configuration/identity/ComponentMarkerAttributes';
+import { textAreaFieldDescriptor, type TextAreaFieldPresentationProps } from './fieldDescriptors';
 import { joinClassNames, userChange } from './fieldSlotHelpers';
 import {
     useFieldAccessibility,
@@ -45,7 +48,9 @@ const TextAreaFieldCore = ({
     invalid,
     className,
     pt,
-}: TextAreaProps) => (
+    'data-cratis-component-id': componentId,
+    'data-cratis-component-instance': componentInstance,
+}: TextAreaProps & Partial<ComponentMarkerAttributes>) => (
     <textarea
         {...pt?.root}
         id={id}
@@ -62,6 +67,8 @@ const TextAreaFieldCore = ({
         data-invalid={invalid || undefined}
         data-readonly={pt?.root?.readOnly || undefined}
         data-cratis-component='TextAreaField'
+        data-cratis-component-id={componentId}
+        data-cratis-component-instance={componentInstance}
         data-cratis-part='textarea'
         className={joinClassNames('cratis-field-input', 'cratis-field-textarea', 'cratis:w-full', pt?.root?.className, className)}
     />
@@ -77,7 +84,13 @@ const coreTextAreaDeclaration = Object.freeze({
 
 /** A multi-line text field bound to a string property on an Arc command. */
 export const TextAreaField = asCommandFormField<TextAreaFieldComponentProps>(
-    (props) => {
+    (fieldProps) => {
+        const [presented, marker] = useComponentPresentation<TextAreaFieldPresentationProps>(
+            textAreaFieldDescriptor,
+            fieldProps,
+            fieldProps.id,
+        );
+        const props = { ...fieldProps, ...presented };
         const accessibility = useFieldAccessibility(props, {
             id: props.pt?.root?.id,
             ariaLabel: props.pt?.root?.['aria-label'],
@@ -87,6 +100,7 @@ export const TextAreaField = asCommandFormField<TextAreaFieldComponentProps>(
         return (
             <>
                 {renderSlot(declaration, {
+                    ...marker,
                     id: accessibility.controlId,
                     'aria-label': accessibility.ariaLabel,
                     'aria-describedby': accessibility.ariaDescribedBy,

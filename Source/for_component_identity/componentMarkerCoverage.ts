@@ -84,7 +84,7 @@ export const componentMarkerCoverage: Readonly<Record<string, ComponentMarkerCov
     Message: { marked: ['Display/Message.tsx'] },
     MessageReactions: { marked: ['Chat/Kit/MessageReactions.tsx'] },
     MultiSelectField: { delegatesTo: 'Dropdown' },
-    NumberField: { marked: ['CommandForm/fields/NumberField.tsx'] },
+    NumberField: { marked: ['CommandForm/fields/fieldDescriptors.ts'] },
     NumberInput: { marked: ['Common/NumberInput.tsx'] },
     NumberInputField: { delegatesTo: 'NumberInput' },
     NumericInput: { marked: ['Common/NumericInput.tsx'] },

@@ -12,6 +12,8 @@ import {
     useFieldAccessibility,
     type FieldAccessibilityProps,
 } from './fieldAccessibility';
+import { useComponentPresentation } from '../../configuration/identity/useComponentPresentation';
+import { passwordFieldDescriptor, type PasswordFieldPresentationProps } from './fieldDescriptors';
 import { PasswordInput } from './PasswordInput';
 import { PasswordRoot } from './PasswordRoot';
 import { PasswordToggle } from './PasswordToggle';
@@ -43,7 +45,13 @@ interface PasswordFieldComponentProps
     hideLabel?: string;
 }
 
-const PasswordControl = (props: PasswordFieldComponentProps) => {
+const PasswordControl = (fieldProps: PasswordFieldComponentProps) => {
+    const [presented, marker] = useComponentPresentation<PasswordFieldPresentationProps>(
+        passwordFieldDescriptor,
+        fieldProps,
+        fieldProps.id,
+    );
+    const props = { ...fieldProps, ...presented };
     const [visible, setVisible] = useState(false);
     const accessibility = useFieldAccessibility(props, {
         id: props.pt?.input?.id,
@@ -57,6 +65,7 @@ const PasswordControl = (props: PasswordFieldComponentProps) => {
             className={props.className}
             invalid={props.invalid}
             onBlur={props.onBlur}
+            marker={marker}
         >
             <PasswordInput
                 attributes={props.pt?.input}

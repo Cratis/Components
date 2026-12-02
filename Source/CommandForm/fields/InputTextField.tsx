@@ -7,6 +7,9 @@ import { unstable_useSlot } from '../../renderer/RendererContext';
 import { renderSlot } from '../../renderer/renderSlot';
 import type { unstable_SlotDeclaration } from '../../renderer/slots';
 import type { TextInputProps, TextInputType } from '../../Common/TextInput';
+import { useComponentPresentation } from '../../configuration/identity/useComponentPresentation';
+import type { ComponentMarkerAttributes } from '../../configuration/identity/ComponentMarkerAttributes';
+import { inputTextFieldDescriptor, type InputTextFieldPresentationProps } from './fieldDescriptors';
 import { joinClassNames, userChange } from './fieldSlotHelpers';
 import {
     useFieldAccessibility,
@@ -48,7 +51,7 @@ const isSlotTextInputType = (type: string | undefined): type is TextInputType | 
     type === undefined || slotTextInputTypes.includes(type);
 
 /** Slot props widened to every native type so non-slot types keep the built-in markup. */
-type TextInputCoreProps = Omit<TextInputProps, 'type'> & {
+type TextInputCoreProps = Omit<TextInputProps, 'type'> & Partial<ComponentMarkerAttributes> & {
     type?: InputHTMLAttributes<HTMLInputElement>['type'];
 };
 
@@ -65,6 +68,8 @@ const InputTextFieldCore = ({
     invalid,
     className,
     pt,
+    'data-cratis-component-id': componentId,
+    'data-cratis-component-instance': componentInstance,
 }: TextInputCoreProps) => (
     <input
         {...pt?.root}
@@ -81,6 +86,8 @@ const InputTextFieldCore = ({
         data-invalid={invalid || undefined}
         data-readonly={pt?.root?.readOnly || undefined}
         data-cratis-component='InputTextField'
+        data-cratis-component-id={componentId}
+        data-cratis-component-instance={componentInstance}
         data-cratis-part='input'
         className={joinClassNames('cratis-field-input', 'cratis:w-full', pt?.root?.className, className)}
     />
@@ -100,13 +107,20 @@ const SlotTextInput = (props: TextInputProps) =>
 
 /** A single-line text field bound to a string property on an Arc command. */
 export const InputTextField = asCommandFormField<InputTextComponentProps>(
-    (props) => {
+    (fieldProps) => {
+        const [presented, marker] = useComponentPresentation<InputTextFieldPresentationProps>(
+            inputTextFieldDescriptor,
+            fieldProps,
+            fieldProps.id,
+        );
+        const props = { ...fieldProps, ...presented };
         const accessibility = useFieldAccessibility(props, {
             id: props.pt?.root?.id,
             ariaLabel: props.pt?.root?.['aria-label'],
             ariaDescribedBy: props.pt?.root?.['aria-describedby'],
         });
         const slotProps = {
+            ...marker,
             id: accessibility.controlId,
             'aria-label': accessibility.ariaLabel,
             'aria-describedby': accessibility.ariaDescribedBy,
