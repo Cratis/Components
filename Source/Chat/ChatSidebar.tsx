@@ -15,6 +15,9 @@ import { ChatSidebarHeader } from './ChatSidebarHeader';
 import { ModalChatSidebar, NonModalChatSidebar } from './ChatSidebarShells';
 import { useNonModalPhase } from './useNonModalPhase';
 import { useTopicSelection } from './useTopicSelection';
+import { describeComponent } from '../configuration/identity/describeComponent';
+import { useComponentPresentation } from '../configuration/identity/useComponentPresentation';
+import type { ComponentDescriptor } from '../configuration/identity/ComponentDescriptor';
 import type { ExactPartKeys } from '../types/ExactPartKeys';
 import type { PartsOf } from '../types/parts';
 
@@ -197,6 +200,12 @@ export interface ChatSidebarProps<
     pt?: ChatSidebarParts;
 }
 
+const chatSidebarDescriptor = describeComponent<ChatSidebarProps>('ChatSidebar', [
+    { name: 'position', label: 'Position', type: 'enum', values: ['left', 'right'], description: 'Which edge the sidebar opens from.', defaultValue: 'right' },
+    { name: 'width', label: 'Width', type: 'string', description: 'Any CSS length.', defaultValue: '24rem' },
+    { name: 'modal', label: 'Modal', type: 'boolean', description: 'Show a backdrop and dismiss by Escape or outside click.', defaultValue: false },
+]);
+
 /**
  * A topic-based chat in a sidebar next to the view, built on Components' own overlay primitives
  * (React Aria internally, for accessible dismissal and focus handling). It opens on the topic
@@ -210,29 +219,34 @@ export interface ChatSidebarProps<
 export const ChatSidebar = <
     TMessage extends ChatMessage = ChatMessage,
     TTopic extends ChatTopic = ChatTopic,
->({
-    open,
-    onClose,
-    topics,
-    messages,
-    topicActions,
-    renderHeaderActions,
-    topicsStatus,
-    messagesStatus,
-    selectedTopicId,
-    onTopicSelected,
-    onStartTopic,
-    onSendMessage,
-    onRequestTopicName,
-    isTopicUnnamed,
-    position = 'right',
-    width = '24rem',
-    modal = false,
-    labels,
-    className,
-    pt,
-    ...conversation
-}: ChatSidebarProps<TMessage, TTopic>) => {
+>(incoming: ChatSidebarProps<TMessage, TTopic>) => {
+    const [presented, marker] = useComponentPresentation<ChatSidebarProps<TMessage, TTopic>>(
+        chatSidebarDescriptor as unknown as ComponentDescriptor<ChatSidebarProps<TMessage, TTopic>>,
+        incoming,
+    );
+    const {
+        open,
+        onClose,
+        topics,
+        messages,
+        topicActions,
+        renderHeaderActions,
+        topicsStatus,
+        messagesStatus,
+        selectedTopicId,
+        onTopicSelected,
+        onStartTopic,
+        onSendMessage,
+        onRequestTopicName,
+        isTopicUnnamed,
+        position = 'right',
+        width = '24rem',
+        modal = false,
+        labels,
+        className,
+        pt,
+        ...conversation
+    } = presented;
     const nonModal = useNonModalPhase(open, modal);
     const selection = useTopicSelection<TMessage, TTopic>({
         topics,
@@ -276,7 +290,7 @@ export const ChatSidebar = <
         </>
     );
 
-    const shell = { open, hasOpenTopic: openTopicId !== undefined, position, width, className, pt };
+    const shell = { open, hasOpenTopic: openTopicId !== undefined, position, width, className, pt, marker };
 
     return modal ? (
         <ModalChatSidebar {...shell} onClose={onClose}>

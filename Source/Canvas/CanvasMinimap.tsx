@@ -2,6 +2,8 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 import React, { forwardRef, useImperativeHandle, useRef, useCallback } from 'react';
+import { describeComponent } from '../configuration/identity/describeComponent';
+import { useComponentPresentation } from '../configuration/identity/useComponentPresentation';
 
 const MINIMAP_WIDTH = 180;
 const MINIMAP_HEIGHT = 120;
@@ -45,6 +47,11 @@ export interface CanvasMinimapProps {
     onRequestPan?: (pan: { x: number; y: number }) => void;
 }
 
+const canvasMinimapDescriptor = describeComponent<CanvasMinimapProps>('CanvasMinimap', [
+    { name: 'worldWidth', label: 'World width', type: 'number', defaultValue: DEFAULT_WORLD_WIDTH },
+    { name: 'worldHeight', label: 'World height', type: 'number', defaultValue: DEFAULT_WORLD_HEIGHT },
+]);
+
 /**
  * A standalone minimap overlay for {@link Canvas}, showing item rectangles and the current
  * viewport. Click or drag to pan; imperative {@link CanvasMinimapHandle.update} keeps the viewport
@@ -52,14 +59,16 @@ export interface CanvasMinimapProps {
  */
 export const CanvasMinimap = forwardRef<CanvasMinimapHandle, CanvasMinimapProps>(
     (
-        {
+        incoming,
+        ref,
+    ) => {
+        const [presented, marker] = useComponentPresentation(canvasMinimapDescriptor, incoming);
+        const {
             worldWidth = DEFAULT_WORLD_WIDTH,
             worldHeight = DEFAULT_WORLD_HEIGHT,
             items = [],
             onRequestPan,
-        },
-        ref,
-    ) => {
+        } = presented;
         const scaleXConst = MINIMAP_WIDTH / worldWidth;
         const scaleYConst = MINIMAP_HEIGHT / worldHeight;
         const viewportRectRef = useRef<HTMLDivElement>(null);
@@ -143,7 +152,7 @@ export const CanvasMinimap = forwardRef<CanvasMinimapHandle, CanvasMinimapProps>
 
         return (
             <div
-                data-cratis-component='CanvasMinimap'
+                {...marker}
                 className='canvas-minimap'
                 style={{
                     width: MINIMAP_WIDTH,

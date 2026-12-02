@@ -17,6 +17,8 @@ import {
 import { matchCandidates } from './Mentions/matchCandidates';
 import { MentionSuggestions, type MentionCandidate } from './Mentions';
 import { ReactionPicker, type ReactionPickerLabels } from './ReactionPicker';
+import { describeComponent } from '../../configuration/identity/describeComponent';
+import { useComponentPresentation } from '../../configuration/identity/useComponentPresentation';
 
 /** Overrides for the composer's own labels. Any field left unset falls back to a literal English
  *  default. */
@@ -84,13 +86,22 @@ export interface ChatComposerHandle {
     prefill: (text: string) => void;
 }
 
+const chatComposerDescriptor = describeComponent<ChatComposerProps>('ChatComposer', [
+    { name: 'autoFocus', label: 'Focus on show', type: 'boolean', description: 'Focus the text area when the composer is enabled.', defaultValue: false },
+    { name: 'disabled', label: 'Disabled', type: 'boolean', defaultValue: false },
+]);
+
 /**
  * The compose row of a conversation — the text area, the `@` mention list it opens, and the send
  * button. It owns the draft so the surrounding panel stays a renderer of messages.
  */
 export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(
     (
-        {
+        incoming,
+        handleRef,
+    ) => {
+        const [presented, marker] = useComponentPresentation(chatComposerDescriptor, incoming);
+        const {
             mentionCandidates,
             resolveMentionCandidates,
             onSend,
@@ -98,9 +109,7 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(
             disabled = false,
             buildAvatarUrl,
             labels,
-        },
-        handleRef,
-    ) => {
+        } = presented;
         const [draft, setDraft] = useState<{
             text: string;
             caret: number;
@@ -390,7 +399,7 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(
         };
 
         return (
-            <div className='chat-composer' data-cratis-component='ChatComposer'>
+            <div className='chat-composer' {...marker}>
                 {isSuggesting && (
                     <MentionSuggestions
                         candidates={suggestions}

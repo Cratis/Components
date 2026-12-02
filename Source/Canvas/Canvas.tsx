@@ -9,6 +9,7 @@ import {
     type CanvasControlsLabels,
 } from './CanvasControls';
 import type { CanvasCaptureAttributes } from './CanvasCaptureAttributes';
+import type { ComponentDescriptor } from '../configuration/identity/ComponentDescriptor';
 import type { CanvasContext } from './CanvasContext';
 import type { CanvasHandle } from './CanvasHandle';
 import type { CanvasItemData } from './CanvasItemData';
@@ -16,6 +17,8 @@ import { CanvasWorldLayers } from './CanvasWorldLayers';
 import type { MinimapItem } from './CanvasMinimap';
 import { useCanvasSurface } from './useCanvasSurface';
 import { CANVAS_SURFACE_CLASS } from './isClaimedByAnotherSurface';
+import { describeComponent } from '../configuration/identity/describeComponent';
+import { useComponentPresentation } from '../configuration/identity/useComponentPresentation';
 
 export type { CanvasCaptureAttributes } from './CanvasCaptureAttributes';
 export type { CanvasContext } from './CanvasContext';
@@ -94,42 +97,60 @@ export interface CanvasProps<T extends CanvasItemData = CanvasItemData> {
     backgroundDragPans?: boolean;
 }
 
+const canvasDescriptor = describeComponent<CanvasProps>('Canvas', [
+    { name: 'minZoom', label: 'Minimum zoom', type: 'number', defaultValue: 0.1 },
+    { name: 'maxZoom', label: 'Maximum zoom', type: 'number', defaultValue: 5 },
+    { name: 'showControls', label: 'Show controls', type: 'boolean', defaultValue: true },
+    { name: 'showMinimap', label: 'Show minimap toggle', type: 'boolean', defaultValue: false },
+    { name: 'minimapWorldWidth', label: 'Minimap world width', type: 'number' },
+    { name: 'minimapWorldHeight', label: 'Minimap world height', type: 'number' },
+    { name: 'controlsPlacement', label: 'Controls placement', type: 'enum', values: ['bottom-left', 'bottom-right'], defaultValue: 'bottom-left' },
+    { name: 'helpTitle', label: 'Help title', type: 'string' },
+    { name: 'controlsFollowViewportInsets', label: 'Follow viewport insets', type: 'boolean', defaultValue: true },
+    { name: 'disableControlsGlass', label: 'Disable controls glass', type: 'boolean', defaultValue: false },
+]);
+
 /**
  * A pan/zoom/Pixi-backed infinite canvas with optional HTML overlay items, integrated minimap, and
  * zoom controls. Renders Pixi-backed sprites and DOM content under one synchronized camera, manages
  * wheel/touch/trackpad gestures, and exposes imperative camera navigation.
  */
-function Canvas<T extends CanvasItemData = CanvasItemData>({
-    children,
-    items = [] as T[],
-    renderItem,
-    onItemPointerDown,
-    onReady,
-    onTransformChange,
-    onHandleReady,
-    initialZoom = 1,
-    initialPan = { x: 0, y: 0 },
-    minZoom = 0.1,
-    maxZoom = 5,
-    showControls = true,
-    showMinimap = false,
-    minimapWorldWidth,
-    minimapWorldHeight,
-    minimapItems,
-    controlsPlacement = 'bottom-left',
-    className,
-    style,
-    onHelp,
-    helpTitle,
-    controlsLabels,
-    controlsIcons,
-    controlsFollowViewportInsets = true,
-    controlsGlassSurface,
-    disableControlsGlass = false,
-    captureAttributes,
-    readOnly = false,
-    backgroundDragPans = true,
-}: CanvasProps<T>): React.ReactElement {
+function Canvas<T extends CanvasItemData = CanvasItemData>(incoming: CanvasProps<T>): React.ReactElement {
+    const [presented, marker] = useComponentPresentation<CanvasProps<T>>(
+        canvasDescriptor as unknown as ComponentDescriptor<CanvasProps<T>>,
+        incoming,
+    );
+    const {
+        children,
+        items = [] as T[],
+        renderItem,
+        onItemPointerDown,
+        onReady,
+        onTransformChange,
+        onHandleReady,
+        initialZoom = 1,
+        initialPan = { x: 0, y: 0 },
+        minZoom = 0.1,
+        maxZoom = 5,
+        showControls = true,
+        showMinimap = false,
+        minimapWorldWidth,
+        minimapWorldHeight,
+        minimapItems,
+        controlsPlacement = 'bottom-left',
+        className,
+        style,
+        onHelp,
+        helpTitle,
+        controlsLabels,
+        controlsIcons,
+        controlsFollowViewportInsets = true,
+        controlsGlassSurface,
+        disableControlsGlass = false,
+        captureAttributes,
+        readOnly = false,
+        backgroundDragPans = true,
+    } = presented;
     const {
         containerRef,
         minimapRef,
@@ -166,7 +187,7 @@ function Canvas<T extends CanvasItemData = CanvasItemData>({
     return (
         <div
             ref={containerRef}
-            data-cratis-component='Canvas'
+            {...marker}
             className={`${CANVAS_SURFACE_CLASS} cratis:relative cratis:overflow-hidden${className ? ` ${className}` : ''}`}
             style={{ cursor: 'default', ...style }}
             onPointerDown={handlePointerDown}
