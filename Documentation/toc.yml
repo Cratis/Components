@@ -16,6 +16,8 @@
   href: choosing-a-component.md
 - name: Styling
   href: Styling/toc.yml
+- name: Localization
+  href: localization.md
 - name: Renderer adapters
   href: renderers/toc.yml
 - name: Storybook

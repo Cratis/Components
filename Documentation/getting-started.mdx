@@ -181,7 +181,7 @@ React Aria is an implementation dependency. Public props, parts, CSS variables, 
 
 ## Localize Components labels
 
-React Aria supplies its own locale data. Configure only labels owned by Components:
+React Aria supplies its own locale data. To translate Components labels, opt into the [English and Norwegian Bokmål packs](/components/localization/) with `messagePacks="builtin"`, or use `ArcComponentsProvider` to follow Arc’s language. You can also supply individual Components labels without enabling a pack:
 
 ```tsx
 <CratisComponentsProvider
@@ -198,7 +198,7 @@ React Aria supplies its own locale data. Configure only labels owned by Componen
             datePicker: {
                 today: 'I dag',
                 clear: 'Tøm',
-                openCalendar: 'Åpne kalender',
+                openCalendar: 'Åpne kalenderen',
                 previousMonth: 'Forrige måned',
                 nextMonth: 'Neste måned',
             },

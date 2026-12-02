@@ -69,4 +69,5 @@ If a surface has no layout, verify that its structural CSS is loaded. If product
 
 ## See also
 
+- [Localize Components](../localization.md) for message packs, regional formatting, and the language selector. Localization does not select a theme.
 - [Troubleshooting](../troubleshooting.md) — installation, styling, rendering, and form symptoms, including product CSS precedence
