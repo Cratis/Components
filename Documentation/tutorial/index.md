@@ -25,7 +25,7 @@ If these files or exports are missing, return to the Arc tutorial and proxy gene
 ## Follow the data through the screen
 
 ```mermaid
-flowchart LR
+flowchart TB
     Form["CommandDialog in React"] --> Command["Generated command proxy"]
     Command --> Backend["Arc backend"]
     Backend --> Read["Read model and observable query"]
