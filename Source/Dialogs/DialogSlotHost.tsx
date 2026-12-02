@@ -63,31 +63,41 @@ const mayDismiss = ({ visible, isBusy, dismissal }: DismissGuard, source: Cratis
     visible && !isBusy && dismissal[source];
 
 // The container the dialog inherits from its surroundings (read outside this dialog's own overlay
-// scope). It is resolved after commit, never during render or SSR, and again whenever the
-// surrounding environment changes, so a container that registers late reaches the adapter.
-// `null` until the first resolution, which keeps a portaling adapter deferred rather than on the body.
-const useInheritedOverlayContainer = () => {
+// scope). It is resolved after commit, never during render or SSR, and the state holds the element
+// itself, so a new environment that yields the same element changes nothing for the adapter.
+// `null` until resolved, which keeps a portaling adapter deferred rather than on the body.
+const useInheritedOverlayContainer = (visible: boolean) => {
     const environment = unstable_useOverlayEnvironment();
-    const [resolved, setResolved] = useState<{ environment?: ReturnType<typeof unstable_useOverlayEnvironment>; container: HTMLElement | null }>({
-        environment: undefined,
-        container: null,
-    });
-    useLayoutEffect(() => setResolved({ environment, container: environment.getContainer() }), [environment]);
-    // A stable external resolver can point to a ref attached by a different subtree's later commit.
-    // Watch for that attachment only while the container is missing.
+    const [container, setContainer] = useState<HTMLElement | null>(null);
+    const [openedFor, setOpenedFor] = useState(visible);
+    // Every opening resolves afresh: the element of an earlier opening may have been replaced since,
+    // so the adapter stays deferred for the commit in which the dialog opens.
+    if (visible !== openedFor) {
+        setOpenedFor(visible);
+        if (visible) setContainer(null);
+    }
+    // A closed dialog keeps its element, so it can finish closing where it opened. While open, a
+    // different element is adopted through a deferred commit, so the adapter mounts anew in it
+    // rather than moving an open modal between containers.
     useLayoutEffect(() => {
-        if (resolved.environment !== environment || resolved.container !== null) return;
+        if (!visible) return;
+        const next = environment.getContainer();
+        setContainer((current) => (current === null || current === next ? next : null));
+    }, [environment, visible, container]);
+    // A stable external resolver can point to a ref attached by a different subtree's later commit.
+    // Watch for that attachment only while the dialog is open and its container is missing.
+    useLayoutEffect(() => {
+        if (!visible || container !== null) return;
         const observer = new MutationObserver(() => {
-            const container = environment.getContainer();
-            if (!container) return;
+            const attached = environment.getContainer();
+            if (!attached) return;
             observer.disconnect();
-            setResolved({ environment, container });
+            setContainer(attached);
         });
         observer.observe(document, { childList: true, subtree: true });
         return () => observer.disconnect();
-    }, [environment, resolved]);
-    // A container resolved for an earlier environment is stale, so it never reaches the adapter.
-    return resolved.environment === environment ? resolved.container : null;
+    }, [environment, visible, container]);
+    return container;
 };
 
 /**
@@ -111,7 +121,7 @@ export const useDialogHost = (props: DialogProps) => {
     const dismissal = { outside: allowsOutsideDismissal, escape: allowsEscapeDismissal, closeButton: showsCloseButton };
     const zIndex = useDialogZIndex(visible) ?? DIALOG_ZINDEX_TOKEN;
     const overlayContainer = useOverlayContainer(visible);
-    const portalContainer = useInheritedOverlayContainer();
+    const portalContainer = useInheritedOverlayContainer(visible);
     const { titleRef, confirmRef, cancelRef, announcement, onRefused } = useDialogFocus({
         visible,
         isBusy,

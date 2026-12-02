@@ -249,6 +249,59 @@ describe('when the portal container registers after the dialog commits', () => {
     });
 });
 
+describe('when the configured overlay container is replaced while the MUI dialog is closed', () => {
+    it('should mount the next opening inside the new container', async () => {
+        const first = document.body.appendChild(document.createElement('div'));
+        const second = document.createElement('div');
+        let target = first;
+        const environment = { getContainer: () => target };
+        const app = (visible: boolean) =>
+            createElement(CratisComponentsProvider, {
+                library: muiUiLibrary,
+                overlayEnvironment: environment,
+                children: createElement(Dialog, { title: 'Edit account', children: 'Dialog body', visible }),
+            });
+        container = document.body.appendChild(document.createElement('div'));
+        root = createRoot(container);
+        await act(async () => root?.render(app(true)));
+        expect(first.contains(dialog())).to.equal(true);
+        await act(async () => root?.render(app(false)));
+        first.replaceWith(second);
+        target = second;
+
+        await act(async () => root?.render(app(true)));
+
+        expect(dialog()).not.to.equal(null);
+        expect(second.contains(dialog())).to.equal(true);
+        second.remove();
+    });
+});
+
+describe('when a new overlay environment resolves the container the MUI dialog is open in', () => {
+    it('should keep the mounted dialog and what was typed into it', async () => {
+        const host = document.body.appendChild(document.createElement('div'));
+        const app = () =>
+            createElement(CratisComponentsProvider, {
+                library: muiUiLibrary,
+                overlayEnvironment: { getContainer: () => host },
+                children: createElement(Dialog, { title: 'Edit account', children: createElement('input', { 'aria-label': 'Name' }) }),
+            });
+        container = document.body.appendChild(document.createElement('div'));
+        root = createRoot(container);
+        await act(async () => root?.render(app()));
+        const mounted = dialog();
+        const input = mounted?.querySelector('input') as HTMLInputElement;
+        input.value = 'typed';
+
+        await act(async () => root?.render(app()));
+
+        expect(dialog()).to.equal(mounted);
+        expect(dialog()?.querySelector('input')).to.equal(input);
+        expect(input.value).to.equal('typed');
+        host.remove();
+    });
+});
+
 describe('when a host predates the portal container field', () => {
     it('should still mount the dialog', async () => {
         const legacyHost = {
