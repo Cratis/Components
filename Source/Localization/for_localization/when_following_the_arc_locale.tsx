@@ -3,12 +3,13 @@
 
 // @vitest-environment jsdom
 
-import { ArcContext } from '@cratis/arc.react';
+import { createLocale, type LocaleStore } from '@cratis/arc/localization';
+import { Arc, ArcContext, type ArcConfiguration } from '@cratis/arc.react';
 import { DialogButtons } from '@cratis/arc.react/dialogs';
 import { expect } from 'chai';
-import { act, useState } from 'react';
+import { act } from 'react';
 import { userEvent, within } from 'storybook/test';
-import { afterEach, describe, it, vi } from 'vitest';
+import { afterEach, describe, expectTypeOf, it } from 'vitest';
 import { DatePickerInput } from '../../Common/DatePickerInput';
 import { TablePaginator } from '../../DataTables/TablePaginator';
 import { Dialog } from '../../Dialogs/Dialog';
@@ -16,6 +17,9 @@ import { CheckboxListFilter } from '../../Filter/CheckboxListFilter';
 import { useFormatting } from '../../Formatting/useFormatting';
 import { render, unmount, type DialogInTheDom } from '../../Dialogs/for_Dialog/given/a_dialog_in_the_dom';
 import { ArcComponentsProvider, LanguageSelector, type ArcComponentsProviderProps } from '..';
+import type { useArcLocale } from '../useArcLocale';
+
+expectTypeOf<ReturnType<typeof useArcLocale>>().toEqualTypeOf<ArcConfiguration['locale']>();
 
 const english = ['Select language', 'Cancel', 'Next page', 'Open calendar Date', 'Search…'];
 const bokmal = ['Velg språk', 'Avbryt', 'Neste side', 'Åpne kalenderen Dato', 'Søk …'];
@@ -34,25 +38,13 @@ const Controls = () => (
     </Dialog>
 );
 
-const ArcExample = ({ onChange, value }: {
-    onChange: (tag: string) => void;
-    value?: ArcComponentsProviderProps['value'];
-}) => {
-    const [locale, setLocale] = useState('en-US');
-    const arc = {
-        microservice: 'Test',
-        locale: {
-            locale,
-            formatLocale: locale === 'en-US' ? 'en-GB' : 'nb-NO',
-            supported: ['en-US', 'nb-NO'],
-            setLocale(tag: string) {
-                onChange(tag);
-                setLocale(tag);
-            },
-        },
-    };
-    return <ArcContext.Provider value={arc}><ArcComponentsProvider value={value}><Controls /></ArcComponentsProvider></ArcContext.Provider>;
-};
+const ArcExample = ({ locale, value }: { locale: LocaleStore; value?: ArcComponentsProviderProps['value'] }) => (
+    <Arc locale={locale}>
+        <ArcComponentsProvider value={value}><Controls /></ArcComponentsProvider>
+    </Arc>
+);
+
+const createExampleLocale = () => createLocale({ defaultLocale: 'en-US', supported: ['en-US', 'nb-NO'] });
 
 const preferences = () => within(within(document.body).getByRole('dialog', { name: 'Preferences' }));
 
@@ -76,25 +68,27 @@ describe('when following the Arc locale', () => {
     });
 
     it('should switch labels and formatting in both directions through Arc’s selector', async () => {
-        const change = vi.fn();
-        rendered = await render(<ArcExample onChange={change} />, 'button:Ok');
+        const locale = createExampleLocale();
+        rendered = await render(<ArcExample locale={locale} />, 'button:Ok');
         checkLabels(english);
+        checkFormatting('en-US');
         const selector = preferences().getByRole('combobox', { name: english[0] });
         expect(within(selector).getByRole('option', { name: 'English' }).getAttribute('lang')).to.equal('en-US');
         expect(within(selector).getByRole('option', { name: 'Norsk bokmål' }).getAttribute('lang')).to.equal('nb-NO');
         expect(within(selector).getAllByRole('option')).to.have.length(2);
 
         await act(async () => userEvent.selectOptions(selector, 'nb-NO'));
+        expect(locale.getSnapshot().locale).to.equal('nb-NO');
         checkLabels(bokmal);
         checkFormatting('nb-NO');
         await act(async () => userEvent.selectOptions(preferences().getByRole('combobox', { name: bokmal[0] }), 'en-US'));
+        expect(locale.getSnapshot().locale).to.equal('en-US');
         checkLabels(english);
-        checkFormatting('en-GB');
-        expect(change.mock.calls).to.deep.equal([['nb-NO'], ['en-US']]);
+        checkFormatting('en-US');
     });
 
     it('should let Components override the UI language and formatting region independently', async () => {
-        rendered = await render(<ArcExample onChange={nothing} value={{ locale: 'nb', formatLocale: 'de-DE' }} />, 'button:OK');
+        rendered = await render(<ArcExample locale={createExampleLocale()} value={{ locale: 'nb', formatLocale: 'de-DE' }} />, 'button:OK');
         checkLabels(bokmal);
         checkFormatting('de-DE');
     });

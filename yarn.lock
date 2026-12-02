@@ -286,31 +286,31 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@cratis/arc.react@npm:25.7.0":
-  version: 25.7.0
-  resolution: "@cratis/arc.react@npm:25.7.0"
+"@cratis/arc.react@npm:25.9.0":
+  version: 25.9.0
+  resolution: "@cratis/arc.react@npm:25.9.0"
   dependencies:
-    "@cratis/arc": "npm:25.7.0"
+    "@cratis/arc": "npm:25.9.0"
     "@cratis/fundamentals": "npm:^7.34.4"
     tsyringe: "npm:^4.10.0"
   peerDependencies:
     react: ^18.0.0 || ^19.0.0
-  checksum: 10/ebcb269f4df3f1169b7f462759ea560c70a3c47863056236f46ee58c6df31e3c06ee72ce295e1b09dc0cfa86cd03242f95ea398da4fc29f97a78aeab7a7b226c
+  checksum: 10/d79b69bc8fd5eb1fa4ef4833cb06fdbec4b26391ec5cc39418d5e529b1f6e674ba8b82dfdc3b2a16262ad9f8a46631ca84f0003bed4294abbb75021a5e8541a1
   languageName: node
   linkType: hard
 
-"@cratis/arc.vite@npm:25.7.0":
-  version: 25.7.0
-  resolution: "@cratis/arc.vite@npm:25.7.0"
+"@cratis/arc.vite@npm:25.9.0":
+  version: 25.9.0
+  resolution: "@cratis/arc.vite@npm:25.9.0"
   dependencies:
-    "@cratis/arc": "npm:25.7.0"
+    "@cratis/arc": "npm:25.9.0"
     "@swc/core": "npm:^1.16.22"
     magic-string: "npm:^1.4.5"
     oxc-parser: "npm:^0.160.0"
   peerDependencies:
     react: ^18.0.0 || ^19.0.0
     vite: ^6.0.0 || ^7.0.0 || ^8.0.0
-  checksum: 10/634e3e85b696a419e9bc476296d4358bb3a95c72c58dca6cbf7265ac12168622703eedf1655feeaab89a70255358d8d4956365c15a9fa11932b3cbab29c3fb17
+  checksum: 10/6da10614eb64b709a2e7ece8fb438a59f84ac60c94fe957cbc3a8173e204d050f1b9a6446be59267a825b70694a43e1fa7df355f2796df0b91acd0d61125d8ca
   languageName: node
   linkType: hard
 
@@ -324,13 +324,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@cratis/arc@npm:25.7.0":
-  version: 25.7.0
-  resolution: "@cratis/arc@npm:25.7.0"
+"@cratis/arc@npm:25.9.0":
+  version: 25.9.0
+  resolution: "@cratis/arc@npm:25.9.0"
   dependencies:
     "@cratis/fundamentals": "npm:^7.34.4"
     rxjs: "npm:^7.8.2"
-  checksum: 10/90b21132fccb616172b2826b1ab1d079964647650dd83d92549c51377b84aef503fda3a1bcce9b63ca4820e1d97c7c31f4bd759ce77519fe359ce0f68160003b
+  checksum: 10/af83c26a7f97b33018a90795c66078f1ecba984732d3ef07604dd3737e267609b53e7855cc8438f8b9dfd1607dab49620ea43cb68848635b5e6c0dbdb6feca1c
   languageName: node
   linkType: hard
 
@@ -485,9 +485,9 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@cratis/components@workspace:Source"
   dependencies:
-    "@cratis/arc": "npm:25.7.0"
-    "@cratis/arc.react": "npm:25.7.0"
-    "@cratis/arc.vite": "npm:25.7.0"
+    "@cratis/arc": "npm:25.9.0"
+    "@cratis/arc.react": "npm:25.9.0"
+    "@cratis/arc.vite": "npm:25.9.0"
     "@internationalized/date": "npm:3.12.4"
     allotment: "npm:1.20.5"
     framer-motion: "npm:13.5.0"
@@ -7351,9 +7351,9 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "root-workspace-0b6124@workspace:."
   dependencies:
-    "@cratis/arc": "npm:25.7.0"
-    "@cratis/arc.react": "npm:25.7.0"
-    "@cratis/arc.vite": "npm:25.7.0"
+    "@cratis/arc": "npm:25.9.0"
+    "@cratis/arc.react": "npm:25.9.0"
+    "@cratis/arc.vite": "npm:25.9.0"
     "@cyclonedx/yarn-plugin-cyclonedx": "npm:3.4.0"
     "@digdir/designsystemet-css": "npm:^1.24.0"
     "@eslint-react/eslint-plugin": "npm:5.19.0"

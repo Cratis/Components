@@ -8,7 +8,7 @@ interface ArcLocaleConfiguration {
     readonly locale: string;
     readonly supported: readonly string[];
     readonly formatLocale: string;
-    setLocale(tag: string): void;
+    readonly setLocale: (tag: string) => void;
 }
 
 /** Reads the optional locale structurally so older Arc peers require no adapter. */

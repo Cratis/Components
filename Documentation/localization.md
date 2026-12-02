@@ -21,10 +21,13 @@ import { CratisComponentsProvider } from '@cratis/components';
 Mount `ArcComponentsProvider` inside your existing `Arc` instead of adding a second Components provider. The bridge always enables the packs and follows Arc's UI and formatting locales independently. It forwards `value`, `children`, `toaster`, and `dialogHeaderActions` to the Components provider. Set `value.locale` or `value.formatLocale` to override just that setting.
 
 ```tsx
+import { createLocale } from '@cratis/arc/localization';
 import { Arc } from '@cratis/arc.react';
 import { ArcComponentsProvider, LanguageSelector } from '@cratis/components/Localization';
 
-<Arc>
+const locale = createLocale({ defaultLocale: 'en-US', supported: ['en-US', 'nb-NO'] });
+
+<Arc locale={locale}>
     <ArcComponentsProvider toaster>
         <LanguageSelector />
         <App />
