@@ -12,6 +12,8 @@ import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useCratisComponentsConfig } from '../configuration/CratisComponentsContext';
+import { describeComponent } from '../configuration/identity/describeComponent';
+import { useComponentPresentation } from '../configuration/identity/useComponentPresentation';
 import type {
     FilterDefinition,
     FilterValues,
@@ -102,6 +104,14 @@ function buildEditorMap(
     return map;
 }
 
+const filterPanelDescriptor = describeComponent<FilterPanelProps>('FilterPanel', [
+    { name: 'searchPlaceholder', label: 'Search placeholder', type: 'string', description: 'Placeholder text for the search input.', defaultValue: 'Search…' },
+    { name: 'aria-label', label: 'Accessible name', type: 'string', description: 'Accessible name for the non-modal dialog.' },
+    { name: 'searchAriaLabel', label: 'Search accessible name', type: 'string', description: 'Accessible name for the panel search.' },
+    { name: 'clearFilterAriaLabel', label: 'Clear filter accessible name', type: 'string', defaultValue: 'Clear filter' },
+    { name: 'clearRangeAriaLabel', label: 'Clear range accessible name', type: 'string', defaultValue: 'Clear range' },
+]);
+
 /**
  * Renders a filter dropdown panel anchored below a trigger button. The panel
  * appears as a portal at a fixed position on the page and includes search,
@@ -179,29 +189,31 @@ function buildEditorMap(
  *
  * See the full documentation comment at line 169 for usage examples.
  */
-export function FilterPanel({
-    isOpen,
-    filters,
-    filterValues,
-    rangeValues,
-    customValues,
-    search,
-    searchPlaceholder = 'Search…',
-    'aria-label': ariaLabel,
-    searchAriaLabel,
-    clearFilterAriaLabel = 'Clear filter',
-    clearRangeAriaLabel = 'Clear range',
-    expandedFilterKey,
-    anchorRef,
-    onClose,
-    onSearchChange,
-    onFilterToggle,
-    onFilterClear,
-    onRangeChange,
-    onExpandedFilterChange,
-    onCustomValueChange,
-    children,
-}: FilterPanelProps) {
+export function FilterPanel(incoming: FilterPanelProps) {
+    const [presented, marker] = useComponentPresentation(filterPanelDescriptor, incoming);
+    const {
+        isOpen,
+        filters,
+        filterValues,
+        rangeValues,
+        customValues,
+        search,
+        searchPlaceholder = 'Search…',
+        'aria-label': ariaLabel,
+        searchAriaLabel,
+        clearFilterAriaLabel = 'Clear filter',
+        clearRangeAriaLabel = 'Clear range',
+        expandedFilterKey,
+        anchorRef,
+        onClose,
+        onSearchChange,
+        onFilterToggle,
+        onFilterClear,
+        onRangeChange,
+        onExpandedFilterChange,
+        onCustomValueChange,
+        children,
+    } = presented;
     const { messages } = useCratisComponentsConfig();
     const { resolvedAnchor, modalRoot, portalContainer } = usePortalTarget(anchorRef);
     const panelRef = useRef<HTMLDivElement>(null);
@@ -249,7 +261,7 @@ export function FilterPanel({
                     exit={{ opacity: 0, y: -8 }}
                     transition={{ duration: 0.15 }}
                     data-open={isOpen || undefined}
-                    data-cratis-component='FilterPanel'
+                    {...marker}
                 >
                     <FilterPanelContent
                         filters={filters}

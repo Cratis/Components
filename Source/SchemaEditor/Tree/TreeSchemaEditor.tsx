@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { FaPlus } from 'react-icons/fa6';
 import type { ChangeHandler } from '../../types/ChangeHandler';
+import type { ComponentMarkerAttributes } from '../../configuration/identity/ComponentMarkerAttributes';
 import type { JsonSchema } from '../../types/JsonSchema';
 import type { Property } from './Property';
 import type { PropertyConcept } from './PropertyConcept';
@@ -162,6 +163,9 @@ export interface TreeSchemaEditorProps {
     /** Id of the element that names the editor. */
     'aria-labelledby'?: string;
 
+    /** Component identity attributes for the root. {@link SchemaEditor} supplies them; when absent the editor marks itself as `SchemaEditor`. */
+    marker?: ComponentMarkerAttributes;
+
     /** Extra class name for the root. */
     className?: string;
 
@@ -283,8 +287,8 @@ const renderEditorActions = (
 
 const renderTreeEditor = (
     contextValue: SchemaEditorContextValue,
-    { header, footer, 'aria-label': ariaLabel, 'aria-labelledby': ariaLabelledBy, className }: Pick<TreeSchemaEditorProps,
-        'header' | 'footer' | 'aria-label' | 'aria-labelledby' | 'className'>,
+    { header, footer, 'aria-label': ariaLabel, 'aria-labelledby': ariaLabelledBy, className, marker }: Pick<TreeSchemaEditorProps,
+        'header' | 'footer' | 'aria-label' | 'aria-labelledby' | 'className' | 'marker'>,
     addRoot: TreeSchemaEditorProps['onAddProperty'],
 ) => {
     const { labels, parts: pt, readOnly } = contextValue;
@@ -296,7 +300,7 @@ const renderTreeEditor = (
                 aria-label={ariaLabelledBy ? undefined : ariaLabel ?? labels.schema}
                 aria-labelledby={ariaLabelledBy}
                 className={['cratis-schema-editor', pt?.root?.className, className].filter(Boolean).join(' ')}
-                data-cratis-component='SchemaEditor'
+                {...(marker ?? { 'data-cratis-component': 'SchemaEditor' })}
                 data-cratis-part='root'
                 data-readonly={readOnly || undefined}
             >
@@ -359,6 +363,7 @@ export const TreeSchemaEditor = ({
     'aria-labelledby': ariaLabelledBy,
     className,
     pt,
+    marker,
 }: TreeSchemaEditorProps) => {
     const labels = useMemo(() => resolveSchemaEditorLabels(suppliedLabels), [suppliedLabels]);
     const providedConcepts = useOptionalPropertyConcepts();
@@ -407,5 +412,6 @@ export const TreeSchemaEditor = ({
         'aria-label': ariaLabel,
         'aria-labelledby': ariaLabelledBy,
         className,
+        marker,
     }, addRoot);
 };

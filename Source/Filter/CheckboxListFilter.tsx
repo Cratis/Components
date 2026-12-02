@@ -5,6 +5,8 @@ import { useEffect, useId, useMemo, useRef, useState, type RefObject } from 'rea
 import type { FilterOption } from './types';
 import { useOptionListOverflow } from './useOptionListOverflow';
 import { useCratisComponentsConfig } from '../configuration/CratisComponentsContext';
+import { describeComponent } from '../configuration/identity/describeComponent';
+import { useComponentPresentation } from '../configuration/identity/useComponentPresentation';
 
 /**
  * Props for {@link CheckboxListFilter}.
@@ -149,6 +151,16 @@ function renderMirror(options: FilterOption[], inputType: OptionInputType, mirro
     );
 }
 
+const checkboxListFilterDescriptor = describeComponent<CheckboxListFilterProps>('CheckboxListFilter', [
+    { name: 'multi', label: 'Multiple selection', type: 'boolean', description: 'Allow selecting more than one option (checkboxes instead of radio buttons).', defaultValue: false },
+    { name: 'searchable', label: 'Searchable', type: 'boolean', description: 'Always show the search box when on, never when off; shown only when the list overflows if unset.' },
+    { name: 'searchPlaceholder', label: 'Search placeholder', type: 'string', defaultValue: 'Search…' },
+    { name: 'searchAriaLabel', label: 'Search accessible name', type: 'string' },
+    { name: 'autoFocusSearch', label: 'Focus search', type: 'boolean', description: 'Focus the search when visible.', defaultValue: false },
+    { name: 'emptyMessage', label: 'Empty message', type: 'string', description: 'Shown when there are no options at all.', defaultValue: 'Nothing to choose from.' },
+    { name: 'noMatchesMessage', label: 'No matches message', type: 'string', description: 'Shown when a search matches nothing.', defaultValue: 'No matches.' },
+]);
+
 /**
  * A bounded, scrollable list of checkboxes or radio buttons for picking from a set of options.
  *
@@ -172,19 +184,21 @@ function renderMirror(options: FilterOption[], inputType: OptionInputType, mirro
  *
  * @param props - {@link CheckboxListFilterProps}.
  */
-export function CheckboxListFilter({
-    options,
-    selected,
-    multi = false,
-    onToggle,
-    searchable,
-    searchPlaceholder = 'Search…',
-    searchAriaLabel,
-    autoFocusSearch = false,
-    emptyMessage = 'Nothing to choose from.',
-    noMatchesMessage = 'No matches.',
-    name,
-}: CheckboxListFilterProps) {
+export function CheckboxListFilter(incoming: CheckboxListFilterProps) {
+    const [presented, marker] = useComponentPresentation(checkboxListFilterDescriptor, incoming, incoming.name);
+    const {
+        options,
+        selected,
+        multi = false,
+        onToggle,
+        searchable,
+        searchPlaceholder = 'Search…',
+        searchAriaLabel,
+        autoFocusSearch = false,
+        emptyMessage = 'Nothing to choose from.',
+        noMatchesMessage = 'No matches.',
+        name,
+    } = presented;
     const { messages } = useCratisComponentsConfig();
     const [search, setSearch] = useState('');
     const containerRef = useRef<HTMLDivElement>(null);
@@ -212,11 +226,11 @@ export function CheckboxListFilter({
     const rowSettings: OptionRowSettings = { selected, inputType, groupName, onToggle };
 
     if (!hasOptions) {
-        return <p className='pv-option-list-empty' data-cratis-component='CheckboxListFilter'>{emptyMessage}</p>;
+        return <p className='pv-option-list-empty' {...marker}>{emptyMessage}</p>;
     }
 
     return (
-        <div className='pv-option-list' ref={containerRef} data-cratis-component='CheckboxListFilter'>
+        <div className='pv-option-list' ref={containerRef} {...marker}>
             {showSearch && (
                 <div className='pv-filter-group-search pv-option-list-search'>
                     <input

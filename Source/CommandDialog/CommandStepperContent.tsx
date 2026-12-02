@@ -3,7 +3,9 @@
 
 import React, { useId } from 'react';
 import { useCratisComponentsConfig } from '../Common/CratisComponentsProvider';
-import type { StepperCustomizationProps } from './CommandStepper';
+import { describeComponent } from '../configuration/identity/describeComponent';
+import { useComponentPresentation } from '../configuration/identity/useComponentPresentation';
+import type { StepperCustomizationProps, StepperHeaderPosition, StepperOrientation } from './CommandStepper';
 import { CommandStepperList } from './CommandStepperList';
 import { CommandStepperPanels } from './CommandStepperPanels';
 import { CommandStepperNavigation } from './CommandStepperNavigation';
@@ -57,6 +59,12 @@ export interface CommandStepperContentProps extends StepperCustomizationProps {
     onSubmit?: () => void | Promise<void>;
 }
 
+const commandStepperDescriptor = describeComponent<CommandStepperContentProps>('CommandStepper', [
+    { name: 'linear', label: 'Linear', type: 'boolean', description: 'Whether step headers are locked and the user advances with Previous / Next.', defaultValue: true },
+    { name: 'orientation', label: 'Orientation', type: 'enum', values: ['horizontal', 'vertical'] satisfies StepperOrientation[], defaultValue: 'horizontal' },
+    { name: 'headerPosition', label: 'Header position', type: 'enum', values: ['top', 'bottom'] satisfies StepperHeaderPosition[], defaultValue: 'top' },
+]);
+
 /**
  * @internal Renders the visual stepper body — step headers, panels, and the
  * built-in Previous / Next / Submit navigation — without any Arc
@@ -65,32 +73,34 @@ export interface CommandStepperContentProps extends StepperCustomizationProps {
  * **not** re-exported from the `./CommandStepper` or `./CommandDialog`
  * package subpaths and may change shape without a major version bump.
  */
-export const CommandStepperContent = ({
-    activeStep,
-    visitedSteps,
-    children,
-    onActiveStepChange,
-    onVisitedStepsChange,
-    onStepErrorsChange,
-    getFieldError,
-    showNavigation = true,
-    showSubmit = true,
-    nextLabel,
-    previousLabel,
-    okLabel,
-    isBusy = false,
-    isSubmitting = false,
-    disableFieldsWhileSubmitting = false,
-    isSubmitDisabled = false,
-    onSubmit,
-    linear = true,
-    orientation = 'horizontal',
-    headerPosition = 'top',
-    start,
-    end,
-    onChangeStep,
-    pt,
-}: CommandStepperContentProps) => {
+export const CommandStepperContent = (incoming: CommandStepperContentProps) => {
+    const [presented, marker] = useComponentPresentation(commandStepperDescriptor, incoming);
+    const {
+        activeStep,
+        visitedSteps,
+        children,
+        onActiveStepChange,
+        onVisitedStepsChange,
+        onStepErrorsChange,
+        getFieldError,
+        showNavigation = true,
+        showSubmit = true,
+        nextLabel,
+        previousLabel,
+        okLabel,
+        isBusy = false,
+        isSubmitting = false,
+        disableFieldsWhileSubmitting = false,
+        isSubmitDisabled = false,
+        onSubmit,
+        linear = true,
+        orientation = 'horizontal',
+        headerPosition = 'top',
+        start,
+        end,
+        onChangeStep,
+        pt,
+    } = presented;
     const { messages } = useCratisComponentsConfig();
     const stepperId = useId();
     const labels = resolveStepperLabels(messages, { nextLabel, previousLabel, okLabel });
@@ -142,9 +152,7 @@ export const CommandStepperContent = ({
         />
     );
 
-    const [first, second] = headerPosition === 'bottom'
-        ? [stepperPanels, stepperList]
-        : [stepperList, stepperPanels];
+    const [first, second] = headerPosition === 'bottom' ? [stepperPanels, stepperList] : [stepperList, stepperPanels];
 
     return (
         <div
@@ -156,7 +164,7 @@ export const CommandStepperContent = ({
                 {...pt?.root}
                 className={joinClassNames('cratis-command-stepper__root', pt?.root?.className)}
                 data-cratis-part='root'
-                data-cratis-component='CommandStepper'
+                {...marker}
                 data-part='root'
                 data-value={currentStep}
                 data-orientation={orientation}
