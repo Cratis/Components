@@ -12,6 +12,7 @@ import type { NumberInputParts } from './NumberInputParts';
 import { partAttributes } from './numberInputAttributes';
 import { semanticValue } from './numberInputValue';
 import { useNumberInputState } from './useNumberInputState';
+import { RegionalNumberField } from './RegionalNumberField';
 import { renderNumberInputControl } from './renderNumberInputControl';
 import { renderNumberInputDescription, renderNumberInputError } from './renderNumberInputMessage';
 import { describeComponent } from '../configuration/identity/describeComponent';
@@ -29,8 +30,10 @@ export interface NumberInputProps {
      * When the semantic value changes, `onChange` runs before `onCommit`.
      */
     onCommit?: (value: number | null, reason: NumberInputCommitReason) => void;
-    /** BCP 47 locale override. Defaults to the nearest {@link CratisComponentsProvider}. */
+    /** Legacy BCP 47 locale override. Also affects field language when regional formatting is not configured. */
     locale?: string;
+    /** BCP 47 regional override for number formatting and parsing, without changing UI language. */
+    formatLocale?: string;
     /** Enables locale grouping separators. Defaults to `true`. */
     useGrouping?: boolean;
     /** Minimum displayed fraction digits. */
@@ -100,8 +103,10 @@ export const NumberInput = (props: NumberInputProps) => {
         name, min, max, step, disabled = false, readOnly = false, required = false, invalid = false,
         'aria-label': ariaLabel, 'aria-labelledby': ariaLabelledBy, className, pt,
     } = presented;
+    const Field = state.separatesFormatting ? RegionalNumberField : AriaNumberField;
     const field = (
-        <AriaNumberField
+        <Field
+            {...(state.separatesFormatting ? { formatLocale: state.resolvedLocale } : {})}
             {...partAttributes(pt?.root)}
             {...marker}
             id={state.inputId}
@@ -141,7 +146,9 @@ export const NumberInput = (props: NumberInputProps) => {
                     </>
                 );
             }}
-        </AriaNumberField>
+        </Field>
     );
-    return state.resolvedLocale === state.providerLocale ? field : <I18nProvider locale={state.resolvedLocale}>{field}</I18nProvider>;
+    return state.separatesFormatting || state.resolvedLocale === state.providerLocale
+        ? field
+        : <I18nProvider locale={state.resolvedLocale}>{field}</I18nProvider>;
 };

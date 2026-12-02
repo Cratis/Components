@@ -12,6 +12,7 @@ import { asReactAriaButtonProps } from './reactAriaProps';
 import type { DatePickerInputProps } from './DatePickerInput';
 import type { ComponentMarkerAttributes } from '../configuration/identity/ComponentMarkerAttributes';
 import { classNames } from '../ClassNames/classNames';
+import { useFormattingLocale } from '../configuration/useFormattingLocale';
 import { DatePickerDateInput } from './DatePickerDateInput';
 import { DatePickerGroup, DatePickerPlaceholder } from './DatePickerGroup';
 import { DatePickerPopover } from './DatePickerPopover';
@@ -32,6 +33,7 @@ const resolveHourCycle = (hourFormat: DatePickerInputProps['hourFormat']) => {
 export const DatePickerInputImplementation = (props: DatePickerInputProps) => {
     const { value, onChange, onBlur, showButtonBar, isNonModal = false, showIcon = true, showTime, hourFormat, style, pt } = props;
     const [isPickerOpen, setIsPickerOpen] = useState(false);
+    const { formatLocale, uiLocale } = useFormattingLocale(props.formatLocale);
     const overlayEnvironment = unstable_useOverlayEnvironment();
     const {
         'data-cratis-component-id': componentId,
@@ -98,6 +100,8 @@ export const DatePickerInputImplementation = (props: DatePickerInputProps) => {
                                     placeholder={state.effectivePlaceholder}
                                     state={fieldState}
                                     isOpen={isOpen}
+                                    formatLocale={formatLocale}
+                                    uiLocale={uiLocale}
                                 />
                                 <DatePickerPlaceholder
                                     pt={pt}

@@ -85,7 +85,8 @@ The Today and Clear buttons call `onChange` directly; they do not close the popo
 | `showButtonBar` | `boolean` | `false` | Adds Today and Clear actions below the calendar. |
 | `isNonModal` | `boolean` | `false` | Allows the first outside click to reach another control while dismissing the calendar popover. |
 | `showTime` | `boolean` | `false` | Adds hour and minute segments. |
-| `hourFormat` | `'12' \| '24'` | Locale | Hour cycle for the time segments. Omit it to use the locale's hour cycle. |
+| `formatLocale` | `string` | Provider formatting locale or UI locale | Overrides segment formatting and numeric entry without changing calendar language. |
+| `hourFormat` | `'12' \| '24'` | Locale | Hour cycle for the time segments. Omit it to use the formatting locale's hour cycle. |
 | `minDate` / `maxDate` | `Date` | Unbounded | Earliest and latest selectable date for the calendar and the Today action. |
 | `openCalendarLabel` | `string` | Provider message or `Open calendar` | Accessible name of the calendar trigger, combined with the field label. |
 | `todayLabel` / `clearLabel` | `string` | Provider message | Per-instance labels for the Today and Clear actions. |
@@ -115,7 +116,7 @@ In non-modal mode, surrounding content remains available to assistive technology
 
 ## Locale and labels
 
-The locale comes from the nearest `CratisComponentsProvider` (`value.locale`, default `en-US`; an invalid locale also falls back to `en-US`). It decides segment order, separators, the calendar system and the default hour cycle. There is no per-instance locale prop.
+The calendar popover uses the nearest `CratisComponentsProvider` UI locale (`value.locale`, default `en-US`). The date input uses the field's `formatLocale` prop, then `value.formatLocale`, then the UI locale. That formatting locale controls segment order, separators, digits, the input calendar system, and the default hour cycle. It does not change the `Date | null` contract or its local time-zone conversion. For example, `{ locale: 'en-US', formatLocale: 'nb-NO' }` shows day before month in the field while the calendar month and weekday names remain English. See [Regional formatting](formatting.md).
 
 Components-owned text comes from `messages.datePicker`:
 

@@ -49,6 +49,7 @@ For value controls, your component supplies the current value and handles change
 | You want to… | Use | Reference |
 | --- | --- | --- |
 | Pass an icon as a React node or icon-font class | `Icon`, `IconDisplay` | [Icon](icon.md) |
+| Format date-only values, instants, or numbers in a selected region | `Formatting` (separate subpath) | [Regional formatting](formatting.md) |
 | Set the locale, owned labels, icons, or the app-wide toaster | `CratisComponentsProvider` | [CratisComponentsProvider](cratis-components-provider.md) |
 | Isolate a section's render failure and offer a user-triggered retry | `ErrorBoundary` | [ErrorBoundary](error-boundary.md) |
 

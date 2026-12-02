@@ -131,6 +131,10 @@
             "import": "./dist/esm/Filter/index.js"
         },
         "./Filter/styles": "./dist/esm/styles.Filter.css",
+        "./Formatting": {
+            "types": "./dist/esm/Formatting/index.d.ts",
+            "import": "./dist/esm/Formatting/index.js"
+        },
         "./FloatingToolbar": {
             "types": "./dist/esm/FloatingToolbar/index.d.ts",
             "import": "./dist/esm/FloatingToolbar/index.js"
@@ -328,6 +332,7 @@
         "react-aria": "3.52.1",
         "react-aria-components": "1.21.1",
         "react-icons": "5.7.0",
+        "react-stately": "3.50.0",
         "ts-deepmerge": "8.0.0"
     },
     "devDependencies": {

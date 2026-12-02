@@ -79,6 +79,8 @@ export interface DatePickerInputPassThrough {
 
 /** Props for {@link DatePickerInput}. */
 export interface DatePickerInputProps {
+    /** BCP 47 regional override for the date input, without changing calendar language. */
+    formatLocale?: string;
     /** Controlled JavaScript date value. */
     value: Date | null;
     /** Invoked with the selected JavaScript date or `null` and optional change-origin metadata. */
