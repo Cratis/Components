@@ -2,19 +2,10 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 import { useId, useMemo, type KeyboardEvent } from 'react';
-import { useLocale } from 'react-aria-components/I18nProvider';
+import { useFormattingLocale } from '../configuration/useFormattingLocale';
 import { NumberInputCommitReason } from './NumberInputCommitReason';
 import type { NumberInputProps } from './NumberInputProps';
 import { useControlledNumberValue } from './useControlledNumberValue';
-
-const validLocale = (candidate: string | undefined, fallback: string): string => {
-    if (!candidate) return fallback;
-    try {
-        return new Intl.Locale(candidate).toString();
-    } catch {
-        return fallback;
-    }
-};
 
 const descriptionIds = (inputId: string, props: NumberInputProps) => {
     const { prefix, suffix, description, invalid = false, errorMessage, 'aria-describedby': ariaDescribedBy } = props;
@@ -28,9 +19,8 @@ const descriptionIds = (inputId: string, props: NumberInputProps) => {
 
 export const useNumberInputState = (props: NumberInputProps) => {
     const generatedId = useId();
-    const { locale: providerLocale } = useLocale();
-    const { locale, id, useGrouping = true, minimumFractionDigits, maximumFractionDigits, onCommit } = props;
-    const resolvedLocale = validLocale(locale, providerLocale);
+    const { locale, formatLocale, id, useGrouping = true, minimumFractionDigits, maximumFractionDigits, onCommit } = props;
+    const { uiLocale: providerLocale, formatLocale: resolvedLocale, separatesFormatting } = useFormattingLocale(formatLocale, locale);
     const inputId = id ?? `cratis-number-input-${generatedId}`;
     const formatOptions = useMemo(
         () => ({ useGrouping, minimumFractionDigits, maximumFractionDigits }),
@@ -57,6 +47,7 @@ export const useNumberInputState = (props: NumberInputProps) => {
         inputId,
         resolvedLocale,
         providerLocale,
+        separatesFormatting,
         displayedFormatOptions,
         scheduleCommit,
         handleKeyDown,

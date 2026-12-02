@@ -10,6 +10,8 @@
   href: combobox.md
 - name: DatePickerInput
   href: date-picker-input.md
+- name: Regional formatting
+  href: formatting.md
 - name: Collection controls
   href: collection-controls.md
 - name: Icon

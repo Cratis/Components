@@ -497,6 +497,7 @@ __metadata:
     react-aria-components: "npm:1.21.1"
     react-dom: "npm:19.3.0"
     react-icons: "npm:5.7.0"
+    react-stately: "npm:3.50.0"
     ts-deepmerge: "npm:8.0.0"
   peerDependencies:
     "@cratis/arc": ">=20.3.1 <26"

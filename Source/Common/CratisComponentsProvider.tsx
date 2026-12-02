@@ -256,8 +256,10 @@ export interface CratisComponentsRouter {
 export interface CratisComponentsConfig {
     /** Optional client-side router. Omit to retain native or inherited routing behavior. */
     router?: CratisComponentsRouter;
-    /** BCP 47 locale used by React Aria for dates, numbers, and interaction announcements. */
+    /** BCP 47 locale used by React Aria for UI language and interaction announcements. */
     locale?: string;
+    /** BCP 47 regional locale for date and number formatting. Defaults to the UI locale. */
+    formatLocale?: string;
     /** Cratis-owned labels not supplied by the platform's internationalization APIs. */
     messages?: CratisComponentsMessages;
     /** Cratis-owned icon vocabulary replacing the built-in glyphs the library draws. */

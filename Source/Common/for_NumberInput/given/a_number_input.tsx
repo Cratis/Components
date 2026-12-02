@@ -23,6 +23,7 @@ interface NumberInputFixtureOptions extends Omit<
 > {
     initialValue: number | null;
     providerLocale?: string;
+    providerFormatLocale?: string;
     acceptChanges?: boolean;
     insideForm?: boolean;
 }
@@ -41,6 +42,7 @@ export const mountNumberInput = async (
     const {
         initialValue,
         providerLocale = 'en-US',
+        providerFormatLocale,
         acceptChanges = true,
         insideForm = false,
         ...props
@@ -63,7 +65,7 @@ export const mountNumberInput = async (
             />
         );
         return (
-            <CratisComponentsProvider value={{ locale: providerLocale }}>
+            <CratisComponentsProvider value={{ locale: providerLocale, formatLocale: providerFormatLocale }}>
                 {insideForm ? <form>{control}</form> : control}
             </CratisComponentsProvider>
         );

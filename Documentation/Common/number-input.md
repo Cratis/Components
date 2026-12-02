@@ -40,16 +40,16 @@ export const SampleQuantity = () => {
 };
 ```
 
-The nearest `CratisComponentsProvider` supplies the BCP 47 locale. The optional `locale` prop overrides it for one control. An invalid override falls back to the provider locale.
+For formatting and parsing, `NumberInput` uses the first valid locale from its `formatLocale` prop, its legacy `locale` prop, provider `formatLocale`, and the provider UI locale. Using `formatLocale` on the field or provider leaves the UI language (including stepper announcements) unchanged. When neither is set, the legacy `locale` prop still overrides both formatting and the control's language. See [Regional formatting](formatting.md).
 
 ```tsx
-<CratisComponentsProvider value={{ locale: 'nb-NO' }}>
+<CratisComponentsProvider value={{ locale: 'en-US', formatLocale: 'nb-NO' }}>
     <NumberInput value={1234.5} onChange={setValue} aria-label='Amount' />
     <NumberInput
         value={1234.5}
         onChange={setValue}
         aria-label='American amount'
-        locale='en-US'
+        formatLocale='en-US'
     />
 </CratisComponentsProvider>
 ```
@@ -86,7 +86,8 @@ Provide an accessible name through `aria-label` or `aria-labelledby`. When a vis
 | `value`                             | `number \| null`                  | Required        | Controlled finite value; non-finite runtime values render empty.             |
 | `onChange`                          | `(value: number \| null) => void` | Required        | Receives accepted semantic changes only.                                     |
 | `onCommit`                          | `(value, reason) => void`         | —               | Receives `Blur`, `Enter`, `Paste`, or `Step` after the change callback.      |
-| `locale`                            | `string`                          | Provider locale | BCP 47 locale override.                                                      |
+| `formatLocale`                      | `string`                          | Provider setting | BCP 47 number-formatting override.                                          |
+| `locale`                            | `string`                          | Provider locale | Legacy BCP 47 locale override.                                               |
 | `useGrouping`                       | `boolean`                         | `true`          | Enables the locale grouping separator.                                       |
 | `minimumFractionDigits`             | `number`                          | Locale default  | Minimum displayed fraction digits.                                           |
 | `maximumFractionDigits`             | `number`                          | Locale default  | Maximum fraction digits retained on commit and shown in the formatted value. |

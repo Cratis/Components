@@ -35,7 +35,7 @@
  *
  * One `CratisComponentsProvider` (imported from the package root) wraps a `Dialog`
  * (`./Dialogs`), a `Dropdown` (`./Dropdown`), a `DataTableCore` (`./DataTables`), and a
- * `TimeMachine` (`./TimeMachine`) - four separately bundled subpath modules - with
+ * `TimeMachine` (`./TimeMachine`), and a `useFormatting` consumer - with
  * sentinel `messages` unique to this run and a non-English `locale`. The rendered server
  * markup is asserted to contain every sentinel label/locale-formatted value, proving the
  * same context instances actually reach all four subpaths.
@@ -92,7 +92,7 @@ process.once('exit', cleanup);
 console.log(`Packing ${pkg.name}@${pkg.version} ...`);
 const { entries: packedEntries } = packArtifact(packageDir, scratchRoot);
 
-// Every subpath exercised here (Dialogs, Dropdown, DataTables, TimeMachine) is
+// Every subpath exercised here is
 // non-spatial, so pixi.js is withheld the same way verify-no-pixi-consumer.mjs does - this
 // fixture only needs the mandatory peers.
 buildScratchNodeModules({
@@ -138,8 +138,8 @@ if (result.status !== 0) {
 }
 
 console.log(
-    '\nRoot provider configuration (messages + locale) reaches Dialog, Dropdown, DataTableCore, ' +
-        'and TimeMachine, each imported from its own separately built subpath, in server-rendered markup.',
+    '\nRoot provider configuration (messages + locales) reaches Dialog, Dropdown, DataTableCore, ' +
+        'TimeMachine, and Formatting, each imported from its own separately built subpath, in server-rendered markup.',
 );
 
 /** Builds the child probe's source: a react-dom/server render and label/markup assertions. */
@@ -153,6 +153,7 @@ import { DialogButtons } from '@cratis/arc.react/dialogs';
 import { Dropdown } from '${packageName}/Dropdown';
 import { DataTableCore, Column } from '${packageName}/DataTables';
 import { TimeMachine } from '${packageName}/TimeMachine';
+import { useFormatting } from '${packageName}/Formatting';
 
 const nonce = ${JSON.stringify(nonce)};
 const sentinelMessages = {
@@ -164,6 +165,8 @@ const sentinelMessages = {
     },
 };
 const LOCALE = 'nb-NO';
+const FORMAT_LOCALE = 'de-DE';
+const Amount = () => h('output', null, useFormatting().formatNumber(1234.5));
 const versionTimestamp = new Date(Date.UTC(2024, 0, 15, 10, 30));
 const nbFormatted = new Intl.DateTimeFormat(LOCALE, { month: 'short', day: 'numeric', year: 'numeric' }).format(versionTimestamp);
 const enFormatted = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(versionTimestamp);
@@ -171,7 +174,7 @@ const enFormatted = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'num
 const markup = renderToStaticMarkup(
     h(
         CratisComponentsProvider,
-        { value: { locale: LOCALE, messages: sentinelMessages } },
+        { value: { locale: LOCALE, formatLocale: FORMAT_LOCALE, messages: sentinelMessages } },
         h(Dialog, { title: 'Identity dialog', buttons: DialogButtons.OkCancel }, 'Body'),
         h(Dropdown, { filter: true, options: [{ label: 'A', value: 'a' }] }),
         h(
@@ -179,6 +182,7 @@ const markup = renderToStaticMarkup(
             { data: [{ id: '1', name: 'Row' }], dataKey: 'id', emptyMessage: 'No rows', globalFilterFields: ['name'] },
             h(Column, { field: 'name', header: 'Name' }),
         ),
+        h(Amount),
         h(TimeMachine, {
             versions: [{ id: 'v1', timestamp: versionTimestamp, label: 'v1', content: h('div', null, 'v1') }],
         }),
@@ -201,6 +205,8 @@ contains("Dropdown (./Dropdown) resolves the root provider's show-options label"
 contains("DataTableCore (./DataTables) resolves the root provider's search placeholder", \`IDENTITY-search-placeholder-\${nonce}\`);
 contains("DataTableCore (./DataTables) resolves the root provider's search aria-label", \`IDENTITY-search-aria-\${nonce}\`);
 
+contains("Formatting (./Formatting) resolves the root provider's regional locale", '<output>1.234,5</output>');
+
 if (nbFormatted === enFormatted) {
     console.error('  FAIL - locale fixture is not distinguishing (nb-NO and en-US formatted the same) - fix the fixture date');
     failures.push('locale fixture distinguishes nb-NO from en-US');
@@ -215,6 +221,6 @@ if (failures.length > 0) {
     console.error('\\n' + failures.length + ' identity assertion(s) failed.');
     process.exit(1);
 }
-console.log('\\nAll 4 subpath consumers reflect the root provider configuration in server-rendered markup.');
+console.log('\\nAll 5 subpath consumers reflect the root provider configuration in server-rendered markup.');
 `;
 }
