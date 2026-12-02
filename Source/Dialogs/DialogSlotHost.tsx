@@ -2,11 +2,12 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 import { DialogButtons, DialogResult } from '@cratis/arc.react/dialogs';
-import { createContext, createElement, use, useEffect, useId, useMemo, useState, type ComponentType } from 'react';
+import { createContext, createElement, use, useEffect, useId, useLayoutEffect, useMemo, useState, type ComponentType } from 'react';
 import { useCratisComponentsConfig } from '../Common/CratisComponentsProvider';
 import { useCratisIcon } from '../configuration/useCratisIcon';
 import { DIALOG_ZINDEX_TOKEN } from '../renderer/dialogStack';
 import { DialogStackContext, OverlayHostContext } from '../renderer/DialogStackContext';
+import { unstable_useOverlayEnvironment } from '../renderer/RendererContext';
 import { OverlayContainerScope, useOverlayContainer } from '../renderer/OverlayContainerScope';
 import type { DialogProps } from './Dialog';
 import { dismissalFor, resolveInitialFocus } from './dialogBehavior';
@@ -61,6 +62,44 @@ interface DismissGuard {
 const mayDismiss = ({ visible, isBusy, dismissal }: DismissGuard, source: CratisDialogDismissSource) =>
     visible && !isBusy && dismissal[source];
 
+// The container the dialog inherits from its surroundings (read outside this dialog's own overlay
+// scope). It is resolved after commit, never during render or SSR, and the state holds the element
+// itself, so a new environment that yields the same element changes nothing for the adapter.
+// `null` until resolved, which keeps a portaling adapter deferred rather than on the body.
+const useInheritedOverlayContainer = (visible: boolean) => {
+    const environment = unstable_useOverlayEnvironment();
+    const [container, setContainer] = useState<HTMLElement | null>(null);
+    const [openedFor, setOpenedFor] = useState(visible);
+    // Every opening resolves afresh: the element of an earlier opening may have been replaced since,
+    // so the adapter stays deferred for the commit in which the dialog opens.
+    if (visible !== openedFor) {
+        setOpenedFor(visible);
+        if (visible) setContainer(null);
+    }
+    // A closed dialog keeps its element, so it can finish closing where it opened. While open, a
+    // different element is adopted through a deferred commit, so the adapter mounts anew in it
+    // rather than moving an open modal between containers.
+    useLayoutEffect(() => {
+        if (!visible) return;
+        const next = environment.getContainer();
+        setContainer((current) => (current === null || current === next ? next : null));
+    }, [environment, visible, container]);
+    // A stable external resolver can point to a ref attached by a different subtree's later commit.
+    // Watch for that attachment only while the dialog is open and its container is missing.
+    useLayoutEffect(() => {
+        if (!visible || container !== null) return;
+        const observer = new MutationObserver(() => {
+            const attached = environment.getContainer();
+            if (!attached) return;
+            observer.disconnect();
+            setContainer(attached);
+        });
+        observer.observe(document, { childList: true, subtree: true });
+        return () => observer.disconnect();
+    }, [environment, visible, container]);
+    return container;
+};
+
 /**
  * Builds the Components-owned host of one adapter-rendered dialog: its stack tier, the dialog
  * result flow, the footer and header actions, initial focus and the refused-confirmation
@@ -82,6 +121,7 @@ export const useDialogHost = (props: DialogProps) => {
     const dismissal = { outside: allowsOutsideDismissal, escape: allowsEscapeDismissal, closeButton: showsCloseButton };
     const zIndex = useDialogZIndex(visible) ?? DIALOG_ZINDEX_TOKEN;
     const overlayContainer = useOverlayContainer(visible);
+    const portalContainer = useInheritedOverlayContainer(visible);
     const { titleRef, confirmRef, cancelRef, announcement, onRefused } = useDialogFocus({
         visible,
         isBusy,
@@ -95,6 +135,7 @@ export const useDialogHost = (props: DialogProps) => {
         id,
         zIndex,
         dismissal,
+        portalContainer,
         closeAriaLabel: labels.closeAria,
         closeIcon: icon('close', '×', props.closeIcon),
         subtitleId,

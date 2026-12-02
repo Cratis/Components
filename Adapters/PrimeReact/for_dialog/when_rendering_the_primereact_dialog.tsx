@@ -2,7 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 import { expect } from 'chai';
-import { act, createElement, type ReactNode } from 'react';
+import { act, createElement, useState, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { PrimeReactContext, defaultConfigProps } from '@primereact/core/config';
 import { LocaleProvider } from '@primereact/core/locale';
@@ -14,17 +14,22 @@ import { DialogResult } from '@cratis/arc.react/dialogs';
 import { CratisComponentsProvider } from '@cratis/components';
 import { Dialog, type DialogProps } from '@cratis/components/Dialogs';
 import { primeReactUiLibrary } from '../src/index.js';
+import { PrimeDialogSlot } from '../src/dialog.js';
 
 // SAFETY: The fixture needs only the documented PrimeReact configuration values, so the real license manager is not invoked.
 const primeReactFixtureConfig = Object.freeze({ ...defaultConfigProps });
 
-const application = (children: ReactNode) => (
+type ContainerResolver = () => HTMLElement | null;
+
+// A resolver gets a new overlay environment on every render; an environment object is passed through as is.
+const application = (children: ReactNode, overlay?: ContainerResolver | { getContainer: ContainerResolver }) => (
     <PrimeReactContext.Provider value={primeReactFixtureConfig}>
         <LocaleProvider lang='en'>
             <PassThroughProvider mergeSections mergeProps>
                 <PrimeThemeProvider preset={Aura}>
                     <CratisComponentsProvider
                         library={primeReactUiLibrary}
+                        overlayEnvironment={typeof overlay === 'function' ? { getContainer: overlay } : overlay}
                         rendererSetup={{ 'cratis-primereact.license-configured': true }}
                     >
                         {children}
@@ -38,14 +43,14 @@ const application = (children: ReactNode) => (
 let root: Root | undefined;
 let container: HTMLElement | undefined;
 
-const render = async (props: Partial<DialogProps>) => {
+const render = async (props: Partial<DialogProps>, getContainer?: () => HTMLElement | null) => {
     const dialogProps: DialogProps = { title: 'Edit account', children: 'Dialog body', ...props };
     container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);
     await act(async () => {
         root?.render(
-            application(createElement(Dialog, dialogProps)),
+            application(createElement(Dialog, dialogProps), getContainer),
         );
     });
 };
@@ -187,5 +192,146 @@ describe('when the PrimeReact dialog is idle', () => {
         const style = dialog()?.style;
         expect(style?.transform).to.equal('none');
         expect(style?.willChange).to.equal('auto');
+    });
+});
+
+describe('when the PrimeReact dialog has a configured overlay container', () => {
+    const makeHost = () => document.body.appendChild(document.createElement('div'));
+
+    it('should mount the dialog inside the configured container', async () => {
+        const host = makeHost();
+        await render({}, () => host);
+
+        expect(host.contains(dialog())).to.equal(true);
+        host.remove();
+    });
+
+    it('should defer mounting instead of using the body while the container is unavailable', async () => {
+        await render({}, () => null);
+
+        expect(dialog()).to.equal(null);
+    });
+});
+
+describe('when the PrimeReact dialog closes in the configured container', () => {
+    it('should return focus to the element that opened it', async () => {
+        const host = document.body.appendChild(document.createElement('div'));
+        const opener = document.body.appendChild(document.createElement('button'));
+        opener.focus();
+        const app = (visible: boolean) =>
+            application(createElement(Dialog, { title: 'Edit account', children: 'Dialog body', visible }), () => host);
+        container = document.body.appendChild(document.createElement('div'));
+        root = createRoot(container);
+        await act(async () => root?.render(app(true)));
+        expect(document.activeElement).not.to.equal(opener);
+
+        await act(async () => root?.render(app(false)));
+
+        expect(document.activeElement).to.equal(opener);
+        host.remove();
+        opener.remove();
+    });
+});
+
+describe('when the portal container registers after the PrimeReact dialog commits', () => {
+    it('should mount the dialog without rerendering the application', async () => {
+        let attached: HTMLElement | null = null;
+        const Target = () => {
+            const [show, setShow] = useState(false);
+            return (
+                <div>
+                    <button onClick={() => setShow(true)}>Attach</button>
+                    {show && <div data-deferred-host='' ref={(element) => { attached = element; }} />}
+                </div>
+            );
+        };
+        container = document.body.appendChild(document.createElement('div'));
+        root = createRoot(container);
+        await act(async () => root?.render(application(
+            <>
+                <Target />
+                <Dialog title='Edit account'>Dialog body</Dialog>
+            </>,
+            () => attached,
+        )));
+        expect(dialog()).to.equal(null);
+
+        await act(async () => container?.querySelector('button')?.click());
+
+        expect(dialog()).not.to.equal(null);
+        expect(document.querySelector('[data-deferred-host]')?.contains(dialog())).to.equal(true);
+    });
+});
+
+describe('when the configured overlay container is replaced while the PrimeReact dialog is closed', () => {
+    it('should mount the next opening inside the new container', async () => {
+        const first = document.body.appendChild(document.createElement('div'));
+        const second = document.createElement('div');
+        let target = first;
+        const environment = { getContainer: () => target };
+        const app = (visible: boolean) =>
+            application(<Dialog title='Edit account' visible={visible}>Dialog body</Dialog>, environment);
+        container = document.body.appendChild(document.createElement('div'));
+        root = createRoot(container);
+        await act(async () => root?.render(app(true)));
+        expect(first.contains(dialog())).to.equal(true);
+        await act(async () => root?.render(app(false)));
+        first.replaceWith(second);
+        target = second;
+
+        await act(async () => root?.render(app(true)));
+
+        expect(dialog()).not.to.equal(null);
+        expect(second.contains(dialog())).to.equal(true);
+        second.remove();
+    });
+});
+
+describe('when a new overlay environment resolves the container the PrimeReact dialog is open in', () => {
+    it('should keep the mounted dialog and what was typed into it', async () => {
+        const host = document.body.appendChild(document.createElement('div'));
+        const app = () =>
+            application(<Dialog title='Edit account'><input aria-label='Name' /></Dialog>, () => host);
+        container = document.body.appendChild(document.createElement('div'));
+        root = createRoot(container);
+        await act(async () => root?.render(app()));
+        const mounted = dialog();
+        const input = mounted?.querySelector('input') as HTMLInputElement;
+        input.value = 'typed';
+
+        await act(async () => root?.render(app()));
+
+        expect(dialog()).to.equal(mounted);
+        expect(dialog()?.querySelector('input')).to.equal(input);
+        expect(input.value).to.equal('typed');
+        host.remove();
+    });
+});
+
+describe('when a host predates the portal container field', () => {
+    it('should still mount the dialog', async () => {
+        const legacyHost = {
+            id: 'legacy',
+            zIndex: '1',
+            dismissal: { outside: true, escape: true, closeButton: true },
+            closeAriaLabel: 'Close',
+            closeIcon: '×',
+            subtitleId: 'legacy-subtitle',
+            hasSubtitle: false,
+            titleRef: { current: null },
+            content: 'Legacy body',
+            headerActions: null,
+            footer: null,
+            liveRegion: null,
+            dismiss: () => undefined,
+            registerOverlayContainer: () => undefined,
+        };
+        container = document.body.appendChild(document.createElement('div'));
+        root = createRoot(container);
+        await act(async () => {
+            root?.render(application(createElement(PrimeDialogSlot, { title: 'Legacy', host: legacyHost, children: null })));
+        });
+
+        expect(dialog()).not.to.equal(null);
     });
 });
