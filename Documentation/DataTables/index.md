@@ -21,6 +21,25 @@ All three tables render rows through `DataTableCore` and use `Column` to describ
 
 `DataTableCore` accepts a `status` from `DataTableStatus` (`Ready`, `Loading`, `Failed`, or `Unauthorized`); it defaults to `Ready`. Import `DataTableStatus` from `@cratis/components/DataTables`. For a loading table with no rows, it renders a status row; with rows, it retains them and marks the table busy. Failed or unauthorized states render an alert row. Override the text with `loadingMessage`, `failureMessage`, and `unauthorizedMessage` or configure `CratisComponentsProvider`'s `messages.dataTable`.
 
+When you run an Arc query yourself and pass its rows to `DataTableCore`, derive `status` from the query result with `resolveDataTableStatus`, the same mapping the query tables use. An unauthorized result maps to `Unauthorized`, exceptions or invalid arguments to `Failed`, a query still performing or not yet ready to `Loading`, and any other unsuccessful result to `Failed`:
+
+```tsx
+import { Column, DataTableCore, resolveDataTableStatus } from '@cratis/components/DataTables';
+import { AllTickets } from './AllTickets';
+
+export function Tickets() {
+    const [tickets] = AllTickets.use();
+
+    return (
+        <DataTableCore data={tickets.data} dataKey='id' status={resolveDataTableStatus(tickets)}>
+            <Column field='title' header='Title' />
+        </DataTableCore>
+    );
+}
+```
+
+The function accepts any object with the Arc query result flags; the `QueryStatusFlags` type describes them.
+
 When a search or column filter is active and no rows are shown, the table renders `filteredEmptyMessage` instead of `emptyMessage`. The default says only the loaded page was searched, or is neutral when `rowProcessing` is `None` because the server applies the search.
 
 `DataTableCore` keeps its own sort, column filters, and search text unless you control them. Pass `sort` with `onSortChange`, `filters` with `onFilter`, and `globalFilter` with `onGlobalFilterChange` to own that state, for example to persist it or to send it to the server. `sort={null}` means not sorted; leaving a prop undefined lets the table keep that piece of state itself, and the change callbacks report every change either way. Import `DataTableSort`, `DataTableSortDirection`, and `DataTableRowProcessing` from `@cratis/components/DataTables`.
