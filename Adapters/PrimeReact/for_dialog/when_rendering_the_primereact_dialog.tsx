@@ -233,6 +233,34 @@ describe('when the PrimeReact dialog closes in the configured container', () => 
     });
 });
 
+describe('when the portal container changes while the PrimeReact dialog is open', () => {
+    it('should not return focus to the element that opened it', async () => {
+        const first = document.body.appendChild(document.createElement('div'));
+        const second = document.body.appendChild(document.createElement('div'));
+        const opener = document.body.appendChild(document.createElement('button'));
+        opener.focus();
+        let target: HTMLElement | null = first;
+        const app = () =>
+            application(<Dialog title='Edit account'><input aria-label='Name' /></Dialog>, { getContainer: () => target });
+        container = document.body.appendChild(document.createElement('div'));
+        root = createRoot(container);
+        await act(async () => root?.render(app()));
+        expect(document.activeElement).not.to.equal(opener);
+
+        target = null;
+        await act(async () => root?.render(app()));
+        expect(document.activeElement).not.to.equal(opener);
+        target = second;
+        await act(async () => root?.render(app()));
+
+        expect(second.contains(dialog())).to.equal(true);
+        expect(document.activeElement).not.to.equal(opener);
+        first.remove();
+        second.remove();
+        opener.remove();
+    });
+});
+
 describe('when the portal container registers after the PrimeReact dialog commits', () => {
     it('should mount the dialog without rerendering the application', async () => {
         let attached: HTMLElement | null = null;

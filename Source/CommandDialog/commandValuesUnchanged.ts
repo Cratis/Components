@@ -25,3 +25,28 @@ export const commandValuesUnchanged = (command: object, snapshot: Record<string,
     return descriptors.length === Object.keys(snapshot).length &&
         descriptors.every(({ name }) => Object.hasOwn(snapshot, name) && snapshot[name] === serializeProperty(name, values[name]));
 };
+
+const copyValue = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(copyValue);
+    if (value instanceof Date) return new Date(value.getTime());
+    if (value !== null && typeof value === 'object') {
+        const prototype = Object.getPrototypeOf(value);
+        if (prototype === Object.prototype || prototype === null) {
+            return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, copyValue(entry)]));
+        }
+    }
+    // Class instances (a Guid, a concept) keep their type and are shared; copying them structurally would strip it.
+    return value;
+};
+
+/**
+ * A detached copy of the command values, keeping the command's prototype, so a transform can change
+ * its argument freely. Arrays, plain objects and dates are deep-copied; every other value, such as a
+ * class instance, is shared because a structural copy would lose its type.
+ */
+export const createCommandDraft = <TCommand extends object>(command: TCommand): TCommand => {
+    const draft = Object.assign(Object.create(Object.getPrototypeOf(command)), command) as Record<string, unknown>;
+    const names = (command as unknown as { propertyDescriptors?: { name: string }[] }).propertyDescriptors ?? [];
+    for (const { name } of names) draft[name] = copyValue((command as Record<string, unknown>)[name]);
+    return draft as TCommand;
+};

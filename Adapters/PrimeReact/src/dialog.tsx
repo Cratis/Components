@@ -166,7 +166,8 @@ export const PrimeDialogSlot = ({
     const canPortal = useCanPortal();
     const container = host.portalContainer;
     const mounted = useMountedAfterEffect();
-    useReturnFocusToOpener(visible && container != null);
+    // Tied to `visible` alone: a container swap while open is not a close, so it must not send focus to the opener.
+    useReturnFocusToOpener(visible);
     useEscapeFromAnywhere(visible, () => host.dismiss('escape'));
     const backdropPress = outsidePress(host);
     const positionerPress = outsidePress(host);

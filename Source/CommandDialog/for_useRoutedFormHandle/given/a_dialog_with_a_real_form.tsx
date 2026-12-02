@@ -7,6 +7,7 @@ import { vi } from 'vitest';
 import sinon from 'sinon';
 import { Command, type ICommandResult } from '@cratis/arc/commands';
 import { PropertyDescriptor } from '@cratis/arc/reflection';
+import { Guid } from '@cratis/fundamentals';
 import { useCommandFormContext, type CommandFormContextValue, type CommandFormHandle } from '@cratis/arc.react/commands';
 import { CommandDialog } from '../../CommandDialog';
 import { StepperCommandDialog } from '../../StepperCommandDialog';
@@ -32,6 +33,12 @@ export class SampleCommand extends Command {
     constructor() { super(Object, false); }
 }
 
+/** A command with a class-valued property, whose type must survive a transform that returns its argument. */
+export class IdentifiedCommand extends SampleCommand {
+    readonly propertyDescriptors = [new PropertyDescriptor('code', String, true), new PropertyDescriptor('id', Guid, true)];
+    id: Guid = Guid.parse('11111111-2222-3333-4444-555555555555');
+}
+
 const successfulResponse = () => new Response(JSON.stringify({
     correlationId: '00000000-0000-0000-0000-000000000000',
     isSuccess: true,
@@ -49,6 +56,7 @@ interface Callbacks {
     onFailed: (result: ICommandResult<object>) => void;
     onValidationFailure: (results: ICommandResult<object>['validationResults']) => void;
     onBeforeExecute?: (values: SampleCommand) => SampleCommand;
+    command?: new () => SampleCommand;
 }
 
 function Probe({ capture }: { capture: (context: CommandFormContextValue<SampleCommand>) => void }) {
@@ -60,9 +68,9 @@ function Probe({ capture }: { capture: (context: CommandFormContextValue<SampleC
 /** Both command dialogs, so every routed-handle behavior is specified for each of them. */
 export const dialogs = [
     ['CommandDialog', (callbacks: Callbacks, probe: React.ReactNode) =>
-        <CommandDialog<SampleCommand> command={SampleCommand} title='Example' {...callbacks}>{probe}</CommandDialog>],
+        <CommandDialog<SampleCommand> {...callbacks} command={callbacks.command ?? SampleCommand} title='Example'>{probe}</CommandDialog>],
     ['StepperCommandDialog', (callbacks: Callbacks, probe: React.ReactNode) =>
-        <StepperCommandDialog<SampleCommand> command={SampleCommand} title='Example' {...callbacks}>
+        <StepperCommandDialog<SampleCommand> {...callbacks} command={callbacks.command ?? SampleCommand} title='Example'>
             <StepperPanel header='Only Step'>{probe}</StepperPanel>
         </StepperCommandDialog>],
 ] as const;
@@ -100,8 +108,8 @@ export class a_dialog_with_a_real_form {
         });
     }
 
-    async render(dialog: (typeof dialogs)[number][1], onBeforeExecute?: (values: SampleCommand) => SampleCommand) {
-        const callbacks = { formRef: this.formRef, onFailed: this.onFailed, onValidationFailure: this.onValidationFailure, onBeforeExecute };
+    async render(dialog: (typeof dialogs)[number][1], onBeforeExecute?: (values: SampleCommand) => SampleCommand, command?: new () => SampleCommand) {
+        const callbacks = { command, formRef: this.formRef, onFailed: this.onFailed, onValidationFailure: this.onValidationFailure, onBeforeExecute };
         const probe = <Probe capture={(context) => { this.context = context; }} />;
         await act(async () => this.root.render(dialog(callbacks, probe)));
     }

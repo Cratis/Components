@@ -130,7 +130,7 @@ const CommandDialogWrapper = <TCommand extends object, TResponse = object>({
         commandInstance, setCommandValues, onBeforeExecute, confirmBeforeExecute, onException, commandVersion,
         validateCustomFieldErrors,
     );
-    const flight = useDialogFlight();
+    const flight = useDialogFlight(dialogProps.visible);
 
     const bodyRef = React.useRef<HTMLDivElement>(null);
     const refusedValidation = React.useRef<CommandValidationResults>([]);
@@ -180,14 +180,14 @@ const CommandDialogWrapper = <TCommand extends object, TResponse = object>({
     // An imperative execution reserves the dialog exactly as the confirm button does, so it cannot run
     // alongside a dismissal that is still being decided, and it closes the dialog on the same terms.
     const executeThroughDialog = async () => {
-        const release = flight.begin('commit');
-        if (!release) return undefined;
+        const reservation = flight.begin('commit');
+        if (!reservation) return undefined;
         try {
             const { result, close } = await submit();
-            if (close) flight.close(DialogResult.Ok);
+            if (close) reservation.close(DialogResult.Ok);
             return result;
         } finally {
-            release();
+            reservation.release();
         }
     };
     useRoutedFormHandle<TResponse>(formRef, innerFormRef, {

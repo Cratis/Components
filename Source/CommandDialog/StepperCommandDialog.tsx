@@ -267,7 +267,7 @@ const StepperCommandDialogWrapper = <TCommand extends object, TResponse = object
     // A submission and a dismissal reserve the dialog against each other for as long as either is
     // being decided, and a close that settles after its opening has ended is dropped. The outer
     // Dialog shares the same in-flight state for the affordances it owns.
-    const flight = useDialogFlight();
+    const flight = useDialogFlight(visible);
     const handleClose = useDialogClose({ onClose, onConfirm, onCancel }, () => undefined, flight);
 
     // Busy is set before anything is awaited, not just around execute(). `onBeforeExecute` may be
@@ -278,7 +278,7 @@ const StepperCommandDialogWrapper = <TCommand extends object, TResponse = object
     // transform resolves, and the command executes anyway. The `finally` is what releases it, so the
     // flag is cleared on the failure paths and on a transform that throws just as it is on success.
     // Result callbacks run after the submission releases busy.
-    const submit = async () => {
+    const submit = async (opening: { isCurrent: () => boolean }) => {
         const result = await submission.run();
         if (!result) return undefined;
         // The form already published and reported a custom field error caught after the transform.
@@ -298,19 +298,20 @@ const StepperCommandDialogWrapper = <TCommand extends object, TResponse = object
         }
 
         await onSuccess?.(result.response as TResponse);
-        await handleClose(DialogResult.Ok);
+        // The close belongs to the opening that submitted; a newer opening is not closed by it.
+        if (opening.isCurrent()) await handleClose(DialogResult.Ok);
         return result;
     };
 
     // The Submit button and `formRef.execute()` are one path: both reserve the dialog for the whole
     // submission, so neither can run alongside a dismissal that is still being decided.
     const handleSubmit = async () => {
-        const release = flight.begin('commit');
-        if (!release) return undefined;
+        const reservation = flight.begin('commit');
+        if (!reservation) return undefined;
         try {
-            return await submit();
+            return await submit(reservation);
         } finally {
-            release();
+            reservation.release();
         }
     };
     useRoutedFormHandle<TResponse>(formRef, innerFormRef, {
