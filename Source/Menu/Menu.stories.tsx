@@ -86,7 +86,8 @@ export const FormInPanel: Story = {
         await waitFor(() => expect(body.getByRole('dialog', { name: 'Rename' })).toBeInTheDocument());
         const input = body.getByRole('textbox', { name: 'Name' });
         await userEvent.clear(input);
-        await userEvent.type(input, 'Annual report{Enter}');
+        await userEvent.type(input, 'Annual report');
+        await userEvent.click(body.getByRole('button', { name: 'Save' }));
         await waitFor(() => expect(body.queryByRole('dialog')).toBeNull());
         await expect(canvas.getByText('Annual report')).toBeInTheDocument();
     },

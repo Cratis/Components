@@ -3,7 +3,6 @@
 
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import type { AnchoredAlign, AnchoredSide } from '../Anchoring/computeAnchoredPlacement';
 import { useAnchoredPosition } from '../Anchoring/useAnchoredPosition';
 import { useFocusReturn } from '../Anchoring/useFocusReturn';
 import { useOutsidePress } from '../Anchoring/useOutsidePress';
@@ -11,6 +10,7 @@ import { usePortalTarget } from '../Anchoring/usePortalTarget';
 import { useNearestDialogZIndex } from '../renderer/DialogStackContext';
 import { OVERLAY_OFFSET, zIndexAboveDialog } from '../renderer/dialogStack';
 import { MenuContext, type CloseMenu } from './MenuContext';
+import type { MenuAlign, MenuSide } from './MenuPlacement';
 import type { MenuTriggerProps } from './MenuTriggerProps';
 import { cycledTabTarget, menuItemsOf, nextMenuItem, tabbablesOf } from './menuNavigation';
 
@@ -30,10 +30,14 @@ export interface MenuProps {
     trigger: (props: MenuTriggerProps, open: boolean) => ReactNode;
 
     /** Which edge of the trigger the panel opens against. Defaults to `'below'`. */
-    side?: AnchoredSide;
+    side?: MenuSide;
 
-    /** Which edge of the trigger the panel lines up with. Defaults to `'start'`. */
-    align?: AnchoredAlign;
+    /**
+     * Which edge of the trigger the panel lines up with. These are physical edges, not logical ones: with
+     * `side='below'`, `'start'` is the left edge and `'end'` the right edge, and with `side='right'` they are
+     * the top and bottom edges. They do not flip in right-to-left layouts. Defaults to `'start'`.
+     */
+    align?: MenuAlign;
 
     /** The panel's width in pixels. Defaults to the width of its content. */
     width?: number;
@@ -93,7 +97,7 @@ export const Menu = ({
     }, [open, onOpenChange]);
 
     const close = useCallback<CloseMenu>((restoreFocus = true) => {
-        if (!restoreFocus) focusReturn.skipNext();
+        focusReturn.skipNext(!restoreFocus);
         setOpen(false);
     }, [focusReturn, setOpen]);
 
@@ -101,7 +105,7 @@ export const Menu = ({
         triggerRef.current = element;
     }, []);
 
-    useOutsidePress(isOpen, [panelRef, triggerRef], () => close(false));
+    const outsidePress = useOutsidePress(isOpen, [panelRef, triggerRef], () => close(false));
 
     const rendered = isOpen && portalContainer !== null && resolvedAnchor?.anchor === triggerRef.current;
     const placement = useAnchoredPosition({
@@ -174,6 +178,7 @@ export const Menu = ({
                         data-cratis-component='Menu'
                         data-placement={placement?.placement}
                         onKeyDown={handleKeyDown}
+                        {...outsidePress}
                         style={{
                             zIndex: overlayZIndex(nearestDialogZIndex),
                             left: placement?.left ?? 0,

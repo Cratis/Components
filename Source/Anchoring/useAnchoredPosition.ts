@@ -43,7 +43,7 @@ const samePlacement = (a: AnchoredPlacement | null, b: AnchoredPlacement) =>
 
 /**
  * Places an open panel against its trigger and keeps it placed as the panel's content resizes and
- * as the window resizes or anything scrolls.
+ * as the trigger resizes, the window resizes or anything scrolls.
  * @param options - The trigger, panel, side and alignment.
  * @returns The fixed-position placement, or null until the panel has been measured.
  */
@@ -86,17 +86,29 @@ export const useAnchoredPosition = ({
             return undefined;
         }
         update();
-        const panel = panelRef.current;
-        const observer = typeof ResizeObserver === 'undefined' || !panel ? null : new ResizeObserver(update);
-        if (panel) observer?.observe(panel);
-        window.addEventListener('resize', update);
-        window.addEventListener('scroll', update, true);
-        return () => {
-            observer?.disconnect();
-            window.removeEventListener('resize', update);
-            window.removeEventListener('scroll', update, true);
+        // Observers and scroll bursts re-place on the next frame, so a burst costs one measurement.
+        let frame = 0;
+        const schedule = () => {
+            if (frame !== 0) return;
+            frame = requestAnimationFrame(() => {
+                frame = 0;
+                update();
+            });
         };
-    }, [isOpen, update, panelRef, portalContainer]);
+        const panel = panelRef.current;
+        const trigger = triggerRef.current;
+        const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule);
+        if (panel) observer?.observe(panel);
+        if (trigger) observer?.observe(trigger);
+        window.addEventListener('resize', schedule);
+        window.addEventListener('scroll', schedule, true);
+        return () => {
+            if (frame !== 0) cancelAnimationFrame(frame);
+            observer?.disconnect();
+            window.removeEventListener('resize', schedule);
+            window.removeEventListener('scroll', schedule, true);
+        };
+    }, [isOpen, update, panelRef, triggerRef, portalContainer]);
 
     return isOpen ? placement : null;
 };

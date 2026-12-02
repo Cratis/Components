@@ -3,6 +3,7 @@
 
 // @vitest-environment jsdom
 
+import { createPortal } from 'react-dom';
 import { click, items, openMenu, panel, press, pressOutside, renderMenu, unmount, type MenuInTheDom } from './given/a_menu_in_the_dom';
 
 describe('when closing', () => {
@@ -14,6 +15,7 @@ describe('when closing', () => {
                 <>
                     <button type='button' data-testid='close' onClick={() => close()}>Close</button>
                     <button type='button' data-testid='close-quietly' onClick={() => close(false)}>Close quietly</button>
+                    {createPortal(<button type='button' data-testid='portaled'>Portaled</button>, document.body)}
                 </>
             ),
         });
@@ -60,6 +62,23 @@ describe('when closing', () => {
         beforeEach(async () => pressOutside(panel()!));
 
         it('should stay open', () => (panel() === null).should.equal(false));
+    });
+
+    describe('by pressing content the panel portals elsewhere', () => {
+        beforeEach(async () => pressOutside(document.body.querySelector('[data-testid="portaled"]')!));
+
+        it('should stay open', () => (panel() === null).should.equal(false));
+    });
+
+    describe('with Escape', () => {
+        it('should not let the key reach a parent that also listens for Escape', async () => {
+            const seen: string[] = [];
+            const listener = (event: KeyboardEvent) => seen.push(event.key);
+            document.addEventListener('keydown', listener);
+            await press(panel()!, 'Escape');
+            document.removeEventListener('keydown', listener);
+            seen.should.deep.equal([]);
+        });
     });
 
     it('should not offer items outside the panel', () => items().length.should.equal(0));

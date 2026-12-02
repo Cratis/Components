@@ -7,4 +7,4 @@ export { MenuItem } from './MenuItem';
 export type { MenuItemProps } from './MenuItem';
 export type { CloseMenu } from './MenuContext';
 export type { MenuTriggerProps } from './MenuTriggerProps';
-export type { AnchoredAlign as MenuAlign, AnchoredSide as MenuSide } from '../Anchoring/computeAnchoredPlacement';
+export type { MenuAlign, MenuSide } from './MenuPlacement';

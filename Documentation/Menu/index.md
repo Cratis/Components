@@ -38,18 +38,24 @@ Import the stylesheet once, either the aggregate `@cratis/components/styles` or 
 | Prop | Values | Effect |
 | --- | --- | --- |
 | `side` | `'below'` (default), `'right'` | Which edge of the trigger the panel opens against. |
-| `align` | `'start'` (default), `'end'` | Which edge of the trigger the panel lines up with. |
+| `align` | `'start'` (default), `'end'` | Which physical edge of the trigger the panel lines up with. |
 | `width` | pixels | A fixed panel width. Without it the panel fits its content. |
+
+`align` is physical, not logical: below the trigger `'start'` is the left edge and `'end'` the right edge, beside it they are the top and bottom edges. They do not flip in right-to-left layouts, so choose the value for the layout direction you render in.
 
 The panel is positioned from the trigger's bounding box and clamped to the viewport. A `below` panel flips above the trigger when it does not fit below and does fit above. The position is recalculated when the panel's content changes size and when the window resizes or anything scrolls.
 
 ## Closing and focus
 
-The menu closes on Escape, on a pointer press outside the panel and trigger, and when you call `close`. Escape and `close()` return focus to the trigger; an outside press leaves focus where the press put it. Call `close(false)` when focus is moving somewhere else. A `MenuItem` calls its `onSelect` and then closes the menu.
+The menu closes on Escape, on a pointer press outside the panel and trigger, and when you call `close`. Escape and `close()` return focus to the trigger; an outside press leaves focus where the press put it. Call `close(false)` when focus is moving somewhere else. A `MenuItem` calls its `onSelect` and then closes the menu. Focus only returns to the trigger when it has not already moved elsewhere, so an item that opens a dialog keeps the dialog's focus. A press inside content the panel portals out, such as a dropdown or a nested `Menu`, counts as inside.
 
 ## Keyboard
 
 With the default `role='menu'`, focus moves to the first item when the menu opens. Up and Down move between enabled items and wrap at the ends, Home and End jump to the first and last, and Tab closes the menu.
+
+## Menu items
+
+`MenuItem` is for the default `role='menu'` panel. It renders a `role="menuitem"` button and forwards other attributes (`id`, `aria-*`, `data-*`, `className`) to it. In `role='dialog'` mode use regular buttons and content instead, because `menuitem` is only valid inside a menu.
 
 ## A form in the panel
 

@@ -59,6 +59,14 @@ describe('when placing', () => {
         panel()!.style.top.should.equal('100px');
     });
 
+    it('should open beside the trigger and line its bottom edge up on the right side with end alignment', async () => {
+        mockLayout(rectOf(100, 400, 80, 30));
+        menu = await renderMenu({ side: 'right', align: 'end' });
+        await openMenu(menu);
+        panel()!.style.left.should.equal('184px');
+        panel()!.style.top.should.equal('330px');
+    });
+
     it('should stay inside the viewport when the trigger is at the right edge', async () => {
         mockLayout(rectOf(980, 100, 40, 30));
         menu = await renderMenu();
