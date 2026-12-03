@@ -95,7 +95,7 @@ describe('when using standalone messages', () => {
             <LanguageSelector value='en-US' options={['en-US', 'en-GB', 'fr']} onChange={nothing} />,
         ));
         const selector = within(container).getByRole('combobox', { name: 'Select language' });
-        for (const name of ['English (United States)', 'English (United Kingdom)', 'Français']) {
+        for (const name of ['English (United States)', 'English (United Kingdom)', 'français']) {
             expect(within(selector).getByRole('option', { name })).to.be.instanceOf(HTMLOptionElement);
         }
     });

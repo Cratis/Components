@@ -74,7 +74,7 @@ describe('when following the Arc locale', () => {
         checkFormatting('en-US');
         const selector = preferences().getByRole('combobox', { name: english[0] });
         expect(within(selector).getByRole('option', { name: 'English' }).getAttribute('lang')).to.equal('en-US');
-        expect(within(selector).getByRole('option', { name: 'Norsk bokmål' }).getAttribute('lang')).to.equal('nb-NO');
+        expect(within(selector).getByRole('option', { name: 'norsk bokmål' }).getAttribute('lang')).to.equal('nb-NO');
         expect(within(selector).getAllByRole('option')).to.have.length(2);
 
         await act(async () => userEvent.selectOptions(selector, 'nb-NO'));
