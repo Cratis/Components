@@ -38,8 +38,10 @@
  * `TimeMachine` (`./TimeMachine`), and a `useFormatting` consumer - with
  * sentinel `messages` unique to this run and a non-English `locale`. The rendered server
  * markup is asserted to contain every sentinel label/locale-formatted value, proving the
- * same context instances actually reach all five subpaths. The separate Localization entry
- * also consumes Arc’s exported context and passes both locale settings to packed components.
+ * same context instances actually reach all five subpaths. A second TimeMachine render
+ * without a formatting override verifies that React Aria's UI locale reaches it as a fallback.
+ * The separate Localization entry also consumes Arc’s exported context and passes both
+ * locale settings to packed components.
  *
  * Usage:  node scripts/verify-provider-context-identity.mjs [--keep-fixture]
  * Exits non-zero if any subpath fails to reflect the root provider's configuration.
@@ -171,8 +173,12 @@ const LOCALE = 'nb-NO';
 const FORMAT_LOCALE = 'de-DE';
 const Amount = () => h('output', null, useFormatting().formatNumber(1234.5));
 const versionTimestamp = new Date(Date.UTC(2024, 0, 15, 10, 30));
-const nbFormatted = new Intl.DateTimeFormat(LOCALE, { month: 'short', day: 'numeric', year: 'numeric' }).format(versionTimestamp);
-const enFormatted = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(versionTimestamp);
+const versions = [{ id: 'v1', timestamp: versionTimestamp, label: 'v1', content: h('div', null, 'v1') }];
+const formatVersionDate = (locale) =>
+    new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', year: 'numeric' }).format(versionTimestamp);
+const formattingDate = formatVersionDate(FORMAT_LOCALE);
+const uiDate = formatVersionDate(LOCALE);
+const defaultDate = formatVersionDate('en-US');
 
 const markup = renderToStaticMarkup(
     h(
@@ -186,10 +192,12 @@ const markup = renderToStaticMarkup(
             h(Column, { field: 'name', header: 'Name' }),
         ),
         h(Amount),
-        h(TimeMachine, {
-            versions: [{ id: 'v1', timestamp: versionTimestamp, label: 'v1', content: h('div', null, 'v1') }],
-        }),
+        h(TimeMachine, { versions }),
     ),
+);
+
+const uiLocaleMarkup = renderToStaticMarkup(
+    h(CratisComponentsProvider, { value: { locale: LOCALE } }, h(TimeMachine, { versions })),
 );
 
 const arcMarkup = renderToStaticMarkup(
@@ -223,14 +231,12 @@ contains("DataTableCore (./DataTables) resolves the root provider's search aria-
 
 contains("Formatting (./Formatting) resolves the root provider's regional locale", '<output>1.234,5</output>');
 
-if (nbFormatted === enFormatted) {
-    console.error('  FAIL - locale fixture is not distinguishing (nb-NO and en-US formatted the same) - fix the fixture date');
-    failures.push('locale fixture distinguishes nb-NO from en-US');
+if (new Set([formattingDate, uiDate, defaultDate]).size !== 3) {
+    console.error('  FAIL - locale fixture must render different dates for de-DE, nb-NO, and en-US');
+    failures.push('locale fixture distinguishes the formatting, UI, and default locales');
 } else {
-    contains(
-        "TimeMachine (./TimeMachine) resolves the root provider's nb-NO locale via react-aria-components' I18nProvider",
-        nbFormatted,
-    );
+    contains("TimeMachine (./TimeMachine) uses the root provider's de-DE formatting locale ahead of its nb-NO UI locale", formattingDate);
+    contains("TimeMachine (./TimeMachine) uses the root provider's nb-NO UI locale through React Aria when formatLocale is omitted", uiDate, uiLocaleMarkup);
 }
 
 contains('LanguageSelector resolves the Arc locale through the bridge', 'aria-label="Velg språk"', arcMarkup);
