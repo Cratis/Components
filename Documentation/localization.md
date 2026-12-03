@@ -35,7 +35,7 @@ const locale = createLocale({ defaultLocale: 'en-US', supported: ['en-US', 'nb-N
 </Arc>;
 ```
 
-Configure the available languages in Arc. `LanguageSelector` displays those languages by their own names, such as **English** and **Norsk bokmål**. When multiple supported tags share a language, regional options include the region, such as **English (United Kingdom)**. Selecting an option asks Arc to switch locale without reloading the page. On Arc versions that do not expose locale state, the bridge uses the standalone defaults and an uncontrolled selector renders nothing. The setup-only `@cratis/components` import does not use Arc.
+Configure the available languages in Arc. `LanguageSelector` displays those languages by their own names, such as **English** and **norsk bokmål**, with the casing the platform returns and no flags. When multiple supported tags share a language, options add the script and region, such as **English (United Kingdom)**. Each option carries its own `lang` and `dir`, and an explicit `{ tag, label }` option replaces the endonym. Selecting an option asks Arc to switch locale without reloading the page. On Arc versions that do not expose locale state, the bridge uses the standalone defaults and an uncontrolled selector renders nothing. The setup-only `@cratis/components` import does not use Arc.
 
 ## Override a message
 
@@ -70,3 +70,27 @@ function LocalizedApp() {
     );
 }
 ```
+
+## Choose a variant
+
+`LanguageSelector` renders a native `select` by default. Pass `variant="segmented"` for a native radio group, where the arrow keys move between languages and focus stays on the control after a switch.
+
+```tsx
+<LanguageSelector variant="segmented" />
+```
+
+## Read the language headlessly
+
+`useLanguage()` returns `{ language, options, setLanguage }` for building your own control. It reads the nearest `LanguageProvider`, then Arc's locale. Without either, `options` is empty. `LanguageProvider` is the controlled, Arc-free source.
+
+```tsx
+import { LanguageProvider, useLanguage } from '@cratis/components/Localization';
+
+<LanguageProvider value={locale} options={['en', 'nb-NO', { tag: 'fr', label: 'Français' }]} onChange={setLocale}>
+    <App />
+</LanguageProvider>;
+```
+
+## Accessibility checks
+
+Specs and Storybook run axe against both variants, and the target size, focus indicator and selected state use theme tokens. Automated results are not certification: keyboard-only use, screen readers, zoom reflow and right-to-left layouts still need a manual pass.

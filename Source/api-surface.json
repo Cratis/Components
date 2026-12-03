@@ -639,9 +639,17 @@
   "./Localization": {
     "ArcComponentsProvider": "ArcComponentsProvider: (props: ArcComponentsProviderProps) => import(\"react\").JSX.Element",
     "ArcComponentsProviderProps": "export type ArcComponentsProviderProps = Omit<CratisComponentsProviderProps, 'messagePacks'>;",
+    "LanguageDirection": "export type LanguageDirection = 'ltr' | 'rtl';",
+    "LanguageOption": "export interface LanguageOption { readonly tag: string; readonly label: string; readonly lang: string; readonly dir: LanguageDirection; }",
+    "LanguageOptionInput": "export type LanguageOptionInput = string | { readonly tag: string; readonly label?: string; };",
+    "LanguageProvider": "LanguageProvider: (props: LanguageProviderProps) => import(\"react\").JSX.Element",
+    "LanguageProviderProps": "export interface LanguageProviderProps { value: string; options: readonly LanguageOptionInput[]; onChange: (tag: string) => void; children?: ReactNode; }",
     "LanguageSelector": "LanguageSelector: (props: LanguageSelectorProps) => import(\"react\").JSX.Element | null",
     "LanguageSelectorParts": "export interface LanguageSelectorParts { root?: Omit<SelectHTMLAttributes<HTMLSelectElement>, 'children' | 'defaultValue' | 'multiple' | 'onChange' | 'size' | 'value'>; option?: HTMLAttributes<HTMLOptionElement>; }",
-    "LanguageSelectorProps": "export interface LanguageSelectorProps { value?: string; options?: readonly string[]; onChange?: (tag: string) => void; label?: string; className?: string; pt?: LanguageSelectorParts; }"
+    "LanguageSelectorProps": "export interface LanguageSelectorProps { value?: string; options?: readonly string[]; labels?: Readonly<Record<string, string>>; onChange?: (tag: string) => void; label?: string; variant?: 'select' | 'segmented'; className?: string; pt?: LanguageSelectorParts; }",
+    "LanguageSource": "export interface LanguageSource { readonly language: string | undefined; readonly supported: readonly LanguageOptionInput[] | undefined; readonly setLanguage: ((tag: string) => void) | undefined; }",
+    "LanguageState": "export interface LanguageState { readonly language: string | undefined; readonly options: readonly LanguageOption[]; readonly setLanguage: (tag: string) => void; }",
+    "useLanguage": "useLanguage: () => LanguageState"
   },
   "./MarkdownEditor": {
     "MarkdownCompletion": "export interface MarkdownCompletion { trigger: string | RegExp; allowSpaces?: boolean; minimumQueryLength?: number; debounce?: number; suggest: (query: string, context: MarkdownCompletionContext) => readonly MarkdownSuggestion[] | Promise<readonly MarkdownSuggestion[]>; label?: string; renderSuggestion?: (suggestion: MarkdownSuggestion) => ReactNode; }",

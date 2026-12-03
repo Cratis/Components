@@ -3,3 +3,5 @@
 
 export { ArcComponentsProvider, type ArcComponentsProviderProps } from './ArcComponentsProvider';
 export { LanguageSelector, type LanguageSelectorParts, type LanguageSelectorProps } from './LanguageSelector';
+export { LanguageProvider, useLanguage, type LanguageProviderProps, type LanguageSource, type LanguageState } from './useLanguage';
+export type { LanguageDirection, LanguageOption, LanguageOptionInput } from './languageOptions';

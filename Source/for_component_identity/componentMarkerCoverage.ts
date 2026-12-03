@@ -76,6 +76,7 @@ export const componentMarkerCoverage: Readonly<Record<string, ComponentMarkerCov
     IconDisplay: { exempt: 'Renders a bare icon element or the node it was given, so picking targets the component that owns the icon.' },
     IconPicker: { marked: ['IconPicker/IconPicker.tsx'] },
     InputTextField: { marked: ['CommandForm/fields/InputTextField.tsx'] },
+    LanguageProvider: { exempt: 'Context provider that renders no element of its own.' },
     LanguageSelector: { marked: ['Localization/LanguageSelector.tsx'] },
     MarkdownEditor: { marked: ['MarkdownEditor/MarkdownEditor.tsx'] },
     MentionSuggestions: { marked: ['Chat/Kit/Mentions/MentionSuggestions.tsx'] },
