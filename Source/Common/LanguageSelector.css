@@ -7,6 +7,7 @@ select.cratis-language-selector {
 select.cratis-language-selector:focus-visible {
     outline: var(--cratis-focus-outline);
     outline-offset: var(--cratis-focus-outline-offset);
+    box-shadow: var(--cratis-focus-ring);
 }
 div.cratis-language-selector {
     display: inline-flex;
@@ -47,8 +48,14 @@ div.cratis-language-selector {
     outline: var(--cratis-focus-outline);
     outline-offset: var(--cratis-focus-outline-offset);
     box-shadow: var(--cratis-focus-ring);
+    box-shadow: var(--cratis-focus-ring);
 }
 @media (forced-colors: active) {
+    select.cratis-language-selector:focus-visible {
+        outline: 2px solid Highlight;
+        outline-offset: 2px;
+        box-shadow: none;
+    }
     .cratis-language-selector__input:checked + .cratis-language-selector__label {
         background: Highlight;
         color: HighlightText;

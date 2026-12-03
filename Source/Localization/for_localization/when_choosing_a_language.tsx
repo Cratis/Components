@@ -10,6 +10,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { userEvent } from 'storybook/test';
 import { afterEach, beforeEach, describe, it } from 'vitest';
 import { LanguageProvider, LanguageSelector, useLanguage } from '..';
+import { languageDirection } from '../languageOptions';
 
 const tags = ['en', 'nb-NO', 'fr', 'ar'] as const;
 const variants = ['select', 'segmented'] as const;
@@ -116,15 +117,55 @@ describe('when choosing a language', () => {
         expect(container.textContent).to.equal('undefined:');
     });
 
-    it('should ignore unsupported tags', async () => {
+    it('should ignore an attempt to switch to an unsupported tag', async () => {
         const chosen = changes();
+        const Attempt = () => {
+            const { setLanguage } = useLanguage();
+            return <button onClick={() => setLanguage('de')}>Attempt</button>;
+        };
         await mount(
             <LanguageProvider value='en' options={['en']} onChange={(tag) => chosen.push(tag)}>
+                <Attempt />
+            </LanguageProvider>,
+        );
+        await act(async () => userEvent.click(container.querySelector('button') as HTMLButtonElement));
+        expect(chosen).to.deep.equal([]);
+    });
+
+    it('should report the source tag as is and let the selector match it to an offered option', async () => {
+        await mount(
+            <LanguageProvider value='en-GB' options={['en-US']} onChange={() => undefined}>
+                <Probe />
                 <LanguageSelector />
             </LanguageProvider>,
         );
-        const select = container.querySelector('select') as HTMLSelectElement;
-        expect(select.value).to.equal('en');
-        expect(chosen).to.deep.equal([]);
+        expect(container.querySelector('output')?.textContent).to.equal('en-GB:English');
+        expect((container.querySelector('select') as HTMLSelectElement).value).to.equal('en-US');
+    });
+
+    it('should label options from explicit labels without changing the options', async () => {
+        await mount(<LanguageSelector value='nb-NO' options={['nb-NO', 'en']} labels={{ 'nb-NO': 'Bokmål' }} onChange={() => undefined} />);
+        expect(Array.from(container.querySelectorAll('option')).map((option) => option.textContent)).to.deep.equal(['Bokmål', 'English']);
+    });
+
+    it('should name a segmented group that only has an id', async () => {
+        await mount(<LanguageSelector variant='segmented' value='en' options={['en', 'fr']} onChange={() => undefined} pt={{ root: { id: 'languages' } }} />);
+        const group = container.querySelector('[role=radiogroup]') as HTMLElement;
+        expect(group.getAttribute('aria-label')).to.equal('Select language');
+    });
+
+    describe('without platform text direction', () => {
+        const original = Object.getOwnPropertyDescriptors(Intl.Locale.prototype);
+        beforeEach(() => {
+            Object.defineProperty(Intl.Locale.prototype, 'getTextInfo', { value: undefined, configurable: true });
+            Object.defineProperty(Intl.Locale.prototype, 'textInfo', { value: undefined, configurable: true });
+        });
+        afterEach(() => {
+            Object.defineProperties(Intl.Locale.prototype, original);
+        });
+
+        it.each([['pa-PK', 'rtl'], ['sd-IN', 'ltr'], ['ar', 'rtl'], ['he', 'rtl'], ['en', 'ltr']])('should read the direction of %s from its script as %s', (tag, direction) => {
+            expect(languageDirection(tag)).to.equal(direction);
+        });
     });
 });

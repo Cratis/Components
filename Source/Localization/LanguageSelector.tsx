@@ -6,7 +6,7 @@ import { classNames } from '../ClassNames/classNames';
 import { useCratisComponentsConfig } from '../configuration/CratisComponentsContext';
 import { describeComponent } from '../configuration/identity/describeComponent';
 import { useComponentPresentation } from '../configuration/identity/useComponentPresentation';
-import type { LanguageOptionInput } from './languageOptions';
+import { supportedLanguageValue } from './languageOptions';
 import { useLanguageState } from './useLanguage';
 
 /** Stable attributes for the selector and its native options. */
@@ -21,8 +21,10 @@ export interface LanguageSelectorParts {
 export interface LanguageSelectorProps {
     /** Selected language tag. Defaults to Arc's locale when available. */
     value?: string;
-    /** Available language tags; an entry may be `{ tag, label }` to replace the endonym. Defaults to the nearest `LanguageProvider`, then Arc's supported locales. */
-    options?: readonly LanguageOptionInput[];
+    /** Available language tags. Defaults to the nearest `LanguageProvider`, then Arc's supported locales. */
+    options?: readonly string[];
+    /** Explicit labels by language tag; each replaces that language's endonym. */
+    labels?: Readonly<Record<string, string>>;
     /** Called with the selected language tag. Defaults to Arc's locale setter when available. */
     onChange?: (tag: string) => void;
     /** Accessible name. An otherwise unlabeled selector uses the configured Components message. */
@@ -39,7 +41,12 @@ const languageSelectorDescriptor = describeComponent<LanguageSelectorProps>('Lan
     { name: 'label', label: 'Accessible name', type: 'string' },
 ]);
 
-const useSelectName = (label: string | undefined, root: LanguageSelectorParts['root'], translatedLabel: string | undefined) => {
+const useSelectName = (
+    label: string | undefined,
+    root: LanguageSelectorParts['root'],
+    translatedLabel: string | undefined,
+    native: boolean,
+) => {
     const selectRef = useRef<HTMLSelectElement>(null);
     const [hasNativeLabel, setHasNativeLabel] = useState<boolean>();
     useLayoutEffect(() => {
@@ -47,7 +54,8 @@ const useSelectName = (label: string | undefined, root: LanguageSelectorParts['r
         if (labels) setHasNativeLabel(labels.length > 0);
     });
     // Before the DOM is available, let a supplied id be named by a native label.
-    const hasExternalName = root?.['aria-labelledby'] || (hasNativeLabel ?? !!root?.id);
+    // Only a native select can be named by a `label for`; a radiogroup always needs its own name.
+    const hasExternalName = root?.['aria-labelledby'] || (native && (hasNativeLabel ?? !!root?.id));
     const fallback = hasExternalName ? undefined : (translatedLabel ?? 'Select language');
     return { selectRef, accessibleName: label ?? root?.['aria-label'] ?? fallback };
 };
@@ -63,14 +71,22 @@ const globalAttributes = (root: LanguageSelectorParts['root']) => ({
 /** A keyboard-operable language selector. Without a provider or Arc locale state it requires controlled props. */
 export const LanguageSelector = (props: LanguageSelectorProps) => {
     const [presented, marker] = useComponentPresentation(languageSelectorDescriptor, props, props.pt?.root?.id);
-    const { label, className, pt, variant } = presented;
+    const { label, className, pt, variant, labels } = presented;
     const root = pt?.root;
-    const language = useLanguageState(presented);
+    const language = useLanguageState({
+        ...presented,
+        options: presented.options?.map((tag) => (labels?.[tag] ? { tag, label: labels[tag] } : tag)),
+    });
     const groupName = useId();
     const { messages } = useCratisComponentsConfig();
-    const { selectRef, accessibleName } = useSelectName(label, root, messages?.languageSelector?.label);
+    const { selectRef, accessibleName } = useSelectName(
+        label,
+        root,
+        messages?.languageSelector?.label,
+        variant !== 'segmented',
+    );
     if (!language) return null;
-    const selected = language.language ?? '';
+    const selected = supportedLanguageValue(language.language ?? '', language.options.map(({ tag }) => tag));
 
     if (variant === 'segmented') {
         return (

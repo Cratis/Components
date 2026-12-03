@@ -646,7 +646,7 @@
     "LanguageProviderProps": "export interface LanguageProviderProps { value: string; options: readonly LanguageOptionInput[]; onChange: (tag: string) => void; children?: ReactNode; }",
     "LanguageSelector": "LanguageSelector: (props: LanguageSelectorProps) => import(\"react\").JSX.Element | null",
     "LanguageSelectorParts": "export interface LanguageSelectorParts { root?: Omit<SelectHTMLAttributes<HTMLSelectElement>, 'children' | 'defaultValue' | 'multiple' | 'onChange' | 'size' | 'value'>; option?: HTMLAttributes<HTMLOptionElement>; }",
-    "LanguageSelectorProps": "export interface LanguageSelectorProps { value?: string; options?: readonly LanguageOptionInput[]; onChange?: (tag: string) => void; label?: string; variant?: 'select' | 'segmented'; className?: string; pt?: LanguageSelectorParts; }",
+    "LanguageSelectorProps": "export interface LanguageSelectorProps { value?: string; options?: readonly string[]; labels?: Readonly<Record<string, string>>; onChange?: (tag: string) => void; label?: string; variant?: 'select' | 'segmented'; className?: string; pt?: LanguageSelectorParts; }",
     "LanguageSource": "export interface LanguageSource { readonly language: string | undefined; readonly supported: readonly LanguageOptionInput[] | undefined; readonly setLanguage: ((tag: string) => void) | undefined; }",
     "LanguageState": "export interface LanguageState { readonly language: string | undefined; readonly options: readonly LanguageOption[]; readonly setLanguage: (tag: string) => void; }",
     "useLanguage": "useLanguage: () => LanguageState"

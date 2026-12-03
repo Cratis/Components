@@ -2,12 +2,12 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 import { createContext, useContext, type ReactNode } from 'react';
-import { languageOptions, languageTag, supportedLanguageValue, type LanguageOption, type LanguageOptionInput } from './languageOptions';
+import { languageOptions, languageTag, type LanguageOption, type LanguageOptionInput } from './languageOptions';
 import { useArcLocale } from './useArcLocale';
 
 /** The current language, the languages to choose from, and how to change it. */
 export interface LanguageState {
-    /** The selected supported tag, or `undefined` when nothing supported matches. */
+    /** The current language tag exactly as the source reports it; it may not be one of `options`. */
     readonly language: string | undefined;
     /** Supported languages with endonym labels, `lang` and `dir`. */
     readonly options: readonly LanguageOption[];
@@ -63,7 +63,7 @@ export const useLanguageState = (overrides?: {
     if (!selected || !supported?.length || !change) return undefined;
     const tags = supported.map(languageTag);
     return {
-        language: supportedLanguageValue(selected, supported) || undefined,
+        language: selected,
         options: languageOptions(supported),
         setLanguage: (tag) => { if (tags.includes(tag)) change(tag); },
     };

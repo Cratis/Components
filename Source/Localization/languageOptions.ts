@@ -21,22 +21,21 @@ export interface LanguageOption {
 /** A supported language tag, optionally with an explicit label that wins over the endonym. */
 export type LanguageOptionInput = string | { readonly tag: string; readonly label?: string };
 
-const rightToLeftLanguages = new Set(['ar', 'ckb', 'dv', 'fa', 'he', 'ks', 'ps', 'sd', 'ug', 'ur', 'yi']);
-const rightToLeftScripts = new Set(['Adlm', 'Arab', 'Hebr', 'Nkoo', 'Syrc', 'Thaa']);
+const rightToLeftScripts = new Set(['Adlm', 'Arab', 'Hebr', 'Mand', 'Mend', 'Nkoo', 'Rohg', 'Samr', 'Syrc', 'Thaa']);
 
 type LocaleWithTextInfo = Intl.Locale & {
     readonly textInfo?: { readonly direction?: string };
     readonly getTextInfo?: () => { readonly direction?: string };
 };
 
-/** Reads the direction from the platform where available, otherwise from a small list of right-to-left languages. */
+/** Reads the direction from the platform where available, otherwise from the maximized locale's script. */
 export const languageDirection = (tag: string): LanguageDirection => {
     try {
         const locale = new Intl.Locale(tag) as LocaleWithTextInfo;
         const direction = (locale.getTextInfo?.() ?? locale.textInfo)?.direction;
         if (direction === 'rtl' || direction === 'ltr') return direction;
-        if (locale.script) return rightToLeftScripts.has(locale.script) ? 'rtl' : 'ltr';
-        return rightToLeftLanguages.has(locale.language) ? 'rtl' : 'ltr';
+        const { script } = locale.script ? locale : locale.maximize();
+        return script && rightToLeftScripts.has(script) ? 'rtl' : 'ltr';
     } catch {
         return 'ltr';
     }
