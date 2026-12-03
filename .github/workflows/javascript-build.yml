@@ -26,6 +26,7 @@ on:
             - 'ESLint/**'
             - 'Conformance/**'
             - 'Adapters/**'
+            - 'Localization/packs/**'
             - 'Storybook/**'
             - 'scripts/**'
             - 'compat-manifest.json'

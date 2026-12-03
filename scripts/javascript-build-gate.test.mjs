@@ -17,6 +17,7 @@ const docs = [
 ];
 const relevant = [
     'Source/example.md', 'Storybook/example.mdx', 'Adapters/example.ts', 'scripts/example.mjs',
+    'Localization/packs/nb/dialog.json',
     'package.json', 'yarn.lock', '.yarnrc.yml', '.yarn/releases/yarn-4.17.1.cjs',
     'README.md', 'release.md', 'rollup.config.mjs', '.cratis/ai.json',
     '.github/workflows/javascript-build.yml', '.github/workflows/publish.yml',
@@ -262,7 +263,7 @@ const jobs = Object.fromEntries([...workflow.matchAll(/^    ([A-Za-z_][A-Za-z0-9
     .filter(match => workflow.indexOf(match[0]) > workflow.indexOf('\njobs:\n'))
     .map(([, id, block]) => [id, block.replace(/^    #.*\n/gm, '')]));
 
-test('workflow has unfiltered ordinary PRs and preserves the original push filter', () => {
+test('workflow has unfiltered ordinary PRs and includes publishable workspaces in its push filter', () => {
     assert.match(workflow, /    pull_request:\n        branches:\n            - '\*\*'\n\npermissions:/);
     assert.doesNotMatch(workflow, /pull_request_target|merge_group|secrets\.|self-hosted/);
     assert.match(workflow, /concurrency:\n    group: \$\{\{ github.event_name == 'pull_request' && format\('\{0\}-\{1\}', github.workflow, github.ref\) \|\| format\('\{0\}-\{1\}', github.workflow, github.run_id\) \}\}\n    cancel-in-progress: \$\{\{ github.event_name == 'pull_request' \}\}/);
@@ -275,6 +276,7 @@ test('workflow has unfiltered ordinary PRs and preserves the original push filte
             - 'ESLint/**'
             - 'Conformance/**'
             - 'Adapters/**'
+            - 'Localization/packs/**'
             - 'Storybook/**'
             - 'scripts/**'
             - 'compat-manifest.json'
