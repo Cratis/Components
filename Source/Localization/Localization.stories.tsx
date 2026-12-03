@@ -51,6 +51,7 @@ const SelectLanguage = () => {
 
 export const InteractiveSelector: Story = {
     render: () => <SelectLanguage />,
+    parameters: { a11y: { test: 'error' } },
     play: async ({ canvasElement }) => {
         const canvas = within(canvasElement);
         const selector = canvas.getByRole('combobox', { name: 'Select language' });
@@ -58,5 +59,26 @@ export const InteractiveSelector: Story = {
         await expect(canvas.getByRole('combobox', { name: 'Velg språk' })).toHaveValue('nb-NO');
         await expect(canvas.getByRole('button', { name: 'Åpne kalenderen Dato' })).toBeVisible();
         await userEvent.selectOptions(selector, 'en-US');
+    },
+};
+
+const SegmentedLanguage = () => {
+    const [locale, setLocale] = useState('en-US');
+    return (
+        <CratisComponentsProvider value={{ locale }} messagePacks='builtin'>
+            <LanguageSelector variant='segmented' value={locale} options={['en-US', 'nb-NO', 'ar']} onChange={setLocale} />
+        </CratisComponentsProvider>
+    );
+};
+
+export const SegmentedSelector: Story = {
+    render: () => <SegmentedLanguage />,
+    parameters: { a11y: { test: 'error' } },
+    play: async ({ canvasElement }) => {
+        const canvas = within(canvasElement);
+        const group = canvas.getByRole('radiogroup', { name: 'Select language' });
+        await userEvent.click(within(group).getByRole('radio', { name: 'norsk bokmål' }));
+        await expect(canvas.getByRole('radiogroup', { name: 'Velg språk' })).toBeVisible();
+        await expect(canvas.getByRole('radio', { name: 'norsk bokmål' })).toBeChecked();
     },
 };
