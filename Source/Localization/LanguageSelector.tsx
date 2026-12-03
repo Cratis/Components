@@ -74,7 +74,7 @@ export const LanguageSelector = (props: LanguageSelectorProps) => {
     const { label, className, pt, variant, labels } = presented;
     const root = pt?.root;
     const language = useLanguageState({ ...presented, labels });
-    const groupName = useId();
+    const groupId = useId();
     const { messages } = useCratisComponentsConfig();
     const { selectRef, accessibleName } = useSelectName(
         label,
@@ -105,7 +105,7 @@ export const LanguageSelector = (props: LanguageSelectorProps) => {
                     >
                         <input
                             type='radio'
-                            name={groupName}
+                            name={groupId}
                             value={tag}
                             checked={tag === selected}
                             className='cratis-language-selector__input'
