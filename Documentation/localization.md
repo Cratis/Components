@@ -4,7 +4,7 @@ English is built in. For other languages, supply a catalog with `value.catalog`.
 
 ## Supply a catalog
 
-A catalog translator implements `t(id, values?)`, returning a formatted string or `undefined` for a missing message. Use a translator returned by Arc 25.12's `createCatalogRegistry`, or supply another translator with the same interface. Register your own flat ICU MessageFormat 1 catalog, or use the [Norwegian Bokmål catalog from source](../Localization/packs/nb/README.md). The Bokmål pack is not yet available on npm.
+A catalog translator implements `t(id, values?)`, returning a formatted string or `undefined` for a missing message. Use a translator returned by Arc 25.12's `createCatalogRegistry`, or supply another translator with the same interface. Register your own flat ICU MessageFormat 1 catalog, or use the [Norwegian Bokmål catalog from source](https://github.com/Cratis/Components/blob/main/Localization/packs/nb/README.md). The Bokmål pack is not yet available on npm.
 
 ```tsx
 import { createCatalogRegistry } from '@cratis/arc/localization/catalog';
