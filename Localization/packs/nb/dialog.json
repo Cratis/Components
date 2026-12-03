@@ -1,0 +1,8 @@
+{
+    "components.dialog.ok": "OK",
+    "components.dialog.cancel": "Avbryt",
+    "components.dialog.yes": "Ja",
+    "components.dialog.no": "Nei",
+    "components.dialog.close": "Lukk",
+    "components.dialog.refused": "Handlingen ble ikke fullført. Se over dialogen og prøv igjen."
+}

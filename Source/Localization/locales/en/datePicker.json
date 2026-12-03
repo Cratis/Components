@@ -1,0 +1,8 @@
+{
+    "components.datePicker.today": "Today",
+    "components.datePicker.clear": "Clear",
+    "components.datePicker.openCalendar": "Open calendar",
+    "components.datePicker.previousMonth": "Previous month",
+    "components.datePicker.nextMonth": "Next month",
+    "components.datePicker.label": "Date"
+}

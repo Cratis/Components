@@ -1,0 +1,10 @@
+{
+    "components.columnFilter.filterTriggerAriaLabel": "Filtrer etter {field}",
+    "components.columnFilter.valueAriaLabel": "Filterverdi for {field}",
+    "components.columnFilter.matchModeAriaLabel": "Sammenligning",
+    "components.columnFilter.matchModeLabel": "{mode, select, startsWith {Begynner med} contains {Inneholder} notContains {Inneholder ikke} endsWith {Slutter med} equals {Er lik} notEquals {Er ikke lik} in {Er en av} between {Mellom} lt {Mindre enn} lte {Mindre enn eller lik} gt {Større enn} gte {Større enn eller lik} dateIs {Datoen er} dateIsNot {Datoen er ikke} dateBefore {Før} dateAfter {Etter} other {{defaultLabel}}}",
+    "components.columnFilter.clear": "Nullstill",
+    "components.columnFilter.apply": "Bruk",
+    "components.columnFilter.true": "Ja",
+    "components.columnFilter.false": "Nei"
+}

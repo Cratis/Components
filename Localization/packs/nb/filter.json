@@ -1,0 +1,14 @@
+{
+    "components.filter.label": "Filtre",
+    "components.filter.searchPlaceholder": "Søk …",
+    "components.filter.searchFallback": "Søk",
+    "components.filter.empty": "Ingenting å velge mellom.",
+    "components.filter.noMatches": "Ingen treff.",
+    "components.filter.clearFilter": "Nullstill filteret",
+    "components.filter.clearRange": "Nullstill intervallet",
+    "components.filter.minimum": "Laveste verdi",
+    "components.filter.maximum": "Høyeste verdi",
+    "components.filter.items": "elementer",
+    "components.filter.dateRangeValue": "{date}",
+    "components.filter.searchAriaLabel": "Søk …"
+}

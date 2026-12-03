@@ -2,69 +2,71 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 import type { CratisComponentsConfig, CratisComponentsMessages } from '../Common/CratisComponentsProvider';
+import { englishMessages } from '../Localization/englishMessages';
+import { formatComponentsMessage } from '../Localization/formatComponentsMessage';
 
 /** The original English defaults, also used as the starting point for the opt-in pack. */
 export const defaultMessages = {
     paginator: {
-        navigation: 'Pagination',
-        first: 'First page',
-        previous: 'Previous page',
-        next: 'Next page',
-        last: 'Last page',
-        page: (page) => `Page ${page}`,
-        pages: 'Pages',
+        navigation: englishMessages['components.paginator.navigation'],
+        first: englishMessages['components.paginator.first'],
+        previous: englishMessages['components.paginator.previous'],
+        next: englishMessages['components.paginator.next'],
+        last: englishMessages['components.paginator.last'],
+        page: (page) => formatComponentsMessage(undefined, 'components.paginator.page', { page }),
+        pages: englishMessages['components.paginator.pages'],
     },
     datePicker: {
-        today: 'Today',
-        clear: 'Clear',
-        openCalendar: 'Open calendar',
-        previousMonth: 'Previous month',
-        nextMonth: 'Next month',
-        label: 'Date',
+        today: englishMessages['components.datePicker.today'],
+        clear: englishMessages['components.datePicker.clear'],
+        openCalendar: englishMessages['components.datePicker.openCalendar'],
+        previousMonth: englishMessages['components.datePicker.previousMonth'],
+        nextMonth: englishMessages['components.datePicker.nextMonth'],
+        label: englishMessages['components.datePicker.label'],
     },
     dropdown: {
-        showOptions: 'Show options',
-        clearSelection: 'Clear selection',
+        showOptions: englishMessages['components.dropdown.showOptions'],
+        clearSelection: englishMessages['components.dropdown.clearSelection'],
     },
     dialog: {
-        ok: 'Ok',
-        cancel: 'Cancel',
-        yes: 'Yes',
-        no: 'No',
-        close: 'Close',
+        ok: englishMessages['components.dialog.ok'],
+        cancel: englishMessages['components.dialog.cancel'],
+        yes: englishMessages['components.dialog.yes'],
+        no: englishMessages['components.dialog.no'],
+        close: englishMessages['components.dialog.close'],
     },
     stepper: {
-        next: 'Next',
-        previous: 'Previous',
-        submit: 'Submit',
+        next: englishMessages['components.stepper.next'],
+        previous: englishMessages['components.stepper.previous'],
+        submit: englishMessages['components.stepper.submit'],
     },
     notifications: {
-        dismiss: 'Dismiss',
-        region: 'Notifications',
+        dismiss: englishMessages['components.notifications.dismiss'],
+        region: englishMessages['components.notifications.region'],
     },
     dataTable: {
-        selectRow: 'Select row',
-        selectAllRows: 'Select all rows',
-        search: 'Search…',
-        searchAriaLabel: 'Search table',
-        loading: 'Loading…',
-        failed: 'Could not load data.',
-        unauthorized: 'You are not authorized to view this data.',
+        selectRow: englishMessages['components.dataTable.selectRow'],
+        selectAllRows: englishMessages['components.dataTable.selectAllRows'],
+        search: englishMessages['components.dataTable.search'],
+        searchAriaLabel: englishMessages['components.dataTable.searchAriaLabel'],
+        loading: englishMessages['components.dataTable.loading'],
+        failed: englishMessages['components.dataTable.failed'],
+        unauthorized: englishMessages['components.dataTable.unauthorized'],
     },
     filter: {
-        label: 'Filters',
+        label: englishMessages['components.filter.label'],
         // Leave searchAriaLabel unset: existing placeholders remain search names by default.
     },
     columnFilter: {
-        matchModeAriaLabel: 'Match mode',
-        clear: 'Clear',
-        apply: 'Apply',
-        true: 'True',
-        false: 'False',
+        matchModeAriaLabel: englishMessages['components.columnFilter.matchModeAriaLabel'],
+        clear: englishMessages['components.columnFilter.clear'],
+        apply: englishMessages['components.columnFilter.apply'],
+        true: englishMessages['components.columnFilter.true'],
+        false: englishMessages['components.columnFilter.false'],
     },
     toolbar: {
-        label: 'Tools',
-        closeDrawer: 'Close',
+        label: englishMessages['components.toolbar.label'],
+        closeDrawer: englishMessages['components.toolbar.closeDrawer'],
     },
 } satisfies CratisComponentsMessages;
 

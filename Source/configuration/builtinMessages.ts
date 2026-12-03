@@ -3,63 +3,12 @@
 
 import { merge } from 'ts-deepmerge';
 import type { CratisComponentsMessages } from '../Common/CratisComponentsProvider';
-import { defaultMessages } from './CratisComponentsDefaults';
+import { catalogMessages } from './catalogMessages';
 import { messageLanguage } from './messageLanguage';
 
 type MessagePack = {
     [Group in keyof CratisComponentsMessages]-?: Required<Omit<NonNullable<CratisComponentsMessages[Group]>,
         Group extends 'filter' ? 'searchAriaLabel' : never>>;
-};
-
-const english: MessagePack = {
-    ...defaultMessages,
-    paginator: {
-        ...defaultMessages.paginator,
-        range: (start, end, total) => `${start}–${end} of ${total}`,
-    },
-    dialog: {
-        ...defaultMessages.dialog,
-        refused: 'The action was not completed. Review the dialog and try again.',
-    },
-    dataTable: {
-        ...defaultMessages.dataTable,
-        sortAscending: 'Ascending',
-        sortDescending: 'Descending',
-        filteredEmpty: 'No rows on this page match the search.',
-        filteredEmptyServer: 'No rows match the search.',
-    },
-    filter: {
-        ...defaultMessages.filter,
-        searchPlaceholder: 'Search…',
-        searchFallback: 'Search',
-        empty: 'Nothing to choose from.',
-        noMatches: 'No matches.',
-        clearFilter: 'Clear filter',
-        clearRange: 'Clear range',
-        minimum: 'Minimum value',
-        maximum: 'Maximum value',
-        items: 'items',
-    },
-    columnFilter: {
-        ...defaultMessages.columnFilter,
-        filterTriggerAriaLabel: (field) => `Filter by ${field}`,
-        valueAriaLabel: (field) => `Filter value for ${field}`,
-        matchModeLabel: (_mode, defaultLabel) => defaultLabel,
-    },
-    command: {
-        validationAnnouncement: (count, firstMessage) => count === 1
-            ? `There is 1 problem. ${firstMessage}`
-            : `There are ${count} problems. First: ${firstMessage}`,
-        guidFormat: 'Enter a valid Guid.',
-        guidRequired: 'A value is required.',
-        showPassword: 'Show password',
-        hidePassword: 'Hide password',
-    },
-    controls: {
-        remove: 'Remove',
-        removeItem: (item) => `Remove ${item}`,
-    },
-    languageSelector: { label: 'Select language' },
 };
 
 const bokmalMatchModes = new Map([
@@ -176,13 +125,24 @@ const bokmal: MessagePack = {
     languageSelector: { label: 'Velg språk' },
 };
 
-/** Resolves the opt-in messages, leaving missing leaves to the selected pack and then English. */
+export const usesLegacyBokmal = (locale: string | undefined) => messageLanguage(locale) === 'nb';
+
+let warned = false;
+
+/** @deprecated Automatic Bokmål messages will be removed in a future major release. */
+export function warnLegacyBokmal(): void {
+    if (warned) return;
+    warned = true;
+    console.warn('Automatic Bokmål messages in Cratis Components are deprecated and will be removed in a future major release. Install @cratis/components.locale.nb and supply a catalog instead.');
+}
+
+/** @deprecated Legacy automatic Bokmål registration; use a Components catalog instead. */
 export const resolveBuiltinMessages = (
     locale: string | undefined,
     messages: CratisComponentsMessages | undefined,
 ): CratisComponentsMessages => merge.withOptions(
     { allowUndefinedOverrides: false },
-    english,
-    messageLanguage(locale) === 'nb' ? bokmal : {},
+    catalogMessages(undefined),
+    usesLegacyBokmal(locale) ? bokmal : {},
     messages ?? {},
 ) as CratisComponentsMessages;

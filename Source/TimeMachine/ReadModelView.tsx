@@ -1,11 +1,13 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+import { useCratisComponentsConfig } from '../configuration/CratisComponentsContext';
 import type React from 'react';
 import { useState } from 'react';
 import type { Version } from './types';
-import { type TimeMachineLabels, defaultTimeMachineLabels } from './TimeMachineLabels';
+import { type TimeMachineLabels, timeMachineLabelsFor } from './TimeMachineLabels';
 import { Properties } from './Properties';
+import { EventTimestamp } from './EventTimestamp';
 import { FaArrowRotateLeft, FaArrowRotateRight } from 'react-icons/fa6';
 
 /**
@@ -122,7 +124,7 @@ const renderEventList = (versionId: string, events: ReturnType<typeof eventsFor>
             <div key={`${versionId}-${event.sequenceNumber ?? eventIndex}`} className="snapshot-event">
                 <div className="snapshot-event-header">
                     <span className="snapshot-event-name">{event.type}</span>
-                    <span className="snapshot-event-timestamp">{event.occurred.toLocaleString()}</span>
+                    <span className="snapshot-event-timestamp"><EventTimestamp date={event.occurred} /></span>
                 </div>
                 <Properties data={event.content} align="left" />
             </div>
@@ -214,8 +216,10 @@ export const ReadModelView: React.FC<ReadModelViewProps> = ({
     hoveredIndex,
     onVersionSelect,
     onHoveringCardChange,
-    labels = defaultTimeMachineLabels,
+    labels: explicitLabels,
 }) => {
+    const { catalog } = useCratisComponentsConfig();
+    const labels = explicitLabels ?? timeMachineLabelsFor(catalog);
     const displayIndex = hoveredIndex ?? selectedIndex;
     const [flippedVersions, setFlippedVersions] = useState<ReadonlyMap<string, boolean>>(() => new Map());
 

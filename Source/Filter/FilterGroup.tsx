@@ -1,6 +1,9 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+import { useCratisComponentsConfig } from '../configuration/CratisComponentsContext';
+import { useFormattingLocale } from '../configuration/useFormattingLocale';
+import { formatComponentsMessage } from '../Localization/formatComponentsMessage';
 import type { ReactNode } from 'react';
 import type { FilterDefinition } from './types';
 import type { FilterEditorProps } from './FilterEditorProps';
@@ -126,6 +129,8 @@ function FilterGroupEditor({
     onRangeChange,
     onCustomValueChange,
 }: ContentProps) {
+    const { catalog } = useCratisComponentsConfig();
+    const { formatLocale } = useFormattingLocale();
     if (isCustom && editorRender) {
         return editorRender({
             value: customValue,
@@ -143,7 +148,9 @@ function FilterGroupEditor({
                 buckets={filter.buckets ?? 20}
                 selectedRange={rangeSelection ?? null}
                 onChange={(range) => onRangeChange(filter.key, range)}
-                formatValue={isDate ? (value: number) => new Date(value).toLocaleString() : undefined}
+                formatValue={isDate ? (value: number) => formatComponentsMessage(catalog, 'components.filter.dateRangeValue', {
+                    date: new Date(value).toLocaleString(formatLocale),
+                }) : undefined}
             />
         );
     }

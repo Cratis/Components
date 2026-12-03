@@ -1,0 +1,32 @@
+{
+    "name": "@cratis/components.locale.nb",
+    "version": "4.0.0",
+    "description": "Norwegian Bokmål message catalog for Cratis Components.",
+    "type": "module",
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/Cratis/Components.git",
+        "directory": "Localization/packs/nb"
+    },
+    "publishConfig": {
+        "access": "public"
+    },
+    "exports": {
+        ".": {
+            "types": "./index.d.ts",
+            "default": "./index.js"
+        }
+    },
+    "files": [
+        "index.js",
+        "index.d.ts",
+        "*.json",
+        "README.md",
+        "LICENSE"
+    ],
+    "sideEffects": false,
+    "engines": {
+        "node": ">=22.12.0"
+    }
+}

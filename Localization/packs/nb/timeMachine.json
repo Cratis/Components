@@ -1,0 +1,15 @@
+{
+    "components.timeMachine.readModelView": "Lesemodell",
+    "components.timeMachine.eventsView": "Hendelser",
+    "components.timeMachine.previousVersion": "Forrige versjon",
+    "components.timeMachine.nextVersion": "Neste versjon",
+    "components.timeMachine.showRelatedEvents": "Vis relaterte hendelser",
+    "components.timeMachine.showReadModelSnapshot": "Vis øyeblikksbilde av lesemodellen",
+    "components.timeMachine.scrollToTop": "Rull til toppen",
+    "components.timeMachine.scrollToBottom": "Rull til bunnen",
+    "components.timeMachine.eventTimelineRegion": "Tidslinje for hendelser",
+    "components.timeMachine.readModelSnapshotRegion": "Øyeblikksbilde av lesemodellen",
+    "components.timeMachine.relatedEventsRegion": "Relaterte hendelser",
+    "components.timeMachine.versionTimestamp": "{date} kl. {time}",
+    "components.timeMachine.eventTimestamp": "{date}"
+}

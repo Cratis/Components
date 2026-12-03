@@ -27,6 +27,7 @@ import {
 import { SchemaEditorContext, type SchemaEditorContextValue, type SchemaEditorOperations } from './SchemaEditorContext';
 import type { SchemaEditorLabels } from '../SchemaEditorLabels';
 import type { SchemaEditorParts } from './SchemaEditorParts';
+import { useCratisComponentsConfig } from '../../configuration/CratisComponentsContext';
 import { resolveSchemaEditorLabels } from '../resolveSchemaEditorLabels';
 import type { SchemaPropertyContext } from './SchemaPropertyContext';
 import type { SchemaPropertyRowState } from './SchemaPropertyRowState';
@@ -365,7 +366,8 @@ export const TreeSchemaEditor = ({
     pt,
     marker,
 }: TreeSchemaEditorProps) => {
-    const labels = useMemo(() => resolveSchemaEditorLabels(suppliedLabels), [suppliedLabels]);
+    const { catalog } = useCratisComponentsConfig();
+    const labels = useMemo(() => resolveSchemaEditorLabels(suppliedLabels, catalog), [suppliedLabels, catalog]);
     const providedConcepts = useOptionalPropertyConcepts();
     const concepts = suppliedConcepts ?? providedConcepts;
     const isControlled = controlledProperties !== undefined;

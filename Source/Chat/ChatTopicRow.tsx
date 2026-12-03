@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+import { useChatText } from './useChatText';
 import type { FocusEventHandler, ReactNode } from 'react';
 import { PersonAvatarCircle, type BuildAvatarUrlParams } from './Kit/Avatar';
 import { ChatAuthorKind } from './Kit/ChatAuthorKind';
@@ -10,7 +11,7 @@ import type { ChatTopic } from './ChatTopic';
 import type { ChatTopicAction } from './ChatTopicAction';
 import { ChatTopicActions } from './ChatTopicActions';
 import type { ChatTopicListLabels } from './ChatTopicList';
-import { relativeTimestamp } from './relativeTimestamp';
+import { ChatTimestamp } from './ChatTimestamp';
 
 interface TopicStarterAvatarProps {
     startedBy: ChatIdentifier;
@@ -62,7 +63,8 @@ export const ChatTopicRow = <TTopic extends ChatTopic>({
     onActionBlur,
 }: ChatTopicRowProps<TTopic>) => {
     const activity = topic.lastActivity ?? topic.started;
-    const topicName = isPending ? (labels?.unnamedTopic ?? 'New topic') : topic.name;
+    const text = useChatText();
+    const topicName = isPending ? text('components.chat.chatTopicRow.unnamedTopic', labels?.unnamedTopic) : topic.name;
     const topicKey = chatIdentifierString(topic.id);
     const hasActions = availableActions.length > 0;
 
@@ -84,13 +86,13 @@ export const ChatTopicRow = <TTopic extends ChatTopic>({
                     </span>
                     {starter && (
                         <span className='cratis-chat-topics__started-by'>
-                            {(labels?.startedBy ?? 'Started by {name}').replace('{name}', starter.name)}
+                            {text('components.chat.chatTopicRow.startedBy', labels?.startedBy, { name: starter.name })}
                         </span>
                     )}
                 </span>
                 {activity !== undefined && (
                     <span className='cratis-chat-topics__activity'>
-                        {relativeTimestamp(activity, new Date(), labels?.timestamps)}
+                        <ChatTimestamp moment={activity} labels={labels?.timestamps} />
                     </span>
                 )}
             </button>

@@ -1,6 +1,8 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+import { useChatTimestamp } from '../ChatTimestamp';
+import { useChatText, type ChatText } from '../useChatText';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import type { Guid } from '@cratis/fundamentals';
@@ -26,8 +28,7 @@ import type { MentionCandidate } from './Mentions';
 import { TypingIndicator } from './TypingIndicator';
 
 /** Overrides for every label the {@link Chat} panel and its children render. Any field left unset
- *  falls back to a literal English default — this library ships no i18n mechanism of its own, so a
- *  host that localizes passes its own translated strings through here. */
+ *  uses the configured Components catalog, then the built-in English default. */
 export interface ChatLabels {
     /** The panel's own title, shown when not {@link ChatVariant.Docked}. Defaults to `'Comments'`. */
     title?: string;
@@ -135,16 +136,6 @@ export interface ChatProps {
     labels?: ChatLabels;
 }
 
-function formatTimestamp(date: Date): string {
-    const diffMs = Date.now() - date.getTime();
-    const diffMinutes = Math.floor(diffMs / 60_000);
-    if (diffMinutes < 1) return 'just now';
-    if (diffMinutes < 60) return `${diffMinutes}m ago`;
-    const diffHours = Math.floor(diffMinutes / 60);
-    if (diffHours < 24) return `${diffHours}h ago`;
-    return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-}
-
 function sameMinute(a: Date, b: Date): boolean {
     return (
         a.getFullYear() === b.getFullYear() &&
@@ -186,25 +177,27 @@ function computeRenderInfo(messages: ChatMessage[]): MessageRenderInfo[] {
 function typingLabel(
     authors: ChatTypingAuthor[],
     labels: ChatLabels | undefined,
+    text: ChatText,
 ): string {
     if (authors.length === 0) return '';
     if (authors.length === 1)
-        return (labels?.typing ?? '{name} is typing').replace('{name}', authors[0].name);
+        return text('components.chat.chat.typing', labels?.typing, { name: authors[0].name });
     if (authors.length === 2)
-        return (labels?.typingTwo ?? '{first} and {second} are typing')
-            .replace('{first}', authors[0].name)
-            .replace('{second}', authors[1].name);
-    return labels?.typingSeveral ?? 'Several people are typing';
+        return text('components.chat.chat.typingTwo', labels?.typingTwo, { first: authors[0].name, second: authors[1].name });
+    return text('components.chat.chat.typingSeveral', labels?.typingSeveral);
 }
 
 type CratisIcon = ReturnType<typeof useCratisIcon>;
 
-function renderHeader(
-    title: string,
-    onClose: () => void,
-    labels: ChatLabels | undefined,
-    icon: CratisIcon,
-) {
+interface ChatHeaderProps {
+    title: string;
+    onClose: () => void;
+    icon: CratisIcon;
+    labels?: ChatLabels;
+}
+
+function ChatHeader({ title, onClose, icon, labels }: ChatHeaderProps) {
+    const text = useChatText();
     return (
         <div className='chat-panel-header'>
             <span className='chat-panel-title'>{title}</span>
@@ -212,8 +205,8 @@ function renderHeader(
                 type='button'
                 className='chat-panel-close'
                 onClick={onClose}
-                title={labels?.close ?? 'Close'}
-                aria-label={labels?.closePanel ?? 'Close panel'}
+                title={text('components.chat.chat.close', labels?.close)}
+                aria-label={text('components.chat.chat.closePanel', labels?.closePanel)}
             >
                 {icon('close', '×')}
             </button>
@@ -221,8 +214,8 @@ function renderHeader(
     );
 }
 
-function emptyText(labels: ChatLabels | undefined): string {
-    return labels?.noComments ?? 'No comments yet. Be the first!';
+function emptyText(labels: ChatLabels | undefined, text: ChatText): string {
+    return text('components.chat.chat.noComments', labels?.noComments);
 }
 
 interface MessageRenderContext {
@@ -231,6 +224,7 @@ interface MessageRenderContext {
     onAct?: (messageId: Guid) => void;
     canAct?: (message: ChatMessage) => boolean;
     quickReply: (authorName: string) => void;
+    formatTimestamp: ReturnType<typeof useChatTimestamp>;
     buildAvatarUrl?: (params: BuildAvatarUrlParams) => string;
     buildReportUrl?: (details: FailedReplyReportDetails) => string;
     labels?: ChatLabels;
@@ -265,7 +259,7 @@ function renderMessage(
             message={message}
             showAuthor={showAuthor}
             showTimestamp={showTimestamp}
-            formattedTimestamp={formatTimestamp(message.timestamp)}
+            formattedTimestamp={context.formatTimestamp(message.timestamp)}
             currentUserId={context.currentUserId}
             onReact={context.onReact}
             onQuickReply={context.quickReply}
@@ -301,11 +295,13 @@ export const Chat: React.FC<ChatProps> = ({
     labels,
 }) => {
     const icon = useCratisIcon();
+    const text = useChatText();
+    const formatTimestamp = useChatTimestamp();
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const composerRef = useRef<ChatComposerHandle>(null);
     const renderInfo = useMemo(() => computeRenderInfo(messages), [messages]);
     const isDocked = variant === ChatVariant.Docked;
-    const resolvedTitle = title ?? labels?.title ?? 'Comments';
+    const resolvedTitle = title ?? text('components.chat.chat.title', labels?.title);
     // Opt-in messaging: resolves to undefined without an Arc messenger. Publishing also requires
     // the `id` prop — without one there is nothing to key a {@link ChatMessageAdded} by.
     const publish = useOptionalMessenger();
@@ -331,6 +327,7 @@ export const Chat: React.FC<ChatProps> = ({
         onAct,
         canAct,
         quickReply,
+        formatTimestamp,
         buildAvatarUrl,
         buildReportUrl,
         labels,
@@ -341,18 +338,18 @@ export const Chat: React.FC<ChatProps> = ({
             className={`chat-panel${isDocked ? ' chat-panel--docked' : ''}`}
             onClick={(event) => event.stopPropagation()}
         >
-            {!isDocked && renderHeader(resolvedTitle, onClose, labels, icon)}
+            {!isDocked && <ChatHeader title={resolvedTitle} onClose={onClose} icon={icon} labels={labels} />}
 
             <div className='chat-panel-messages'>
                 {messages.length === 0 && (
-                    <p className='chat-panel-empty'>{emptyText(labels)}</p>
+                    <p className='chat-panel-empty'>{emptyText(labels, text)}</p>
                 )}
                 {messages.map((message, index) =>
                     renderMessage(message, renderInfo[index], messageContext),
                 )}
                 <TypingIndicator
                     authors={typingAuthors}
-                    label={typingLabel(typingAuthors, labels)}
+                    label={typingLabel(typingAuthors, labels, text)}
                     buildAvatarUrl={buildAvatarUrl}
                 />
                 <div ref={messagesEndRef} />

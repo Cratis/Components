@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+import { useChatText } from '../useChatText';
 import { useState } from 'react';
 import { DialogButtons } from '@cratis/arc.react/dialogs';
 import { Dialog } from '../../Dialogs/Dialog';
@@ -71,16 +72,14 @@ export interface FailedReplyProps {
  * it without transcribing anything by hand.
  */
 export const FailedReply = ({ message, buildReportUrl, labels }: FailedReplyProps) => {
+    const text = useChatText();
     const [detailShown, setDetailShown] = useState(false);
     const detail = message.failureDetail ?? '';
-    const withName = (text: string) => text.replace('{name}', message.authorName);
+    const values = { name: message.authorName };
 
     const reportUrl = buildReportUrl?.({
-        title: withName(labels?.reportTitle ?? '"{name}" could not answer a comment'),
-        summary: withName(
-            labels?.reportSummary ??
-                '{name} failed while answering a comment. The error it reported follows.',
-        ),
+        title: text('components.chat.failedReply.reportTitle', labels?.reportTitle, values),
+        summary: text('components.chat.failedReply.reportSummary', labels?.reportSummary, values),
         detail,
         // The comment the failed turn was written as is the only identifier the reply carries, and it
         // is what the turn can be traced by on the server.
@@ -95,7 +94,7 @@ export const FailedReply = ({ message, buildReportUrl, labels }: FailedReplyProp
                     aria-hidden='true'
                 />
                 <span className='chat-failed-reply__text'>
-                    {withName(labels?.replyFailed ?? '{name} could not answer')}
+                    {text('components.chat.failedReply.replyFailed', labels?.replyFailed, values)}
                 </span>
             </div>
             <div className='chat-failed-reply__actions'>
@@ -104,7 +103,7 @@ export const FailedReply = ({ message, buildReportUrl, labels }: FailedReplyProp
                     className='chat-failed-reply__action'
                     onClick={() => setDetailShown(true)}
                 >
-                    {labels?.seeError ?? 'See error'}
+                    {text('components.chat.failedReply.seeError', labels?.seeError)}
                 </button>
                 {reportUrl && (
                     <a
@@ -113,16 +112,16 @@ export const FailedReply = ({ message, buildReportUrl, labels }: FailedReplyProp
                         target='_blank'
                         rel='noreferrer'
                     >
-                        {labels?.report ?? 'Report a bug'}
+                        {text('components.chat.failedReply.report', labels?.report)}
                     </a>
                 )}
             </div>
             {detailShown && (
                 <Dialog
-                    title={withName(labels?.errorTitle ?? 'Why {name} could not answer')}
+                    title={text('components.chat.failedReply.errorTitle', labels?.errorTitle, values)}
                     width='40rem'
                     buttons={DialogButtons.Ok}
-                    okLabel={labels?.close ?? 'Close'}
+                    okLabel={text('components.chat.failedReply.close', labels?.close)}
                     onConfirm={() => setDetailShown(false)}
                     onCancel={() => setDetailShown(false)}
                 >

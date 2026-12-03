@@ -1,24 +1,31 @@
 # Localize Cratis Components
 
-Cratis Components ships message packs for English and Norwegian Bokmål. The packs translate the labels and feedback owned by Components, including accessible names. React Aria supplies its own locale data, and application text, data, and server validation messages remain yours to translate.
+English is built in. For other languages, supply a catalog with `value.catalog`. Catalogs translate labels and feedback owned by Components, including accessible names and content rendered in overlays. React Aria supplies its own locale data; applications remain responsible for their own text, data, and server validation messages.
 
-## Opt in without Arc
+## Supply a catalog
 
-Pass `messagePacks="builtin"` to the setup provider. A `locale` on its own still behaves as before: it sets the React Aria locale but does not activate a Components message pack.
+A catalog translator implements `t(id, values?)`, returning a formatted string or `undefined` for a missing message. Use a translator returned by Arc 25.12's `createCatalogRegistry`, or supply another translator with the same interface. Install `@cratis/components.locale.nb` at the same major and minor version as Components for Norwegian Bokmål, or register your own flat ICU MessageFormat 1 catalog.
 
 ```tsx
+import { createCatalogRegistry } from '@cratis/arc/localization/catalog';
 import { CratisComponentsProvider } from '@cratis/components';
 
-<CratisComponentsProvider messagePacks="builtin" value={{ locale: 'nb-NO' }}>
+const registry = createCatalogRegistry({
+    default: 'en',
+    catalog: [{ nb: () => import('@cratis/components.locale.nb') }],
+});
+const catalog = await registry.load('nb-NO');
+
+<CratisComponentsProvider value={{ locale: 'nb-NO', formatLocale: 'de-DE', catalog }}>
     <App />
 </CratisComponentsProvider>;
 ```
 
-`nb-NO`, `nb`, and `no` select Bokmål. English is the base pack and the fallback for unsupported languages. The fallback only affects Components messages: it does not replace your UI or formatting locale. Set `value.formatLocale` separately to choose a regional format for dates and numbers without changing the message language.
+Load a fresh translator for the new UI language when it changes. The formatting locale controls date and number formatting independently of the catalog language. Catalogs can be partial; missing entries use built-in English.
 
 ## Follow Arc's language
 
-Mount `ArcComponentsProvider` inside your existing `Arc` instead of adding a second Components provider. The bridge always enables the packs and follows Arc's UI and formatting locales independently. It forwards `value`, `children`, `toaster`, and `dialogHeaderActions` to the Components provider. Set `value.locale` or `value.formatLocale` to override just that setting.
+Mount `ArcComponentsProvider` inside your existing `Arc` instead of adding a second Components provider. The bridge follows Arc's UI and formatting locales independently and accepts the same `value.catalog` as the standalone provider. It forwards `value`, `children`, `toaster`, and `dialogHeaderActions` to the Components provider. Set `value.locale` or `value.formatLocale` to override just that setting.
 
 ```tsx
 import { createLocale } from '@cratis/arc/localization';
@@ -27,8 +34,10 @@ import { ArcComponentsProvider, LanguageSelector } from '@cratis/components/Loca
 
 const locale = createLocale({ defaultLocale: 'en-US', supported: ['en-US', 'nb-NO'] });
 
+// Pass the translator for the current locale; reload it when the UI language changes.
+
 <Arc locale={locale}>
-    <ArcComponentsProvider toaster>
+    <ArcComponentsProvider value={{ catalog }} toaster>
         <LanguageSelector />
         <App />
     </ArcComponentsProvider>
@@ -39,7 +48,7 @@ Configure the available languages in Arc. `LanguageSelector` displays those lang
 
 ## Override a message
 
-A control-specific prop takes precedence, followed by `value.messages`, matching legacy `value.locales` overrides, the selected pack, and then English. Overrides merge by individual key. Function-valued messages stay functions, and you can override one without redefining its group.
+A control-specific prop takes precedence, followed by `value.messages`, matching legacy `value.locales` overrides, the supplied catalog, and then English. Overrides merge by individual key. Function-valued messages stay functions, and you can override one without redefining its group.
 
 ```tsx
 <ArcComponentsProvider
@@ -50,6 +59,24 @@ A control-specific prop takes precedence, followed by `value.messages`, matching
 ```
 
 See [provider configuration](Common/cratis-components-provider.md#localize-owned-labels) for message groups and control-specific overrides.
+
+### Template inputs
+
+| Catalog ID | Named inputs |
+| --- | --- |
+| `components.paginator.page` | `page` |
+| `components.paginator.range` | `start`, `end`, `total` |
+| `components.columnFilter.filterTriggerAriaLabel` | `field` |
+| `components.columnFilter.valueAriaLabel` | `field` |
+| `components.columnFilter.matchModeLabel` | `mode`, `defaultLabel` |
+| `components.command.validationAnnouncement` | `count`, `firstMessage` |
+| `components.controls.removeItem` | `item` |
+
+Dates passed to chat, TimeMachine, and date-range filter templates are already formatted for `formatLocale`.
+
+## Legacy Bokmål registration
+
+The `messagePacks="builtin"` prop and the automatic Bokmål registration in `ArcComponentsProvider` without a catalog still work for existing apps. Using automatic Bokmål logs one deprecation warning. The legacy registration will be removed in a future major release; supply an explicit catalog to opt into the new behavior now.
 
 ## Control the selector yourself
 
@@ -63,7 +90,7 @@ import { LanguageSelector } from '@cratis/components/Localization';
 function LocalizedApp() {
     const [locale, setLocale] = useState('en-US');
     return (
-        <CratisComponentsProvider messagePacks="builtin" value={{ locale }}>
+        <CratisComponentsProvider value={{ locale }}>
             <LanguageSelector value={locale} options={['en-US', 'nb-NO']} onChange={setLocale} />
             <App />
         </CratisComponentsProvider>

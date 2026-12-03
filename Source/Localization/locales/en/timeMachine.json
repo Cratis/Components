@@ -1,0 +1,15 @@
+{
+    "components.timeMachine.readModelView": "Read Model View",
+    "components.timeMachine.eventsView": "Events View",
+    "components.timeMachine.previousVersion": "Previous version",
+    "components.timeMachine.nextVersion": "Next version",
+    "components.timeMachine.showRelatedEvents": "Show related events",
+    "components.timeMachine.showReadModelSnapshot": "Show read model snapshot",
+    "components.timeMachine.scrollToTop": "Scroll to top",
+    "components.timeMachine.scrollToBottom": "Scroll to bottom",
+    "components.timeMachine.eventTimelineRegion": "Event timeline",
+    "components.timeMachine.readModelSnapshotRegion": "Read model snapshot",
+    "components.timeMachine.relatedEventsRegion": "Related Events",
+    "components.timeMachine.versionTimestamp": "{date} {time}",
+    "components.timeMachine.eventTimestamp": "{date}"
+}

@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+import { EventTimestamp } from './EventTimestamp';
 import React from 'react';
 import { formatPropertyName } from './propertiesHelpers';
 
@@ -48,7 +49,7 @@ export const Properties: React.FC<PropertiesProps> = ({
         }
 
         if (value instanceof Date) {
-            return <span className='tm-properties-date'>{value.toLocaleString()}</span>;
+            return <span className='tm-properties-date'><EventTimestamp date={value} /></span>;
         }
 
         if (Array.isArray(value)) {

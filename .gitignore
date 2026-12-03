@@ -239,11 +239,13 @@ node_modules/
 # Typescript v1 declaration files
 typings/
 *.d.ts
+!/Localization/packs/nb/index.d.ts
 !*.scss.d.ts
 !Adapters/**/src/upstream-*-shim.d.ts
 !Adapters/Designsystemet/browser/gallery-styles.d.ts
 !Source/schemas/ui-adapter.schema.d.ts
 !Storybook/**/*.d.ts
+!/Localization/packs/nb/index.d.ts
 
 # Visual Studio 6 build log
 *.plg

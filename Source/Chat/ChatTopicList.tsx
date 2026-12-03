@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+import { useChatText } from './useChatText';
 import { useRef, type ReactNode } from 'react';
 import type { BuildAvatarUrlParams } from './Kit/Avatar';
 import { ChatAuthorKind } from './Kit/ChatAuthorKind';
@@ -128,6 +129,7 @@ export const ChatTopicList = <TTopic extends ChatTopic = ChatTopic>({
     topicActions,
     className,
 }: ChatTopicListProps<TTopic>) => {
+    const text = useChatText();
     const unnamed = isTopicUnnamed ?? defaultIsTopicUnnamed;
     const listRef = useRef<HTMLUListElement>(null);
     const orderedTopics = status === ChatStatus.Unauthorized ? [] : topicsByActivity(topics);
@@ -146,7 +148,7 @@ export const ChatTopicList = <TTopic extends ChatTopic = ChatTopic>({
 
     return (
         <div className={`cratis-chat-topics${className ? ` ${className}` : ''}`} data-cratis-component='ChatTopicList' aria-busy={status === ChatStatus.Loading && topics.length > 0 || undefined}>
-            {onStart && <ChatTopicStartButton label={labels?.newTopic} disabled={status === ChatStatus.Unauthorized} onStart={onStart} />}
+            {onStart && <ChatTopicStartButton label={text('components.chat.chatTopicList.newTopic', labels?.newTopic)} disabled={status === ChatStatus.Unauthorized} onStart={onStart} />}
             {showMessage && <ChatTopicEmptyMessage status={status} labels={labels} />}
             <ul ref={listRef} className='cratis-chat-topics__list'>
                 {orderedTopics.map((topic) => (

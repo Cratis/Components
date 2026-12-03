@@ -1,0 +1,13 @@
+{
+    "components.dataTable.selectRow": "Velg rad",
+    "components.dataTable.selectAllRows": "Velg alle rader",
+    "components.dataTable.sortAscending": "Stigende",
+    "components.dataTable.sortDescending": "Synkende",
+    "components.dataTable.search": "Søk …",
+    "components.dataTable.searchAriaLabel": "Søk i tabellen",
+    "components.dataTable.loading": "Laster inn …",
+    "components.dataTable.failed": "Kunne ikke laste inn data.",
+    "components.dataTable.unauthorized": "Du har ikke tilgang til å se disse dataene.",
+    "components.dataTable.filteredEmpty": "Ingen rader på denne siden samsvarer med søket.",
+    "components.dataTable.filteredEmptyServer": "Ingen rader samsvarer med søket."
+}

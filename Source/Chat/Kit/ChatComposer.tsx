@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+import { useChatText } from '../useChatText';
 import type React from 'react';
 import { forwardRef, useEffect, useId, useImperativeHandle, useRef, useState } from 'react';
 import { AnchoredOverlay } from './AnchoredOverlay';
@@ -100,6 +101,7 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(
         incoming,
         handleRef,
     ) => {
+        const text = useChatText();
         const [presented, marker] = useComponentPresentation(chatComposerDescriptor, incoming);
         const {
             mentionCandidates,
@@ -419,7 +421,7 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(
                     onClick={(event) => readDraft(event.currentTarget)}
                     onKeyDown={handleKeyDown}
                     placeholder={
-                        labels?.placeholder ?? 'Write a message… (Enter to send)'
+                        text('components.chat.chatComposer.placeholder', labels?.placeholder)
                     }
                     rows={2}
                     aria-autocomplete={isSuggesting ? 'list' : undefined}
@@ -434,8 +436,8 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(
                     disabled={disabled}
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() => setShowEmojiPicker((previous) => !previous)}
-                    title={labels?.insertEmoji ?? 'Insert emoji'}
-                    aria-label={labels?.insertEmoji ?? 'Insert emoji'}
+                    title={text('components.chat.chatComposer.insertEmoji', labels?.insertEmoji)}
+                    aria-label={text('components.chat.chatComposer.insertEmoji', labels?.insertEmoji)}
                     aria-expanded={showEmojiPicker}
                 >
                     ☺
@@ -445,8 +447,8 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(
                     className='chat-composer__send'
                     onClick={send}
                     disabled={disabled || !draft.text.trim()}
-                    title={labels?.send ?? 'Send'}
-                    aria-label={labels?.sendMessage ?? 'Send message'}
+                    title={text('components.chat.chatComposer.send', labels?.send)}
+                    aria-label={text('components.chat.chatComposer.sendMessage', labels?.sendMessage)}
                 >
                     <svg
                         width='16'

@@ -1,12 +1,13 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+import { useCratisComponentsConfig } from '../configuration/CratisComponentsContext';
 import {
     createContext,
     useContext,
     type HTMLAttributes,
 } from 'react';
-import { type TimeMachineLabels, defaultTimeMachineLabels } from './TimeMachineLabels';
+import { type TimeMachineLabels, timeMachineLabelsFor } from './TimeMachineLabels';
 import { EventsScrollButton } from './EventsScrollButton';
 import { EventTimelineItem } from './EventTimelineItem';
 import { useScrollEdges } from './useScrollEdges';
@@ -62,8 +63,10 @@ export const EventsView = ({
     events,
     className,
     pt,
-    labels = defaultTimeMachineLabels,
+    labels: explicitLabels,
 }: EventsViewProps) => {
+    const { catalog } = useCratisComponentsConfig();
+    const labels = explicitLabels ?? timeMachineLabelsFor(catalog);
     const selectedEventSequenceNumbers = useContext(
         SelectedEventSequenceNumbersContext,
     );

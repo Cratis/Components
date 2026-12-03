@@ -1,0 +1,8 @@
+{
+    "components.dialog.ok": "Ok",
+    "components.dialog.cancel": "Cancel",
+    "components.dialog.yes": "Yes",
+    "components.dialog.no": "No",
+    "components.dialog.close": "Close",
+    "components.dialog.refused": "The action was not completed. Review the dialog and try again."
+}

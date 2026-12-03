@@ -5,10 +5,13 @@ import { useMemo } from 'react';
 import { CratisComponentsProvider, type CratisComponentsProviderProps } from '../Common/CratisComponentsProvider';
 import { useArcLocale } from './useArcLocale';
 
-/** Components provider props, with built-in message packs always enabled by the bridge. */
+/** Components provider props, with legacy language registration when no catalog is supplied. */
 export type ArcComponentsProviderProps = Omit<CratisComponentsProviderProps, 'messagePacks'>;
 
-/** Follows the nearest Arc locale unless an explicit Components locale or formatting locale is supplied. */
+/**
+ * Follows the nearest Arc locale unless an explicit Components locale or formatting locale is supplied.
+ * Automatic Bokmål registration without `value.catalog` is deprecated and will be removed in a future major release.
+ */
 export const ArcComponentsProvider = ({ value, ...props }: ArcComponentsProviderProps) => {
     const arcLocale = useArcLocale();
     const locale = value?.locale ?? arcLocale?.locale;

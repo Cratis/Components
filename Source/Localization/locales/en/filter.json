@@ -1,0 +1,14 @@
+{
+    "components.filter.label": "Filters",
+    "components.filter.searchPlaceholder": "Search…",
+    "components.filter.searchFallback": "Search",
+    "components.filter.empty": "Nothing to choose from.",
+    "components.filter.noMatches": "No matches.",
+    "components.filter.clearFilter": "Clear filter",
+    "components.filter.clearRange": "Clear range",
+    "components.filter.minimum": "Minimum value",
+    "components.filter.maximum": "Maximum value",
+    "components.filter.items": "items",
+    "components.filter.dateRangeValue": "{date}",
+    "components.filter.searchAriaLabel": "Search"
+}

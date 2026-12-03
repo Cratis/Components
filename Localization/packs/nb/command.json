@@ -1,0 +1,7 @@
+{
+    "components.command.validationAnnouncement": "{count, plural, one {Det er én feil. {firstMessage}} other {Det er {count} feil. Første feil: {firstMessage}}}",
+    "components.command.guidFormat": "Skriv inn en gyldig GUID.",
+    "components.command.guidRequired": "Du må fylle ut feltet.",
+    "components.command.showPassword": "Vis passord",
+    "components.command.hidePassword": "Skjul passord"
+}

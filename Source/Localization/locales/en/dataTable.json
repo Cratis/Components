@@ -1,0 +1,13 @@
+{
+    "components.dataTable.selectRow": "Select row",
+    "components.dataTable.selectAllRows": "Select all rows",
+    "components.dataTable.sortAscending": "Ascending",
+    "components.dataTable.sortDescending": "Descending",
+    "components.dataTable.search": "Search…",
+    "components.dataTable.searchAriaLabel": "Search table",
+    "components.dataTable.loading": "Loading…",
+    "components.dataTable.failed": "Could not load data.",
+    "components.dataTable.unauthorized": "You are not authorized to view this data.",
+    "components.dataTable.filteredEmpty": "No rows on this page match the search.",
+    "components.dataTable.filteredEmptyServer": "No rows match the search."
+}

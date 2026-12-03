@@ -1,0 +1,10 @@
+{
+    "components.columnFilter.filterTriggerAriaLabel": "Filter by {field}",
+    "components.columnFilter.valueAriaLabel": "Filter value for {field}",
+    "components.columnFilter.matchModeAriaLabel": "Match mode",
+    "components.columnFilter.matchModeLabel": "{defaultLabel}",
+    "components.columnFilter.clear": "Clear",
+    "components.columnFilter.apply": "Apply",
+    "components.columnFilter.true": "True",
+    "components.columnFilter.false": "False"
+}

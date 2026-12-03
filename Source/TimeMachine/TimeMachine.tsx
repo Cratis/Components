@@ -1,14 +1,16 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+import { useCratisComponentsConfig } from '../configuration/CratisComponentsContext';
 import type React from 'react';
 import { useState, useCallback, useRef, useMemo } from 'react';
 import type { Version } from './types';
 import { ReadModelView } from './ReadModelView';
 import { EventsView, SelectedEventSequenceNumbersContext } from './EventsView';
-import { type TimeMachineLabels, defaultTimeMachineLabels } from './TimeMachineLabels';
+import { type TimeMachineLabels, timeMachineLabelsFor } from './TimeMachineLabels';
 import { FaBoxArchive, FaList } from 'react-icons/fa6';
-import { useLocale } from 'react-aria-components/I18nProvider';
+import { useFormattingLocale } from '../configuration/useFormattingLocale';
+import { formatComponentsMessage } from '../Localization/formatComponentsMessage';
 import { useWheelVersionNavigation } from './useWheelVersionNavigation';
 
 enum ViewModes {
@@ -130,7 +132,8 @@ export const TimeMachine: React.FC<TimeMachineProps> = ({
     scrollSensitivity = 50,
     labels,
 }) => {
-    const l = { ...defaultTimeMachineLabels, ...labels };
+    const { catalog } = useCratisComponentsConfig();
+    const l = { ...timeMachineLabelsFor(catalog), ...labels };
     const [selectedIndex, setSelectedIndex] = useState(currentVersionIndex);
     const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
     const [isHoveringCard, setIsHoveringCard] = useState(false);
@@ -236,7 +239,8 @@ const Timeline: React.FC<TimelineProps> = ({
     onSelect,
     onHover,
 }) => {
-    const { locale } = useLocale();
+    const { formatLocale: locale } = useFormattingLocale();
+    const { catalog } = useCratisComponentsConfig();
 
     const getMagnification = (index: number, hoverIdx: number | null): number => {
         if (hoverIdx === null) return 1;
@@ -288,7 +292,9 @@ const Timeline: React.FC<TimelineProps> = ({
                             onBlur={() => onHover(null)}
                             onClick={() => onSelect(index)}
                             aria-pressed={isSelected}
-                            aria-label={`${formatDate(version.timestamp)} ${formatTime(version.timestamp)}`}
+                            aria-label={formatComponentsMessage(catalog, 'components.timeMachine.versionTimestamp', {
+                                date: formatDate(version.timestamp), time: formatTime(version.timestamp),
+                            })}
                             data-selected={isSelected || undefined}
                             data-pressed={isSelected || undefined}
                         >
