@@ -1,0 +1,8 @@
+{
+    "components.datePicker.today": "I dag",
+    "components.datePicker.clear": "Tøm",
+    "components.datePicker.openCalendar": "Åpne kalenderen",
+    "components.datePicker.previousMonth": "Forrige måned",
+    "components.datePicker.nextMonth": "Neste måned",
+    "components.datePicker.label": "Dato"
+}

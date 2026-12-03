@@ -1,0 +1,10 @@
+{
+    "components.paginator.navigation": "Sidenavigasjon",
+    "components.paginator.first": "Første side",
+    "components.paginator.previous": "Forrige side",
+    "components.paginator.next": "Neste side",
+    "components.paginator.last": "Siste side",
+    "components.paginator.page": "Side {page}",
+    "components.paginator.pages": "Sider",
+    "components.paginator.range": "{start}–{end} av {total}"
+}

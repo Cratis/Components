@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+import json from '@rollup/plugin-json';
 import typescript from '@rollup/plugin-typescript';
 import { nodeResolve } from '@rollup/plugin-node-resolve';
 import peerDepsExternal from 'rollup-plugin-peer-deps-external';
@@ -71,6 +72,7 @@ export function rollup(esmPath, tsconfigPath, pkg) {
         ],
         plugins: [
             peerDepsExternal(),
+            json(),
             nodeResolve({
                 extensions: ['.mjs', '.js', '.json', '.node', '.ts', '.tsx'],
             }),

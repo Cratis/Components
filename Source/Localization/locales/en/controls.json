@@ -1,0 +1,4 @@
+{
+    "components.controls.remove": "Remove",
+    "components.controls.removeItem": "Remove {item}"
+}

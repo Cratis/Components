@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+import { EventTimestamp } from './EventTimestamp';
 import { Properties } from './Properties';
 import type { Event } from './types';
 
@@ -21,7 +22,7 @@ export const EventCard = ({ event, position }: EventCardProps) => (
                 {event.type}
             </h3>
             <div className={alignedClass('events-view-event-timestamp', position)}>
-                {event.occurred.toLocaleString()}
+                <EventTimestamp date={event.occurred} />
             </div>
         </div>
         <div className='events-view-event-properties'>

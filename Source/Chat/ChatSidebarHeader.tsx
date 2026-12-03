@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+import { useChatText, type ChatText } from './useChatText';
 import type { ReactNode } from 'react';
 import { classNames } from '../ClassNames/classNames';
 import { useCratisIcon } from '../configuration/useCratisIcon';
@@ -33,19 +34,21 @@ const BackIcon = () => (
     </svg>
 );
 
-const resolveTitle = <TTopic extends ChatTopic>(
+const findNamedTopic = <TTopic extends ChatTopic>(topic: TTopic | undefined, unnamed: (topic: TTopic) => boolean) =>
+    topic && !unnamed(topic) ? topic : undefined;
+
+const resolveTitle = (
     isListShown: boolean,
-    openTopic: TTopic | undefined,
-    unnamed: (topic: TTopic) => boolean,
-    labels?: ChatSidebarLabels,
+    openTopic: ChatTopic | undefined,
+    labels: ChatSidebarLabels | undefined,
+    text: ChatText,
 ) => {
-    if (isListShown) return labels?.topics ?? 'Topics';
-    if (openTopic && !unnamed(openTopic)) return openTopic.name;
-    return labels?.unnamedTopic ?? 'New topic';
+    if (isListShown) return text('components.chat.chatSidebar.topics', labels?.topics);
+    return openTopic?.name ?? text('components.chat.chatSidebar.unnamedTopic', labels?.unnamedTopic);
 };
 
 interface HeaderButtonProps {
-    label?: string;
+    label: string;
     pt?: ChatSidebarParts;
     onClick: () => void;
 }
@@ -56,8 +59,8 @@ const BackButton = ({ label, pt, onClick }: HeaderButtonProps) => (
         type='button'
         className={classNames('cratis-chat-sidebar__back', pt?.back?.className)}
         data-cratis-part='back'
-        title={label ?? 'Back to topics'}
-        aria-label={label ?? 'Back to topics'}
+        title={label}
+        aria-label={label}
         onClick={onClick}
     >
         <BackIcon />
@@ -72,7 +75,7 @@ const CloseButton = ({ label, pt, onClick }: HeaderButtonProps) => {
             type='button'
             className={classNames('cratis-chat-sidebar__close', pt?.close?.className)}
             data-cratis-part='close'
-            aria-label={label ?? 'Close chat'}
+            aria-label={label}
             onClick={onClick}
         >
             <span aria-hidden='true'>{icon('close', '×')}</span>
@@ -110,8 +113,10 @@ export const ChatSidebarHeader = <TTopic extends ChatTopic>({
     onBack,
     onClose,
 }: ChatSidebarHeaderProps<TTopic>) => {
+    const text = useChatText();
     const isListShown = openTopicId === undefined;
-    const titleIsPending = !isListShown && (!openTopic || unnamed(openTopic));
+    const namedTopic = findNamedTopic(openTopic, unnamed);
+    const titleIsPending = !isListShown && !namedTopic;
 
     return (
         <header
@@ -119,12 +124,12 @@ export const ChatSidebarHeader = <TTopic extends ChatTopic>({
             className={classNames('cratis-chat-sidebar__header', pt?.header?.className)}
             data-cratis-part='header'
         >
-            {!isListShown && <BackButton label={labels?.back} pt={pt} onClick={onBack} />}
+            {!isListShown && <BackButton label={text('components.chat.chatSidebar.back', labels?.back)} pt={pt} onClick={onBack} />}
             <Title isPending={titleIsPending} pt={pt}>
-                {resolveTitle(isListShown, openTopic, unnamed, labels)}
+                {resolveTitle(isListShown, namedTopic, labels, text)}
             </Title>
             {headerActions}
-            <CloseButton label={labels?.close} pt={pt} onClick={onClose} />
+            <CloseButton label={text('components.chat.chatSidebar.close', labels?.close)} pt={pt} onClick={onClose} />
         </header>
     );
 };

@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+import { useChatText } from '../../useChatText';
 import { useState } from 'react';
 import { Tab, TabList, TabPanel, Tabs } from 'react-aria-components/Tabs';
 import { EmojiOptions } from './EmojiOptions';
@@ -19,20 +20,6 @@ const CATEGORY_GLYPHS: Record<EmojiCategoryKey, string> = {
     [EmojiCategoryKey.Objects]: '💡',
     [EmojiCategoryKey.Symbols]: '❤️',
     [EmojiCategoryKey.Flags]: '🏳️',
-};
-
-/** The literal English defaults for each category's accessible name/title, used when
- *  {@link EmojiPickerLabels.categories} does not override a given key. */
-const DEFAULT_CATEGORY_LABELS: Record<EmojiCategoryKey, string> = {
-    [EmojiCategoryKey.Smileys]: 'Smileys',
-    [EmojiCategoryKey.People]: 'People',
-    [EmojiCategoryKey.Nature]: 'Animals & nature',
-    [EmojiCategoryKey.Food]: 'Food & drink',
-    [EmojiCategoryKey.Activity]: 'Activity',
-    [EmojiCategoryKey.Travel]: 'Travel & places',
-    [EmojiCategoryKey.Objects]: 'Objects',
-    [EmojiCategoryKey.Symbols]: 'Symbols',
-    [EmojiCategoryKey.Flags]: 'Flags',
 };
 
 /** Overrides for the picker's labels. Any field left unset falls back to a literal English default. */
@@ -70,15 +57,16 @@ export interface EmojiPickerProps {
  * feel slow to open, and there is never more than one section on screen to look at anyway.
  */
 export const EmojiPicker = ({ ownEmoji, onPick, labels }: EmojiPickerProps) => {
+    const text = useChatText();
     const [category, setCategory] = useState(EmojiCategoryKey.Smileys);
     const rootRef = useEmojiPickerFocus();
     const categoryLabel = (key: EmojiCategoryKey) =>
-        labels?.categories?.[key] ?? DEFAULT_CATEGORY_LABELS[key];
+        text(`components.chat.emojiPicker.categories.${key}`, labels?.categories?.[key]);
 
     return (
-        <div ref={rootRef} className='emoji-picker' data-cratis-component='EmojiPicker' role='group' aria-label={labels?.allEmojis ?? 'All emojis'}>
+        <div ref={rootRef} className='emoji-picker' data-cratis-component='EmojiPicker' role='group' aria-label={text('components.chat.emojiPicker.allEmojis', labels?.allEmojis)}>
             <Tabs selectedKey={category} onSelectionChange={(key) => setCategory(key as EmojiCategoryKey)} className='emoji-picker__categories'>
-                <TabList className='emoji-picker__tabs' aria-label={labels?.emojiCategories ?? 'Emoji categories'}>
+                <TabList className='emoji-picker__tabs' aria-label={text('components.chat.emojiPicker.emojiCategories', labels?.emojiCategories)}>
                     {EMOJI_CATALOG.map((section) => (
                         <Tab
                             key={section.key}
@@ -96,7 +84,7 @@ export const EmojiPicker = ({ ownEmoji, onPick, labels }: EmojiPickerProps) => {
                             emojis={section.emojis}
                             ownEmoji={ownEmoji}
                             columns={8}
-                            label={labels?.pickEmoji ?? 'Pick an emoji'}
+                            label={text('components.chat.emojiPicker.pickEmoji', labels?.pickEmoji)}
                             className='emoji-picker__grid'
                             optionClassName='emoji-picker__emoji'
                             onPick={onPick}

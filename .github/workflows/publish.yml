@@ -262,7 +262,7 @@ jobs:
                   RELEASE_VERSION: ${{ needs.release.outputs.version }}
               run: |
                   missing=()
-                  for manifest in Source/package.json ESLint/package.json Migrator/package.json Conformance/package.json Adapters/*/package.json; do
+                  for manifest in Source/package.json ESLint/package.json Migrator/package.json Conformance/package.json Adapters/*/package.json Localization/packs/*/package.json; do
                     if [[ ! -f "$manifest" ]]; then
                       continue
                     fi

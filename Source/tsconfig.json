@@ -5,7 +5,7 @@
         "skipLibCheck": true,
         "types": []
     },
-    "include": ["./**/*.ts", "./**/*.tsx"],
+    "include": ["./**/*.ts", "./**/*.tsx", "./Localization/locales/en/*.json"],
     "references": [],
     "exclude": [
         "dist",

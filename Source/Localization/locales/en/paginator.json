@@ -1,0 +1,10 @@
+{
+    "components.paginator.navigation": "Pagination",
+    "components.paginator.first": "First page",
+    "components.paginator.previous": "Previous page",
+    "components.paginator.next": "Next page",
+    "components.paginator.last": "Last page",
+    "components.paginator.page": "Page {page}",
+    "components.paginator.pages": "Pages",
+    "components.paginator.range": "{start}–{end} of {total}"
+}

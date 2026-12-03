@@ -194,7 +194,7 @@ function validatePublicPackageScope(manifest) {
     const scopedPackages = manifest.gaScope?.publicPackages ?? [];
     if (JSON.stringify(scopedPackages) !== JSON.stringify(packageOrder)) {
         fail(
-            'gaScope.publicPackages must list the exact eight public packages in release order.',
+            `gaScope.publicPackages must list the exact ${packageOrder.length} public packages in release order.`,
         );
     }
     if ((manifest.packages ?? []).length !== packageOrder.length) {
@@ -450,7 +450,7 @@ export function writeCompatibilityManifest(rootDirectory = repositoryDirectory) 
         fs.writeFileSync(path.join(rootDirectory, relativePath), serialized);
     }
     console.log(
-        `Wrote ${outputPaths.join(', ')} from the eight public workspace manifests.`,
+        `Wrote ${outputPaths.join(', ')} from ${packageOrder.length} public workspace manifests.`,
     );
 }
 

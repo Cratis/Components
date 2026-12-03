@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+import { useChatText, type ChatText } from './useChatText';
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { PersonAvatarCircle, type BuildAvatarUrlParams } from './Kit/Avatar';
 import { ChatAuthorKind } from './Kit/ChatAuthorKind';
@@ -19,7 +20,8 @@ import type { ChatMessage } from './ChatMessage';
 import { ChatStatus } from './ChatStatus';
 import type { ChatMessageAction } from './ChatMessageAction';
 import { ChatMessageBody } from './ChatMessageBody';
-import { relativeTimestamp, type RelativeTimestampLabels } from './relativeTimestamp';
+import { ChatTimestamp } from './ChatTimestamp';
+import type { RelativeTimestampLabels } from './relativeTimestamp';
 
 const ReplyIcon = () => (
     <svg
@@ -211,30 +213,30 @@ const computeRenderInfo = (messages: ChatMessage[]): MessageRenderInfo[] =>
 const typingLabel = (
     authors: ChatTypingAuthor[],
     labels: ChatConversationLabels | undefined,
+    text: ChatText,
 ): string => {
     if (authors.length === 0) return '';
     if (authors.length === 1)
-        return (labels?.typing ?? '{name} is typing').replace('{name}', authors[0].name);
+        return text('components.chat.chatConversation.typing', labels?.typing, { name: authors[0].name });
     if (authors.length === 2)
-        return (labels?.typingTwo ?? '{first} and {second} are typing')
-            .replace('{first}', authors[0].name)
-            .replace('{second}', authors[1].name);
-    return labels?.typingSeveral ?? 'Several people are typing';
+        return text('components.chat.chatConversation.typingTwo', labels?.typingTwo, { first: authors[0].name, second: authors[1].name });
+    return text('components.chat.chatConversation.typingSeveral', labels?.typingSeveral);
 };
 
 const conversationStatusLabel = (
     status: ChatStatus,
     labels: ChatConversationLabels | undefined,
+    text: ChatText,
 ) => {
     switch (status) {
         case ChatStatus.Loading:
-            return <span key={status} role='status'>{labels?.loading ?? 'Loading messages…'}</span>;
+            return <span key={status} role='status'>{text('components.chat.chatConversation.loading', labels?.loading)}</span>;
         case ChatStatus.Failed:
-            return <span key={status} role='alert'>{labels?.failed ?? 'Could not load messages.'}</span>;
+            return <span key={status} role='alert'>{text('components.chat.chatConversation.failed', labels?.failed)}</span>;
         case ChatStatus.Unauthorized:
-            return <span key={status} role='alert'>{labels?.unauthorized ?? 'You are not authorized to view these messages.'}</span>;
+            return <span key={status} role='alert'>{text('components.chat.chatConversation.unauthorized', labels?.unauthorized)}</span>;
         default:
-            return labels?.empty ?? 'No messages yet. Say hello!';
+            return text('components.chat.chatConversation.empty', labels?.empty);
     }
 };
 
@@ -245,11 +247,12 @@ const renderConversationStatus = (
     messageCount: number,
     status: ChatStatus,
     labels: ChatConversationLabels | undefined,
+    text: ChatText,
 ) => {
     if (messageCount > 0 && !showsStatusAlongsideMessages(status)) return null;
     return (
         <p className='cratis-chat-conversation__empty'>
-            {conversationStatusLabel(status, labels)}
+            {conversationStatusLabel(status, labels, text)}
         </p>
     );
 };
@@ -277,6 +280,7 @@ interface ConversationMessageProps<TMessage extends ChatMessage> extends Pick<Ch
     availableActions: ChatMessageAction<TMessage>[];
     quickReply: boolean;
     onQuickReply: (name: string) => void;
+    text: ChatText;
 }
 
 const renderMessageAuthor = (
@@ -305,15 +309,15 @@ const renderMessageAuthor = (
 );
 
 const renderMessageActions = <TMessage extends ChatMessage>({
-    message, author, availableActions, quickReply, labels, onQuickReply,
-}: Pick<ConversationMessageProps<TMessage>, 'message' | 'author' | 'availableActions' | 'quickReply' | 'labels' | 'onQuickReply'>) => (
+    message, author, availableActions, quickReply, labels, onQuickReply, text,
+}: Pick<ConversationMessageProps<TMessage>, 'message' | 'author' | 'availableActions' | 'quickReply' | 'labels' | 'onQuickReply' | 'text'>) => (
     <div className='cratis-chat-message__actions'>
         {quickReply && (
             <button
                 type='button'
                 className='cratis-chat-message__action'
-                title={(labels?.quickReplyTo ?? 'Reply to {name}').replace('{name}', author.name)}
-                aria-label={(labels?.quickReplyTo ?? 'Reply to {name}').replace('{name}', author.name)}
+                title={text('components.chat.chatConversation.quickReplyTo', labels?.quickReplyTo, { name: author.name })}
+                aria-label={text('components.chat.chatConversation.quickReplyTo', labels?.quickReplyTo, { name: author.name })}
                 onClick={() => onQuickReply(author.name)}
             >
                 <ReplyIcon />
@@ -352,7 +356,7 @@ const renderConversationMessage = <TMessage extends ChatMessage>(props: Conversa
                 {renderMessageExtra?.(message)}
                 {showTimestamp && (
                     <span className='cratis-chat-message__time'>
-                        {relativeTimestamp(timestampOf(message), new Date(), labels?.timestamps)}
+                        <ChatTimestamp moment={timestampOf(message)} labels={labels?.timestamps} />
                     </span>
                 )}
             </div>
@@ -387,6 +391,7 @@ export const ChatConversation = <TMessage extends ChatMessage = ChatMessage>({
     labels,
     className,
 }: ChatConversationProps<TMessage>) => {
+    const text = useChatText();
     const composerRef = useRef<ChatComposerHandle>(null);
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const renderInfo = useMemo(() => computeRenderInfo(messages), [messages]);
@@ -413,7 +418,7 @@ export const ChatConversation = <TMessage extends ChatMessage = ChatMessage>({
     return (
         <div className={`cratis-chat-conversation${className ? ` ${className}` : ''}`} data-cratis-component='ChatConversation'>
             <div className='cratis-chat-conversation__messages' aria-busy={status === ChatStatus.Loading && messages.length > 0 || undefined}>
-                {renderConversationStatus(messages.length, status, labels)}
+                {renderConversationStatus(messages.length, status, labels, text)}
                 {status !== ChatStatus.Unauthorized && messages.map((message, index) => {
                     const author = authorFor(message.authorId, authorOf);
                     const availableActions = availableActionsFor(message, actions);
@@ -429,12 +434,13 @@ export const ChatConversation = <TMessage extends ChatMessage = ChatMessage>({
                         renderMessageExtra,
                         buildAvatarUrl,
                         labels,
+                        text,
                     });
                 })}
                 {status !== ChatStatus.Unauthorized && (
                     <TypingIndicator
                         authors={typingAuthors}
-                        label={typingLabel(typingAuthors, labels)}
+                        label={typingLabel(typingAuthors, labels, text)}
                         buildAvatarUrl={buildAvatarUrl}
                     />
                 )}

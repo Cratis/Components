@@ -1,0 +1,7 @@
+{
+    "components.command.validationAnnouncement": "{count, plural, one {There is 1 problem. {firstMessage}} other {There are {count} problems. First: {firstMessage}}}",
+    "components.command.guidFormat": "Enter a valid Guid.",
+    "components.command.guidRequired": "A value is required.",
+    "components.command.showPassword": "Show password",
+    "components.command.hidePassword": "Hide password"
+}

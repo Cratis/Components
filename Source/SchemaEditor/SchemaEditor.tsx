@@ -10,7 +10,8 @@ import type { ReactNode } from 'react';
 import type { ChangeHandler } from '../types/ChangeHandler';
 import type { JsonSchema } from '../types/JsonSchema';
 import { type TypeFormat, DEFAULT_TYPE_FORMATS } from '../types/TypeFormat';
-import { defaultSchemaEditorLabels } from './defaultSchemaEditorLabels';
+import { useCratisComponentsConfig } from '../configuration/CratisComponentsContext';
+import { defaultSchemaEditorLabels, schemaEditorLabelsFor } from './defaultSchemaEditorLabels';
 import type { SchemaEditorLabels } from './SchemaEditorLabels';
 import { findSchemaAtPath } from './schemaDocument';
 import { useSchemaDocument } from './useSchemaDocument';
@@ -198,7 +199,8 @@ const TableSchemaEditor = ({
     footer,
     marker,
 }: SchemaEditorProps) => {
-    const l = useMemo(() => ({ ...defaultSchemaEditorLabels, ...labels }) as Required<SchemaEditorLabels>, [labels]);
+    const { catalog } = useCratisComponentsConfig();
+    const l = useMemo(() => ({ ...schemaEditorLabelsFor(catalog), ...labels }) as Required<SchemaEditorLabels>, [catalog, labels]);
     const document = useSchemaDocument({
         schema: suppliedSchema ?? emptySchema,
         editMode,

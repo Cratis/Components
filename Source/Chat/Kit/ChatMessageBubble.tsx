@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+import { useChatText, type ChatText } from '../useChatText';
 import { useRef, useState, type RefObject } from 'react';
 import type { Guid } from '@cratis/fundamentals';
 import { AnchoredOverlay } from './AnchoredOverlay';
@@ -96,20 +97,22 @@ const renderBubbleAuthor = (
 const reactionButtonLabel = (
     ownReaction: ReturnType<typeof findOwnReaction>,
     labels: ChatMessageBubbleLabels | undefined,
+    text: ChatText,
 ) => ownReaction
-    ? (labels?.yourReaction ?? 'You reacted with {emoji}').replace('{emoji}', ownReaction.emoji)
-    : (labels?.addReaction ?? 'Add a quick reaction');
+    ? text('components.chat.chatMessageBubble.yourReaction', labels?.yourReaction, { emoji: ownReaction.emoji })
+    : (text('components.chat.chatMessageBubble.addReaction', labels?.addReaction));
 
 const renderQuickReplyAction = (
     message: ChatMessage,
     onQuickReply: NonNullable<ChatMessageBubbleProps['onQuickReply']>,
     labels: ChatMessageBubbleLabels | undefined,
+    text: ChatText,
 ) => (
     <button
         type='button'
         className='chat-bubble-action'
-        title={(labels?.quickReplyTo ?? 'Reply to {name}').replace('{name}', message.authorName)}
-        aria-label={(labels?.quickReplyTo ?? 'Reply to {name}').replace('{name}', message.authorName)}
+        title={text('components.chat.chatMessageBubble.quickReplyTo', labels?.quickReplyTo, { name: message.authorName })}
+        aria-label={text('components.chat.chatMessageBubble.quickReplyTo', labels?.quickReplyTo, { name: message.authorName })}
         onClick={() => onQuickReply(message.authorName)}
     >
         <FaReply aria-hidden='true' />
@@ -120,12 +123,13 @@ const renderActAction = (
     message: ChatMessage,
     onAct: NonNullable<ChatMessageBubbleProps['onAct']>,
     labels: ChatMessageBubbleLabels | undefined,
+    text: ChatText,
 ) => (
     <button
         type='button'
         className='chat-bubble-action'
-        title={labels?.convertToAction ?? 'Turn into an action'}
-        aria-label={labels?.convertToAction ?? 'Turn into an action'}
+        title={text('components.chat.chatMessageBubble.convertToAction', labels?.convertToAction)}
+        aria-label={text('components.chat.chatMessageBubble.convertToAction', labels?.convertToAction)}
         onClick={() => onAct(message.id)}
     >
         <FaBolt aria-hidden='true' />
@@ -134,6 +138,7 @@ const renderActAction = (
 
 interface BubbleActionsProps extends Pick<ChatMessageBubbleProps, 'message' | 'onQuickReply' | 'onAct' | 'labels'> {
     supportsReactions: boolean;
+    text: ChatText;
     ownReaction: ReturnType<typeof findOwnReaction>;
     reactionButtonRef: RefObject<HTMLButtonElement | null>;
     pickerOpen: boolean;
@@ -141,7 +146,7 @@ interface BubbleActionsProps extends Pick<ChatMessageBubbleProps, 'message' | 'o
 }
 
 const renderBubbleActions = ({
-    message, onQuickReply, onAct, labels, supportsReactions, ownReaction, reactionButtonRef, pickerOpen, onTogglePicker,
+    message, onQuickReply, onAct, labels, text, supportsReactions, ownReaction, reactionButtonRef, pickerOpen, onTogglePicker,
 }: BubbleActionsProps) => (
     <div className='chat-bubble-actions'>
         {supportsReactions && (
@@ -149,16 +154,16 @@ const renderBubbleActions = ({
                 ref={reactionButtonRef}
                 type='button'
                 className={`chat-bubble-action${ownReaction ? ' chat-bubble-action--own-reaction' : ''}`}
-                title={reactionButtonLabel(ownReaction, labels)}
-                aria-label={reactionButtonLabel(ownReaction, labels)}
+                title={reactionButtonLabel(ownReaction, labels, text)}
+                aria-label={reactionButtonLabel(ownReaction, labels, text)}
                 aria-expanded={pickerOpen}
                 onClick={onTogglePicker}
             >
                 {ownReaction ? ownReaction.emoji : '☺'}
             </button>
         )}
-        {onQuickReply && renderQuickReplyAction(message, onQuickReply, labels)}
-        {onAct && renderActAction(message, onAct, labels)}
+        {onQuickReply && renderQuickReplyAction(message, onQuickReply, labels, text)}
+        {onAct && renderActAction(message, onAct, labels, text)}
     </div>
 );
 
@@ -173,6 +178,7 @@ const chatMessageBubbleDescriptor = describeComponent<ChatMessageBubbleProps>('C
  * a conversation that does not pass it renders exactly as it did before reactions existed.
  */
 export const ChatMessageBubble = (incoming: ChatMessageBubbleProps) => {
+    const text = useChatText();
     const [presented, marker] = useComponentPresentation(chatMessageBubbleDescriptor, incoming);
     const {
         message,
@@ -215,6 +221,7 @@ export const ChatMessageBubble = (incoming: ChatMessageBubbleProps) => {
                         onQuickReply,
                         onAct,
                         labels,
+                        text,
                         supportsReactions,
                         ownReaction,
                         reactionButtonRef,

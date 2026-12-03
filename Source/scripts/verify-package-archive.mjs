@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import semver from 'semver';
+import { validateCompatibilityManifest } from '../../scripts/generate-compat-manifest.mjs';
 import { readTarEntries } from './lib/packed-artifact.mjs';
 import {
     assertExpectedCascadeLayerOrder,
@@ -80,6 +81,12 @@ try {
     );
     process.exit(1);
 }
+try {
+    validateCompatibilityManifest(compatibilityManifest);
+} catch (error) {
+    console.error(`Packed compatibility manifest violates release policy: ${error.message}`);
+    process.exit(1);
+}
 let packedPackage;
 try {
     packedPackage = JSON.parse(readPackedText('package/package.json'));
@@ -93,10 +100,8 @@ const coreEntry = compatibilityManifest.packages?.find(
     ({ name }) => name === '@cratis/components',
 );
 if (
-    compatibilityManifest.schemaVersion !== 2 ||
     compatibilityManifest.releaseStatus !== 'publication-authorized' ||
     compatibilityManifest.publicationEnabled !== true ||
-    compatibilityManifest.gaScope?.publicPackages?.length !== 8 ||
     coreEntry?.version !== packedPackage.version ||
     !semver.satisfies(packedPackage.version, coreEntry?.releaseMajorRange ?? '')
 ) {

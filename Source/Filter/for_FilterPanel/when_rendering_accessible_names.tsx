@@ -3,12 +3,14 @@
 
 // @vitest-environment jsdom
 
+import { createCatalogRegistry } from '@cratis/arc/localization/catalog';
+import { within } from 'storybook/test';
 import { act, createRef } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { expect } from 'chai';
 import { afterEach, beforeEach, describe, it } from 'vitest';
 import { FilterPanel } from '../FilterPanel';
-import { CratisComponentsProvider } from '../../Common/CratisComponentsProvider';
+import { CratisComponentsProvider, type CratisComponentsConfig } from '../../Common/CratisComponentsProvider';
 import type { FilterDefinition } from '../types';
 
 const filters: FilterDefinition[] = [
@@ -24,10 +26,10 @@ const render = async (
     label?: string,
     searchAriaLabel?: string,
     searchPlaceholder?: string,
-    filterMessages?: { label?: string; searchAriaLabel?: string },
+    config?: CratisComponentsConfig,
 ) => {
     await act(async () => root.render(
-        <CratisComponentsProvider value={filterMessages ? { messages: { filter: filterMessages } } : undefined}>
+        <CratisComponentsProvider value={config}>
             <FilterPanel isOpen filters={filters} filterValues={{}} rangeValues={{}}
                 aria-label={label} searchAriaLabel={searchAriaLabel} searchPlaceholder={searchPlaceholder}
                 search='' onSearchChange={() => undefined} anchorRef={anchorRef}
@@ -111,7 +113,7 @@ describe('when naming panel search explicitly', () => {
 
 describe('when provider filter messages are partial', () => {
     beforeEach(async () => {
-        await render(undefined, undefined, 'Find filters', { label: 'Filtre' });
+        await render(undefined, undefined, 'Find filters', { messages: { filter: { label: 'Filtre' } } });
     });
 
     it('should name the dialog from the provider and the panel search from its placeholder', () => {
@@ -122,7 +124,7 @@ describe('when provider filter messages are partial', () => {
 
 describe('when provider filter messages name both surfaces', () => {
     beforeEach(async () => {
-        await render(undefined, undefined, 'Find filters', { label: 'Filtre', searchAriaLabel: 'Søk i filtre' });
+        await render(undefined, undefined, 'Find filters', { messages: { filter: { label: 'Filtre', searchAriaLabel: 'Søk i filtre' } } });
     });
 
     it('should name the dialog and panel search ahead of the placeholder', () => {
@@ -140,7 +142,7 @@ describe('when provider filter messages name both surfaces', () => {
 
 describe('when explicit filter names compete with provider messages', () => {
     beforeEach(async () => {
-        await render('Choose filters', 'Search this panel', 'Find filters', { label: 'Filtre', searchAriaLabel: 'Søk i filtre' });
+        await render('Choose filters', 'Search this panel', 'Find filters', { messages: { filter: { label: 'Filtre', searchAriaLabel: 'Søk i filtre' } } });
     });
 
     it('should keep both explicit names', () => {
@@ -151,7 +153,7 @@ describe('when explicit filter names compete with provider messages', () => {
 
 describe('when provider messages are empty strings', () => {
     beforeEach(async () => {
-        await render(undefined, undefined, 'Find filters', { label: '', searchAriaLabel: '' });
+        await render(undefined, undefined, 'Find filters', { messages: { filter: { label: '', searchAriaLabel: '' } } });
     });
 
     it('should retain an empty dialog name but fall back to English for the search name', () => {
@@ -167,5 +169,17 @@ describe('when the panel search placeholder is empty', () => {
 
     it('should use the English search fallback', () => {
         expect(document.querySelector('.pv-search input')?.getAttribute('aria-label')).to.equal('Search');
+    });
+});
+
+describe('when a catalog leaves filter search names unset', () => {
+    it('should keep the panel and each group search independently named', async () => {
+        const registry = createCatalogRegistry({ default: 'en', catalog: [{ nb: () => import('@cratis/components.locale.nb') }] });
+        await render(undefined, undefined, 'Find filters', { catalog: await registry.load('nb') });
+
+        const panel = within(within(document.body).getByRole('dialog', { name: 'Filtre' }));
+        for (const name of ['Find filters', 'Find status', 'Find category', 'Søk']) {
+            expect(panel.getByRole('searchbox', { name })).to.be.instanceOf(HTMLElement);
+        }
     });
 });

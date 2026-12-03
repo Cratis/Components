@@ -1,7 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-import { useMemo, type ReactNode } from 'react';
+import { useEffect, useMemo, type ReactNode } from 'react';
 import { I18nProvider } from 'react-aria-components/I18nProvider';
 import { RouterProvider } from 'react-aria-components';
 import { merge } from 'ts-deepmerge';
@@ -9,9 +9,12 @@ import { Toaster, type ToasterProps } from '../Notifications/Toaster';
 import { unstable_RendererRoot } from '../renderer/RendererContext';
 import type { CratisRendererSetup, unstable_UiLibrary } from '../renderer/manifest';
 import type { CratisOverlayEnvironment } from '../renderer/overlayEnvironment';
-import { CratisComponentsContext } from '../configuration/CratisComponentsContext';
+import { ConfiguredDateLocaleContext, CratisComponentsContext } from '../configuration/CratisComponentsContext';
+import { canonicalLocale } from '../configuration/useFormattingLocale';
 import { cratisDefaults } from '../configuration/CratisComponentsDefaults';
-import { resolveBuiltinMessages } from '../configuration/builtinMessages';
+import { resolveBuiltinMessages, usesLegacyBokmal, warnLegacyBokmal } from '../configuration/builtinMessages';
+import { catalogMessages } from '../configuration/catalogMessages';
+import type { ComponentsCatalog } from '../Localization/ComponentsCatalog';
 import type { DialogHeaderActionsRenderer } from '../configuration/DialogHeaderActionsRenderer';
 import { withLegacyLocaleMessages } from './legacyLocaleMessages';
 
@@ -315,6 +318,8 @@ export interface CratisComponentsConfig {
     formatLocale?: string;
     /** Cratis-owned labels not supplied by the platform's internationalization APIs. */
     messages?: CratisComponentsMessages;
+    /** Translator for the active UI language. Used after explicit messages and legacy locales, before English. */
+    catalog?: ComponentsCatalog;
     /** Cratis-owned icon vocabulary replacing the built-in glyphs the library draws. */
     icons?: CratisComponentsIcons;
     /**
@@ -332,7 +337,7 @@ export interface CratisComponentsConfig {
 export interface CratisComponentsProviderProps {
     /** Locale and Components-owned messages. */
     value?: CratisComponentsConfig;
-    /** Opt into the built-in message packs selected by the UI locale. Omit for the legacy defaults. */
+    /** @deprecated Supply `value.catalog` instead. Automatic Bokmål support will be removed in a future major release. */
     messagePacks?: 'builtin';
     /**
      * Registers header actions once for every dialog. The renderer receives each dialog's
@@ -373,8 +378,9 @@ export interface CratisComponentsProviderProps {
 export const mergeCratisComponentsConfig = (
     value: CratisComponentsConfig | undefined,
 ): CratisComponentsConfig => {
-    const { icons, ...rest } = value ?? {};
+    const { catalog, icons, ...rest } = value ?? {};
     const merged = merge(cratisDefaults, rest) as CratisComponentsConfig;
+    if (catalog) merged.catalog = catalog;
     return icons ? { ...merged, icons: { ...cratisDefaults.icons, ...icons } } : merged;
 };
 
@@ -386,6 +392,30 @@ const validLocale = (locale: string | undefined) => {
         return 'en-US';
     }
 };
+
+function resolveProviderConfig(
+    value: CratisComponentsConfig | undefined,
+    messagePacks: CratisComponentsProviderProps['messagePacks'],
+    headerActions: DialogHeaderActionsRenderer | undefined,
+): CratisComponentsConfig {
+    const merged = mergeCratisComponentsConfig(value);
+    if (merged.catalog) {
+        merged.messages = merge.withOptions(
+            { allowUndefinedOverrides: false }, catalogMessages(merged.catalog), value?.messages ?? {},
+        ) as CratisComponentsMessages;
+    } else if (messagePacks === 'builtin') {
+        merged.messages = resolveBuiltinMessages(merged.locale, value?.messages);
+    }
+    const config = withLegacyLocaleMessages(merged, value?.messages);
+    return headerActions ? { ...config, dialogHeaderActions: headerActions } : config;
+}
+
+function useLegacyBokmalWarning(config: CratisComponentsConfig, messagePacks: CratisComponentsProviderProps['messagePacks']) {
+    const legacyBokmal = messagePacks === 'builtin' && !config.catalog && usesLegacyBokmal(config.locale);
+    useEffect(() => {
+        if (legacyBokmal) warnLegacyBokmal();
+    }, [legacyBokmal]);
+}
 
 /** Application root for locale, labels, and the optional app-wide toaster. */
 export const CratisComponentsProvider = ({
@@ -400,13 +430,12 @@ export const CratisComponentsProvider = ({
     rendererSetup,
     children,
 }: CratisComponentsProviderProps) => {
-    const resolved = useMemo(() => {
-        const merged = mergeCratisComponentsConfig(value);
-        if (messagePacks === 'builtin') merged.messages = resolveBuiltinMessages(merged.locale, value?.messages);
-        const config = withLegacyLocaleMessages(merged, value?.messages);
-        const headerActions = dialogHeaderActions ?? value?.dialogHeaderActions;
-        return headerActions ? { ...config, dialogHeaderActions: headerActions } : config;
-    }, [value, messagePacks, dialogHeaderActions]);
+    const resolved = useMemo(
+        () => resolveProviderConfig(value, messagePacks, dialogHeaderActions),
+        [value, messagePacks, dialogHeaderActions],
+    );
+    useLegacyBokmalWarning(resolved, messagePacks);
+    const dateLocale = canonicalLocale(value?.formatLocale) ?? canonicalLocale(value?.locale);
 
     const content = (
         <I18nProvider locale={validLocale(resolved.locale)}>
@@ -424,11 +453,13 @@ export const CratisComponentsProvider = ({
             rendererSetup={rendererSetup}
         >
             <CratisComponentsContext.Provider value={resolved}>
-                {resolved.router ? (
-                    <RouterProvider navigate={resolved.router.navigate} useHref={resolved.router.useHref}>
-                        {content}
-                    </RouterProvider>
-                ) : content}
+                <ConfiguredDateLocaleContext.Provider value={dateLocale}>
+                    {resolved.router ? (
+                        <RouterProvider navigate={resolved.router.navigate} useHref={resolved.router.useHref}>
+                            {content}
+                        </RouterProvider>
+                    ) : content}
+                </ConfiguredDateLocaleContext.Provider>
             </CratisComponentsContext.Provider>
         </RendererRoot>
     );

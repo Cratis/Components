@@ -87,6 +87,12 @@ A brand-new npm package must receive a one-time authenticated bootstrap publicat
 publishing can be configured; do not begin a multi-package release until all package records and
 trusted publishers are ready.
 
+`@cratis/components.locale.nb` is a private workspace until the npm owner bootstraps the name.
+Publish a placeholder `0.0.0-bootstrap` under a non-default tag, configure trusted publishing for
+this repository's `publish.yml`, then remove the workspace's `private` flag and add it to the
+public compatibility-manifest policy before enabling normal releases. Until then the catalog is
+available from source and CI verifies it, but automated releases skip it.
+
 ## Components 3 maintenance releases
 
 Components 3 is in maintenance support and is released from the `support/3.x` branch, never from

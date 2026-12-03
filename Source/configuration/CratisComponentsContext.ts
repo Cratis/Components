@@ -7,6 +7,9 @@ import { cratisDefaults } from './CratisComponentsDefaults';
 
 export const CratisComponentsContext = createContext<CratisComponentsConfig>(cratisDefaults);
 
+// Native date formatting must distinguish an omitted locale from the default UI language.
+export const ConfiguredDateLocaleContext = createContext<string | undefined>(undefined);
+
 /** Returns the resolved renderer-independent Components configuration. */
 export const useCratisComponentsConfig = (): CratisComponentsConfig =>
     useContext(CratisComponentsContext);
