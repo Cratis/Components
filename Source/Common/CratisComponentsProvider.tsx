@@ -9,7 +9,8 @@ import { Toaster, type ToasterProps } from '../Notifications/Toaster';
 import { unstable_RendererRoot } from '../renderer/RendererContext';
 import type { CratisRendererSetup, unstable_UiLibrary } from '../renderer/manifest';
 import type { CratisOverlayEnvironment } from '../renderer/overlayEnvironment';
-import { CratisComponentsContext } from '../configuration/CratisComponentsContext';
+import { ConfiguredDateLocaleContext, CratisComponentsContext } from '../configuration/CratisComponentsContext';
+import { canonicalLocale } from '../configuration/useFormattingLocale';
 import { cratisDefaults } from '../configuration/CratisComponentsDefaults';
 import { resolveBuiltinMessages, usesLegacyBokmal, warnLegacyBokmal } from '../configuration/builtinMessages';
 import { catalogMessages } from '../configuration/catalogMessages';
@@ -434,6 +435,7 @@ export const CratisComponentsProvider = ({
         [value, messagePacks, dialogHeaderActions],
     );
     useLegacyBokmalWarning(resolved, messagePacks);
+    const dateLocale = canonicalLocale(value?.formatLocale) ?? canonicalLocale(value?.locale);
 
     const content = (
         <I18nProvider locale={validLocale(resolved.locale)}>
@@ -451,11 +453,13 @@ export const CratisComponentsProvider = ({
             rendererSetup={rendererSetup}
         >
             <CratisComponentsContext.Provider value={resolved}>
-                {resolved.router ? (
-                    <RouterProvider navigate={resolved.router.navigate} useHref={resolved.router.useHref}>
-                        {content}
-                    </RouterProvider>
-                ) : content}
+                <ConfiguredDateLocaleContext.Provider value={dateLocale}>
+                    {resolved.router ? (
+                        <RouterProvider navigate={resolved.router.navigate} useHref={resolved.router.useHref}>
+                            {content}
+                        </RouterProvider>
+                    ) : content}
+                </ConfiguredDateLocaleContext.Provider>
             </CratisComponentsContext.Provider>
         </RendererRoot>
     );

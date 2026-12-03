@@ -13,7 +13,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { userEvent, within } from 'storybook/test';
 import { afterEach, beforeEach, describe, it, vi } from 'vitest';
 import { Chat, ChatAuthorKind } from '../../Chat/Kit';
-import { CratisComponentsProvider } from '../../Common/CratisComponentsProvider';
+import { CratisComponentsProvider, type CratisComponentsConfig } from '../../Common/CratisComponentsProvider';
 import { DatePickerInput } from '../../Common/DatePickerInput';
 import { TagGroup } from '../../Common/TagGroup';
 import { Column } from '../../DataTables/Column';
@@ -23,7 +23,7 @@ import { Dialog } from '../../Dialogs/Dialog';
 import { FilterPanel } from '../../Filter/FilterPanel';
 import { toast } from '../../Notifications';
 import { SchemaEditor } from '../../SchemaEditor/SchemaEditor';
-import { TimeMachine } from '../../TimeMachine/TimeMachine';
+import { EventsView, TimeMachine } from '../../TimeMachine';
 import { ArcComponentsProvider } from '..';
 
 const french = {
@@ -48,6 +48,7 @@ const french = {
     'components.chat.timestamp': 'Publié le {date}',
     'components.timeMachine.nextVersion': 'Version suivante',
     'components.timeMachine.versionTimestamp': 'Version du {date} à {time}',
+    'components.timeMachine.eventTimestamp': 'Événement du {date}',
     'components.notifications.dismiss': 'Ignorer',
     'components.notifications.region': 'Avis',
 };
@@ -61,6 +62,7 @@ const registry = createCatalogRegistry({
             'components.filter.minimum': 'Mínimo',
             'components.filter.dateRangeValue': 'Fecha: {date}',
             'components.timeMachine.versionTimestamp': 'Versión del {date} a las {time}',
+            'components.timeMachine.eventTimestamp': 'Evento del {date}',
         }) },
     ],
 });
@@ -75,6 +77,7 @@ const DatedWidgets = () => {
     const anchor = useRef<HTMLButtonElement>(null);
     return <>
         <Chat onClose={nothing} onSend={nothing} messages={[message]} />
+        <EventsView events={[{ sequenceNumber: 1, type: 'Opened', occurred: date, content: {} }]} />
         <TimeMachine versions={[{ id: '1', timestamp: date, label: 'Entry', content: <div>Details</div>, events: [] }]} />
         <button ref={anchor}>Open</button>
         <FilterPanel anchorRef={anchor} isOpen filters={[{ key: 'day', label: 'Day', type: 'date', numericRange: {
@@ -167,9 +170,9 @@ describe('when using a third-language Components catalog', () => {
 
     it('should switch chat, TimeMachine, and date-range wording in place without changing their date formats', async () => {
         const formatLocale = 'de-DE';
-        for (const [locale, posted, version, minimum, range] of [
-            ['fr', 'Publié le', 'Version du {date} à {time}', 'Minimum français', 'Date :'],
-            ['es', 'Publicado el', 'Versión del {date} a las {time}', 'Mínimo', 'Fecha:'],
+        for (const [locale, posted, version, event, minimum, range] of [
+            ['fr', 'Publié le', 'Version du {date} à {time}', 'Événement du', 'Minimum français', 'Date :'],
+            ['es', 'Publicado el', 'Versión del {date} a las {time}', 'Evento del', 'Mínimo', 'Fecha:'],
         ]) {
             const catalog = await registry.load(locale);
             await act(async () => root.render(
@@ -182,8 +185,39 @@ describe('when using a third-language Components catalog', () => {
             assertButton(version.replace('{date}', date.toLocaleDateString(formatLocale, { month: 'short', day: 'numeric', year: 'numeric' }))
                 .replace('{time}', date.toLocaleTimeString(formatLocale, { hour: 'numeric', minute: '2-digit' })));
             expect(body().getByText(`${posted} ${date.toLocaleDateString(formatLocale, { month: 'short', day: 'numeric' })}`)).to.be.instanceOf(HTMLElement);
+            expect(body().getByText(`${event} ${date.toLocaleString(formatLocale)}`)).to.be.instanceOf(HTMLElement);
             const filters = within(body().getByRole('dialog', { name: 'Filtres' }));
             expect(filters.getByRole('slider', { name: minimum }).getAttribute('aria-valuetext')).to.equal(`${range} ${date.toLocaleString(formatLocale)}`);
+        }
+    });
+});
+
+describe('when selecting the locale for native dates', () => {
+    it.each<[string, CratisComponentsConfig, string]>([
+        ['the browser locale', {}, 'ja-JP'],
+        ['the configured UI locale', { locale: 'de-DE' }, 'de-DE'],
+        ['the formatting locale over the UI locale', { locale: 'de-DE', formatLocale: 'fr-FR' }, 'fr-FR'],
+    ])('should format chat, event, and range dates using %s', async (_example, value, expectedLocale) => {
+        const methods = ['toLocaleDateString', 'toLocaleString'] as const;
+        const mocks = methods.map((method) => {
+            const original = Date.prototype[method];
+            return vi.spyOn(Date.prototype, method).mockImplementation(function (this: Date, locale, options) {
+                return original.call(this, locale ?? 'ja-JP', options);
+            });
+        });
+        try {
+            const catalog = await registry.load('fr');
+            await act(async () => root.render(
+                <CratisComponentsProvider value={{ ...value, catalog }}><DatedWidgets /></CratisComponentsProvider>,
+            ));
+            const dateTime = date.toLocaleString(expectedLocale);
+            const shortDate = date.toLocaleDateString(expectedLocale, { month: 'short', day: 'numeric' });
+            expect(body().getByText(`Publié le ${shortDate}`)).to.be.instanceOf(HTMLElement);
+            expect(body().getByText(`Événement du ${dateTime}`)).to.be.instanceOf(HTMLElement);
+            const filters = within(body().getByRole('dialog', { name: 'Filtres' }));
+            expect(filters.getByRole('slider', { name: 'Minimum français' }).getAttribute('aria-valuetext')).to.equal(`Date : ${dateTime}`);
+        } finally {
+            for (const mock of mocks) mock.mockRestore();
         }
     });
 });

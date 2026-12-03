@@ -4,10 +4,10 @@
 // @vitest-environment jsdom
 
 import { createLocale, type LocaleStore } from '@cratis/arc/localization';
-import { Arc, ArcContext, type ArcConfiguration } from '@cratis/arc.react';
+import { Arc, ArcContext } from '@cratis/arc.react';
 import { DialogButtons } from '@cratis/arc.react/dialogs';
 import { expect } from 'chai';
-import { act } from 'react';
+import { act, type ContextType } from 'react';
 import { userEvent, within } from 'storybook/test';
 import { afterEach, describe, expectTypeOf, it } from 'vitest';
 import { DatePickerInput } from '../../Common/DatePickerInput';
@@ -19,7 +19,15 @@ import { render, unmount, type DialogInTheDom } from '../../Dialogs/for_Dialog/g
 import { ArcComponentsProvider, LanguageSelector, type ArcComponentsProviderProps } from '..';
 import type { useArcLocale } from '../useArcLocale';
 
-expectTypeOf<ReturnType<typeof useArcLocale>>().toEqualTypeOf<ArcConfiguration['locale']>();
+type ExpectedArcLocale = {
+    readonly locale: string;
+    readonly formatLocale: string;
+    readonly supported: readonly string[];
+    readonly setLocale: (tag: string) => void;
+};
+
+expectTypeOf<ContextType<typeof ArcContext>['locale']>().toEqualTypeOf<ExpectedArcLocale | undefined>();
+expectTypeOf<ReturnType<typeof useArcLocale>>().toEqualTypeOf<ExpectedArcLocale | undefined>();
 
 const english = ['Select language', 'Cancel', 'Next page', 'Open calendar Date', 'Search…'];
 const bokmal = ['Velg språk', 'Avbryt', 'Neste side', 'Åpne kalenderen Dato', 'Søk …'];

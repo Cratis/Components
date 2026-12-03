@@ -1,13 +1,13 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-import { useFormattingLocale } from '../configuration/useFormattingLocale';
+import { useConfiguredDateLocale } from '../configuration/useFormattingLocale';
 import { useChatText } from './useChatText';
 import type { RelativeTimestampLabels } from './relativeTimestamp';
 
 export function useChatTimestamp() {
     const text = useChatText();
-    const { formatLocale } = useFormattingLocale();
+    const formatLocale = useConfiguredDateLocale();
     return (moment: Date, labels?: RelativeTimestampLabels): string => {
         const date = moment instanceof Date ? moment : new Date(moment);
         const minutes = Math.floor((Date.now() - date.getTime()) / 60_000);
