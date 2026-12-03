@@ -316,11 +316,13 @@ const declarationBlocks = styles.match(/\{/gu)?.length ?? 0;
 // Raw, gzip and blocks move by the overage. A consumer that does not mount a menu imports per-area sheets and pays nothing.
 // Measured when FloatingToolbar's stylesheet joined: raw 259960 (2216 bytes over), gzip 39177 (243 bytes over), 11 more declaration blocks.
 // Raw, gzip and blocks move by the overage. A consumer that does not mount a floating toolbar imports per-area sheets and pays nothing.
+// Measured when LanguageSelector's segmented variant joined: raw 262148 (2188 bytes over), gzip 39401 (224 bytes over), 11 more declaration blocks.
+// Raw, gzip and blocks move by the overage. A consumer that does not mount a language selector imports per-area sheets and pays nothing.
 // Never group a :has() selector with others: a browser without :has() drops the whole list.
 const styleBudget = {
-    rawBytes: 259960,
-    gzipBytes: 39177,
-    declarationBlocks: 1425,
+    rawBytes: 262148,
+    gzipBytes: 39401,
+    declarationBlocks: 1436,
 };
 const exceeded = [
     styleBytes > styleBudget.rawBytes &&
@@ -360,7 +362,7 @@ const areaStyleBudgets = new Map([
     ['styles.base.css', 2560], // measured 2039
     ['styles.Canvas.css', 14336], // measured 13702
     ['styles.Chat.css', 6656], // measured 5864
-    ['styles.CommandDialog.css', 7680], // measured 7013
+    ['styles.CommandDialog.css', 8704], // measured 7836 (the language selector rules in Common joined)
     ['styles.CommandForm.css', 7168], // measured 6323
     ['styles.CommandStepper.css', 7168], // measured 6244
     ['styles.Common.css', 5632], // measured 4987
@@ -389,7 +391,8 @@ const areaStyleBudgets = new Map([
 // the component stylesheets. That repetition is the price of "one import per subpath, no hidden
 // prerequisites", and this ceiling is what keeps it from growing unreviewed. Measured 885940 raw
 // bytes across 21 sheets when the split landed; the archive itself compresses the repetition away.
-const areaStyleTotalRawBudget = 960 * 1024;
+// Measured 991428 raw bytes when the language selector rules joined Common, which every area repeats.
+const areaStyleTotalRawBudget = 970 * 1024;
 
 const packedAreaStyles = [...entries]
     .filter((entry) => /^package\/dist\/esm\/styles\..+\.css$/u.test(entry))

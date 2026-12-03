@@ -56,6 +56,7 @@
 @import './Common/Collections.css';
 @import './Common/DatePickerInput.css';
 @import './Common/FormElement.css';
+@import './Common/LanguageSelector.css';
 @import './Common/NumberInput.css';
 @import './Common/Primitives.css';
 @import './Common/Tooltip.css';
@@ -69,7 +70,6 @@
 @import './Filter/FilterPanel.css';
 @import './FloatingToolbar/FloatingToolbar.css';
 @import './IconPicker/IconPicker.css';
-@import './Localization/LanguageSelector.css';
 @import './MarkdownEditor/MarkdownEditor.css';
 @import './Menu/Menu.css';
 @import './Notifications/Toaster.css';
