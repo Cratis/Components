@@ -9,6 +9,5 @@
     "components.filter.minimum": "Laveste verdi",
     "components.filter.maximum": "Høyeste verdi",
     "components.filter.items": "elementer",
-    "components.filter.dateRangeValue": "{date}",
-    "components.filter.searchAriaLabel": "Søk …"
+    "components.filter.dateRangeValue": "{date}"
 }

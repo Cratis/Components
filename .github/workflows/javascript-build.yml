@@ -337,6 +337,7 @@ jobs:
                   yarn test-release-policy
                   yarn test-release-evidence
                   yarn test-renderer-adapter-matrix
+                  yarn workspace @cratis/components.locale.nb run ci
                   yarn workspace @cratis/eslint-plugin-components run ci
                   yarn workspace @cratis/components.migrator run ci
 

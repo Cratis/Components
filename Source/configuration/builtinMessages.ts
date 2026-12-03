@@ -133,7 +133,7 @@ let warned = false;
 export function warnLegacyBokmal(): void {
     if (warned) return;
     warned = true;
-    console.warn('Automatic Bokmål messages in Cratis Components are deprecated and will be removed in a future major release. Install @cratis/components.locale.nb and supply a catalog instead.');
+    console.warn('Automatic Bokmål messages in Cratis Components are deprecated and will be removed in a future major release. Supply a catalog instead.');
 }
 
 /** @deprecated Legacy automatic Bokmål registration; use a Components catalog instead. */

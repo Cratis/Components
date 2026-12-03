@@ -25,11 +25,12 @@ export function catalogMessages(catalog: ComponentsCatalog | undefined): CratisC
     for (const [key, english] of Object.entries(englishMessages)) {
         const [, group, leaf] = key.split('.');
         if (templateIds.has(key) || extraWidgetGroups.has(group)) continue;
-        const translated = catalog?.t(key);
-        // An explicit placeholder (including a catalog placeholder) may still name the input.
-        if (key === 'components.filter.searchAriaLabel' && translated === undefined) continue;
-        (groups[group] ??= {})[leaf] = translated ?? english;
+        (groups[group] ??= {})[leaf] = catalog?.t(key) ?? english;
     }
+
+    // A catalog may override the name, but built-in packs leave names to the input's placeholder.
+    const searchAriaLabel = catalog?.t('components.filter.searchAriaLabel');
+    if (searchAriaLabel !== undefined) groups.filter.searchAriaLabel = searchAriaLabel;
 
     const text = (key: ComponentsMessageId, values: NonNullable<Parameters<ComponentsCatalog['t']>[1]>) =>
         formatComponentsMessage(catalog, key, values);

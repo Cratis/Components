@@ -26,7 +26,10 @@
         "LICENSE"
     ],
     "sideEffects": false,
-    "engines": {
-        "node": ">=22.12.0"
+    "private": true,
+    "scripts": {
+        "build": "node build-catalog.mjs",
+        "prepack": "node build-catalog.mjs",
+        "ci": "node build-catalog.mjs --check"
     }
 }

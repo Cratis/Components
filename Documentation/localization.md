@@ -4,7 +4,7 @@ English is built in. For other languages, supply a catalog with `value.catalog`.
 
 ## Supply a catalog
 
-A catalog translator implements `t(id, values?)`, returning a formatted string or `undefined` for a missing message. Use a translator returned by Arc 25.12's `createCatalogRegistry`, or supply another translator with the same interface. Install `@cratis/components.locale.nb` at the same major and minor version as Components for Norwegian Bokmål, or register your own flat ICU MessageFormat 1 catalog.
+A catalog translator implements `t(id, values?)`, returning a formatted string or `undefined` for a missing message. Use a translator returned by Arc 25.12's `createCatalogRegistry`, or supply another translator with the same interface. Register your own flat ICU MessageFormat 1 catalog, or use the [Norwegian Bokmål catalog from source](../Localization/packs/nb/README.md). The Bokmål pack is not yet available on npm.
 
 ```tsx
 import { createCatalogRegistry } from '@cratis/arc/localization/catalog';
@@ -12,11 +12,11 @@ import { CratisComponentsProvider } from '@cratis/components';
 
 const registry = createCatalogRegistry({
     default: 'en',
-    catalog: [{ nb: () => import('@cratis/components.locale.nb') }],
+    catalog: [{ fr: () => ({ 'components.dialog.cancel': 'Annuler' }) }],
 });
-const catalog = await registry.load('nb-NO');
+const catalog = await registry.load('fr-FR');
 
-<CratisComponentsProvider value={{ locale: 'nb-NO', formatLocale: 'de-DE', catalog }}>
+<CratisComponentsProvider value={{ locale: 'fr-FR', formatLocale: 'de-DE', catalog }}>
     <App />
 </CratisComponentsProvider>;
 ```
@@ -72,7 +72,7 @@ See [provider configuration](Common/cratis-components-provider.md#localize-owned
 | `components.command.validationAnnouncement` | `count`, `firstMessage` |
 | `components.controls.removeItem` | `item` |
 
-Dates passed to chat, TimeMachine, and date-range filter templates are already formatted for `formatLocale`.
+Dates passed to chat, TimeMachine, and date-range filter templates are already formatted. Chat timestamps, TimeMachine event timestamps, and date-range values use `formatLocale`, then an explicitly configured UI locale, then the browser locale.
 
 ## Legacy Bokmål registration
 

@@ -9,6 +9,5 @@
     "components.filter.minimum": "Minimum value",
     "components.filter.maximum": "Maximum value",
     "components.filter.items": "items",
-    "components.filter.dateRangeValue": "{date}",
-    "components.filter.searchAriaLabel": "Search"
+    "components.filter.dateRangeValue": "{date}"
 }
