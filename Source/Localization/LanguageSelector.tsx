@@ -73,10 +73,7 @@ export const LanguageSelector = (props: LanguageSelectorProps) => {
     const [presented, marker] = useComponentPresentation(languageSelectorDescriptor, props, props.pt?.root?.id);
     const { label, className, pt, variant, labels } = presented;
     const root = pt?.root;
-    const language = useLanguageState({
-        ...presented,
-        options: presented.options?.map((tag) => (labels?.[tag] ? { tag, label: labels[tag] } : tag)),
-    });
+    const language = useLanguageState({ ...presented, labels });
     const groupName = useId();
     const { messages } = useCratisComponentsConfig();
     const { selectRef, accessibleName } = useSelectName(
@@ -85,7 +82,7 @@ export const LanguageSelector = (props: LanguageSelectorProps) => {
         messages?.languageSelector?.label,
         variant !== 'segmented',
     );
-    if (!language) return null;
+    if (!language?.options.length) return null;
     const selected = supportedLanguageValue(language.language ?? '', language.options.map(({ tag }) => tag));
 
     if (variant === 'segmented') {

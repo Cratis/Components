@@ -54,17 +54,23 @@ export const useLanguageState = (overrides?: {
     value?: string;
     options?: readonly LanguageOptionInput[];
     onChange?: (tag: string) => void;
+    labels?: Readonly<Record<string, string>>;
 }): LanguageState | undefined => {
     const provided = useContext(LanguageContext);
     const arc = useArcLocale();
     const selected = overrides?.value ?? provided?.language ?? arc?.locale;
     const supported = overrides?.options ?? provided?.supported ?? arc?.supported;
     const change = overrides?.onChange ?? provided?.setLanguage ?? arc?.setLocale.bind(arc);
-    if (!selected || !supported?.length || !change) return undefined;
-    const tags = supported.map(languageTag);
+    if (!selected || !change) return undefined;
+    const labels = overrides?.labels;
+    const labeled = (supported ?? []).map((option) => {
+        const tag = languageTag(option);
+        return labels && Object.hasOwn(labels, tag) && typeof labels[tag] === 'string' ? { tag, label: labels[tag] } : option;
+    });
+    const tags = labeled.map(languageTag);
     return {
         language: selected,
-        options: languageOptions(supported),
+        options: languageOptions(labeled),
         setLanguage: (tag) => { if (tags.includes(tag)) change(tag); },
     };
 };

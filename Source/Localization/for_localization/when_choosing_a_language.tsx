@@ -148,6 +148,32 @@ describe('when choosing a language', () => {
         expect(Array.from(container.querySelectorAll('option')).map((option) => option.textContent)).to.deep.equal(['Bokmål', 'English']);
     });
 
+    it('should apply explicit labels to options that come from a provider', async () => {
+        await mount(
+            <LanguageProvider value='nb-NO' options={['nb-NO', 'en']} onChange={() => undefined}>
+                <LanguageSelector labels={{ 'nb-NO': 'Bokmål' }} />
+            </LanguageProvider>,
+        );
+        expect(Array.from(container.querySelectorAll('option')).map((option) => option.textContent)).to.deep.equal(['Bokmål', 'English']);
+    });
+
+    it('should ignore inherited keys when reading explicit labels', async () => {
+        await mount(<LanguageSelector value='en' options={['en', 'toString']} labels={{}} onChange={() => undefined} />);
+        const names = Array.from(container.querySelectorAll('option')).map((option) => option.textContent);
+        expect(names.every((name) => !!name)).to.equal(true);
+    });
+
+    it('should report the source tag when no languages are offered and render no selector', async () => {
+        await mount(
+            <LanguageProvider value='en-GB' options={[]} onChange={() => undefined}>
+                <Probe />
+                <LanguageSelector />
+            </LanguageProvider>,
+        );
+        expect(container.querySelector('output')?.textContent).to.equal('en-GB:');
+        expect(container.querySelector('select')).to.equal(null);
+    });
+
     it('should name a segmented group that only has an id', async () => {
         await mount(<LanguageSelector variant='segmented' value='en' options={['en', 'fr']} onChange={() => undefined} pt={{ root: { id: 'languages' } }} />);
         const group = container.querySelector('[role=radiogroup]') as HTMLElement;
