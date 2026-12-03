@@ -69,6 +69,7 @@
 @import './Filter/FilterPanel.css';
 @import './FloatingToolbar/FloatingToolbar.css';
 @import './IconPicker/IconPicker.css';
+@import './Localization/LanguageSelector.css';
 @import './MarkdownEditor/MarkdownEditor.css';
 @import './Menu/Menu.css';
 @import './Notifications/Toaster.css';

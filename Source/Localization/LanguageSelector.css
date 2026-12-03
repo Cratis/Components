@@ -1,0 +1,61 @@
+/* Copyright (c) Cratis. All rights reserved. */
+/* Licensed under the MIT license. See LICENSE file in the project root for full license information. */
+
+select.cratis-language-selector {
+    min-block-size: var(--cratis-control-height);
+}
+select.cratis-language-selector:focus-visible {
+    outline: var(--cratis-focus-outline);
+    outline-offset: var(--cratis-focus-outline-offset);
+}
+div.cratis-language-selector {
+    display: inline-flex;
+    flex-wrap: wrap;
+    border: 1px solid var(--cratis-control-border);
+    border-radius: var(--cratis-border-radius);
+    background: var(--cratis-control-background);
+}
+.cratis-language-selector__option {
+    display: inline-flex;
+    position: relative;
+}
+.cratis-language-selector__input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+.cratis-language-selector__label {
+    display: inline-flex;
+    box-sizing: border-box;
+    align-items: center;
+    justify-content: center;
+    min-block-size: var(--cratis-control-height);
+    min-inline-size: var(--cratis-control-height);
+    padding: 0 0.75rem;
+    border-radius: var(--cratis-border-radius);
+    color: var(--cratis-text-color);
+    font: inherit;
+}
+.cratis-language-selector__input:checked + .cratis-language-selector__label {
+    background: var(--cratis-primary-600);
+    color: var(--cratis-primary-600-text);
+    box-shadow: inset 0 -0.25rem 0 currentColor;
+}
+.cratis-language-selector__input:focus-visible + .cratis-language-selector__label {
+    outline: var(--cratis-focus-outline);
+    outline-offset: var(--cratis-focus-outline-offset);
+    box-shadow: var(--cratis-focus-ring);
+}
+@media (forced-colors: active) {
+    .cratis-language-selector__input:checked + .cratis-language-selector__label {
+        background: Highlight;
+        color: HighlightText;
+    }
+    .cratis-language-selector__input:focus-visible + .cratis-language-selector__label {
+        outline: 2px solid Highlight;
+        outline-offset: 2px;
+        box-shadow: none;
+    }
+}

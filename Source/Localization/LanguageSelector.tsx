@@ -1,19 +1,19 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-import { useLayoutEffect, useRef, useState, type HTMLAttributes, type SelectHTMLAttributes } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type HTMLAttributes, type SelectHTMLAttributes } from 'react';
 import { classNames } from '../ClassNames/classNames';
 import { useCratisComponentsConfig } from '../configuration/CratisComponentsContext';
 import { describeComponent } from '../configuration/identity/describeComponent';
 import { useComponentPresentation } from '../configuration/identity/useComponentPresentation';
-import { languageOptions, supportedLanguageValue } from './languageOptions';
-import { useArcLocale } from './useArcLocale';
+import type { LanguageOptionInput } from './languageOptions';
+import { useLanguageState } from './useLanguage';
 
 /** Stable attributes for the selector and its native options. */
 export interface LanguageSelectorParts {
-    /** Attributes for the native select, excluding selection and ownership props. */
+    /** Attributes for the native select, excluding selection and ownership props. The segmented variant applies only its global attributes (`id`, `style`, `title`, `aria-*`) to the radio group. */
     root?: Omit<SelectHTMLAttributes<HTMLSelectElement>, 'children' | 'defaultValue' | 'multiple' | 'onChange' | 'size' | 'value'>;
-    /** Shared attributes for each option. The language tag is set from that option's value. */
+    /** Shared attributes for each option. The language tag is set from that option's value. The segmented variant applies only `className`, `style` and `title` to each option's label. */
     option?: HTMLAttributes<HTMLOptionElement>;
 }
 
@@ -21,13 +21,15 @@ export interface LanguageSelectorParts {
 export interface LanguageSelectorProps {
     /** Selected language tag. Defaults to Arc's locale when available. */
     value?: string;
-    /** Available language tags. Defaults to Arc's supported locales when available. */
-    options?: readonly string[];
+    /** Available language tags; an entry may be `{ tag, label }` to replace the endonym. Defaults to the nearest `LanguageProvider`, then Arc's supported locales. */
+    options?: readonly LanguageOptionInput[];
     /** Called with the selected language tag. Defaults to Arc's locale setter when available. */
     onChange?: (tag: string) => void;
     /** Accessible name. An otherwise unlabeled selector uses the configured Components message. */
     label?: string;
-    /** Extra class name on the select. */
+    /** `select` (default) is a native select; `segmented` is a native radio group. */
+    variant?: 'select' | 'segmented';
+    /** Extra class name on the select or radio group. */
     className?: string;
     /** Pass-through attributes for the select and options. */
     pt?: LanguageSelectorParts;
@@ -36,21 +38,6 @@ export interface LanguageSelectorProps {
 const languageSelectorDescriptor = describeComponent<LanguageSelectorProps>('LanguageSelector', [
     { name: 'label', label: 'Accessible name', type: 'string' },
 ]);
-
-const useLanguageSelection = ({ value, options, onChange }: LanguageSelectorProps) => {
-    const arc = useArcLocale();
-    const selected = value ?? arc?.locale;
-    if (!selected) return undefined;
-    const supported = options ?? arc?.supported;
-    if (!supported?.length) return undefined;
-    const select = onChange ?? arc?.setLocale.bind(arc);
-    if (!select) return undefined;
-    return {
-        selected: supportedLanguageValue(selected, supported),
-        options: languageOptions(supported),
-        select: (tag: string) => { if (supported.includes(tag)) select(tag); },
-    };
-};
 
 const useSelectName = (label: string | undefined, root: LanguageSelectorParts['root'], translatedLabel: string | undefined) => {
     const selectRef = useRef<HTMLSelectElement>(null);
@@ -65,30 +52,73 @@ const useSelectName = (label: string | undefined, root: LanguageSelectorParts['r
     return { selectRef, accessibleName: label ?? root?.['aria-label'] ?? fallback };
 };
 
-/** A keyboard-operable language selector. Without Arc locale state it requires controlled props. */
+const globalAttributes = (root: LanguageSelectorParts['root']) => ({
+    id: root?.id,
+    style: root?.style,
+    title: root?.title,
+    'aria-describedby': root?.['aria-describedby'],
+    'aria-labelledby': root?.['aria-labelledby'],
+});
+
+/** A keyboard-operable language selector. Without a provider or Arc locale state it requires controlled props. */
 export const LanguageSelector = (props: LanguageSelectorProps) => {
     const [presented, marker] = useComponentPresentation(languageSelectorDescriptor, props, props.pt?.root?.id);
-    const { label, className, pt } = presented;
+    const { label, className, pt, variant } = presented;
     const root = pt?.root;
-    const selection = useLanguageSelection(presented);
+    const language = useLanguageState(presented);
+    const groupName = useId();
     const { messages } = useCratisComponentsConfig();
     const { selectRef, accessibleName } = useSelectName(label, root, messages?.languageSelector?.label);
-    if (!selection) return null;
+    if (!language) return null;
+    const selected = language.language ?? '';
+
+    if (variant === 'segmented') {
+        return (
+            <div
+                {...globalAttributes(root)}
+                {...marker}
+                role='radiogroup'
+                className={classNames('cratis-language-selector', root?.className, className)}
+                data-cratis-part='root'
+                aria-label={accessibleName}
+            >
+                {language.options.map(({ tag, label: optionLabel, lang, dir }) => (
+                    <label
+                        key={tag}
+                        className={classNames('cratis-language-selector__option', pt?.option?.className)}
+                        style={pt?.option?.style}
+                        title={pt?.option?.title}
+                        data-cratis-part='option'
+                    >
+                        <input
+                            type='radio'
+                            name={groupName}
+                            value={tag}
+                            checked={tag === selected}
+                            className='cratis-language-selector__input'
+                            onChange={() => language.setLanguage(tag)}
+                        />
+                        <bdi className='cratis-language-selector__label' lang={lang} dir={dir}>{optionLabel}</bdi>
+                    </label>
+                ))}
+            </div>
+        );
+    }
 
     return (
         <select
             {...root}
             {...marker}
             ref={selectRef}
-            className={classNames(root?.className, className)}
+            className={classNames('cratis-language-selector', root?.className, className)}
             data-cratis-part='root'
             aria-label={accessibleName}
-            value={selection.selected}
-            onChange={(event) => selection.select(event.currentTarget.value)}
+            value={selected}
+            onChange={(event) => language.setLanguage(event.currentTarget.value)}
         >
-            {!selection.selected && <option value='' hidden disabled />}
-            {selection.options.map(({ tag, label: optionLabel }) => (
-                <option key={tag} {...pt?.option} data-cratis-part='option' value={tag} lang={tag}>
+            {!selected && <option value='' hidden disabled />}
+            {language.options.map(({ tag, label: optionLabel, lang, dir }) => (
+                <option key={tag} {...pt?.option} data-cratis-part='option' value={tag} lang={lang} dir={dir}>
                     {optionLabel}
                 </option>
             ))}
