@@ -226,7 +226,7 @@ try {
         );
     }
     // The paginator imports the Core root, whose runtime graph needs these Core dependencies.
-    for (const dependency of ['reflect-metadata', 'tsyringe', '@internationalized/date', 'allotment', 'framer-motion', 'react-aria', 'react-aria-components', 'react-icons', 'ts-deepmerge']) {
+    for (const dependency of ['reflect-metadata', 'tsyringe', '@internationalized/date', 'allotment', 'framer-motion', 'intl-messageformat', 'react-aria', 'react-aria-components', 'react-icons', 'ts-deepmerge']) {
         link(
             path.join(repositoryDirectory, 'node_modules', dependency),
             path.join(nodeModules, dependency),
