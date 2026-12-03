@@ -1,13 +1,13 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-import { IntlMessageFormat } from 'intl-messageformat';
 import type { ComponentsCatalog, ComponentsMessageArguments } from './ComponentsCatalog';
 import { englishMessages } from './englishMessages';
 
 export type ComponentsMessageId = keyof typeof englishMessages;
 
-const englishFormatters = new Map<ComponentsMessageId, IntlMessageFormat>();
+export const englishValidationAnnouncement = (count: number, firstMessage: string): string =>
+    count === 1 ? `There is 1 problem. ${firstMessage}` : `There are ${count} problems. First: ${firstMessage}`;
 
 export function formatComponentsMessage(
     catalog: ComponentsCatalog | undefined,
@@ -20,10 +20,11 @@ export function formatComponentsMessage(
     const template = englishMessages[id];
     if (!values) return template;
 
-    let formatter = englishFormatters.get(id);
-    if (!formatter) {
-        formatter = new IntlMessageFormat(template, 'en', undefined, { ignoreTag: true });
-        englishFormatters.set(id, formatter);
+    if (id === 'components.command.validationAnnouncement') {
+        return englishValidationAnnouncement(Number(values.count), String(values.firstMessage));
     }
-    return formatter.format(values).toString();
+
+    return template.replace(/\{(\w+)\}/g, (placeholder, name: string) =>
+        Object.hasOwn(values, name) ? String(values[name]) : placeholder,
+    );
 }

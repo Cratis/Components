@@ -4,6 +4,7 @@
 import type { CommandFormProps } from '@cratis/arc.react/commands';
 import type { CratisCommandMessages } from '../Common/CratisComponentsProvider';
 import type { DialogRefusalFeedback } from '../Dialogs/DialogRefusalFeedback';
+import { englishValidationAnnouncement } from '../Localization/formatComponentsMessage';
 
 /** The validation results a refused command reports. */
 export type CommandValidationResults = Parameters<
@@ -19,9 +20,7 @@ export type ValidationAnnouncement = (results: CommandValidationResults) => stri
  * @returns The text to announce.
  */
 export const defaultValidationAnnouncement: ValidationAnnouncement = (results) =>
-    results.length === 1
-        ? `There is 1 problem. ${results[0].message}`
-        : `There are ${results.length} problems. First: ${results[0].message}`;
+    englishValidationAnnouncement(results.length, results[0].message);
 
 const focusableSelector =
     'input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])';

@@ -498,7 +498,6 @@ __metadata:
     "@internationalized/date": "npm:3.12.4"
     allotment: "npm:1.20.5"
     framer-motion: "npm:13.5.0"
-    intl-messageformat: "npm:^10.7.18"
     pixi.js: "npm:8.22.0"
     react: "npm:19.3.0"
     react-aria: "npm:3.52.1"

@@ -32,11 +32,11 @@ describe('when submit is blocked by validation and a catalog is configured', () 
     afterEach(async () => unmount(dialog));
 
     it.each([
-        { count: 1, expected: 'Un problème : Name is required' },
-        { count: 2, expected: '2 problèmes. Premier : Name is required' },
+        { count: 1, expected: 'Un problème : {Name} is required' },
+        { count: 2, expected: '2 problèmes. Premier : {Name} is required' },
     ])('should announce $count problems without reinterpreting the validation message', async ({ count, expected }) => {
         const catalog = await registry.load('fr');
-        refusal.validationResults = Array.from({ length: count }, () => ({ message: 'Name is required', members: ['name'] }));
+        refusal.validationResults = Array.from({ length: count }, () => ({ message: '{Name} is required', members: ['name'] }));
         dialog = await render(
             <CratisComponentsProvider value={{ locale: 'fr', catalog }}>
                 <CommandDialog<TestCommand> command={TestCommand} title='Update user'><Fields /></CommandDialog>
