@@ -46,9 +46,12 @@ test('release preparation bumps all public workspaces and regenerates every bund
         }
         const manifest = JSON.parse(expected);
         const bokmal = JSON.parse(readFileSync(path.join(temporaryRoot, 'Localization/packs/nb/package.json'), 'utf8'));
-        assert.equal(bokmal.private, true);
-        assert.ok(!manifest.gaScope.publicPackages.includes(bokmal.name));
-        assert.ok(!manifest.packages.some(({ name }) => name === bokmal.name));
+        assert.equal(bokmal.version, '4.99.0');
+        assert.ok(manifest.gaScope.publicPackages.includes(bokmal.name));
+        const bokmalEntry = manifest.packages.find(({ name }) => name === bokmal.name);
+        assert.equal(bokmalEntry?.packageAccess, 'public');
+        assert.equal(bokmalEntry?.role, 'locale-pack');
+        assert.equal(bokmalEntry?.releaseMajorRange, '>=4 <5');
         for (const entry of manifest.packages) {
             assert.equal(entry.version, '4.99.0');
         }

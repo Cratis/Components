@@ -26,7 +26,6 @@
         "LICENSE"
     ],
     "sideEffects": false,
-    "private": true,
     "scripts": {
         "build": "node build-catalog.mjs",
         "prepack": "node build-catalog.mjs",

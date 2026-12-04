@@ -26,6 +26,7 @@ const packagePolicies = new Map([
     ['@cratis/components.primereact', { role: 'renderer-adapter', range: '>=4 <5' }],
     ['@cratis/components.primereact10', { role: 'renderer-adapter', range: '>=4 <5' }],
     ['@cratis/components.designsystemet', { role: 'renderer-adapter', range: '>=4 <5' }],
+    ['@cratis/components.locale.nb', { role: 'locale-pack', range: '>=4 <5' }],
 ]);
 const packageOrder = [...packagePolicies.keys()];
 const privateEvidence = [
