@@ -11,7 +11,8 @@
             "@cratis/components.mui",
             "@cratis/components.primereact",
             "@cratis/components.primereact10",
-            "@cratis/components.designsystemet"
+            "@cratis/components.designsystemet",
+            "@cratis/components.locale.nb"
         ],
         "privateEvidence": [
             {
@@ -354,6 +355,17 @@
                     "tsyringe": "4.10.0"
                 }
             }
+        },
+        {
+            "name": "@cratis/components.locale.nb",
+            "role": "locale-pack",
+            "version": "4.0.0",
+            "releaseMajorRange": ">=4 <5",
+            "independentRelease": false,
+            "private": false,
+            "packageAccess": "public",
+            "peerDependencies": {},
+            "upstream": {}
         }
     ]
 }

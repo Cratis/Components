@@ -6,7 +6,7 @@ with exactly one `patch`, `minor`, or `major` label triggers `.github/workflows/
 
 ## Published packages
 
-One release publishes these eight public packages at the same version:
+One release publishes these public packages at the same version:
 
 1. `@cratis/components`
 2. `@cratis/eslint-plugin-components`
@@ -16,6 +16,7 @@ One release publishes these eight public packages at the same version:
 6. `@cratis/components.primereact`
 7. `@cratis/components.primereact10`
 8. `@cratis/components.designsystemet`
+9. `@cratis/components.locale.nb`
 
 The Plain DOM conformance fixture and composed Storybook are private verification surfaces and are
 never published. Renderer ABI/profile versions are protocol identifiers, not independent package
@@ -30,7 +31,7 @@ jobs whether publication is required. The pack job:
 1. checks out the exact merged commit;
 2. installs the committed lockfile with `yarn install --immutable`;
 3. builds all public workspaces;
-4. updates all eight public workspace versions and local workspace dependencies to the release version;
+4. updates all public workspace versions and local workspace dependencies to the release version;
 5. regenerates all three compatibility manifest copies from those bumped versions and verifies they
    match before packing anything; and
 6. packs the workspaces and uploads the tarballs and their ordered integrity manifest as one
@@ -87,11 +88,9 @@ A brand-new npm package must receive a one-time authenticated bootstrap publicat
 publishing can be configured; do not begin a multi-package release until all package records and
 trusted publishers are ready.
 
-`@cratis/components.locale.nb` is a private workspace until the npm owner bootstraps the name.
-Publish a placeholder `0.0.0-bootstrap` under a non-default tag, configure trusted publishing for
-this repository's `publish.yml`, then remove the workspace's `private` flag and add it to the
-public compatibility-manifest policy before enabling normal releases. Until then the catalog is
-available from source and CI verifies it, but automated releases skip it.
+`@cratis/components.locale.nb` is included in normal Components 4 releases. Packing regenerates
+its catalog manifest to match the release's major and minor version. The `0.0.0-bootstrap`
+version is a placeholder, not a catalog release.
 
 ## Components 3 maintenance releases
 
@@ -131,9 +130,9 @@ dispatched commit: `git tag v3.x.y <commit> && git push origin v3.x.y`. If a pub
 ## Release evidence and verification
 
 `.github/workflows/javascript-build.yml` generates retained archives, SHA-256/SHA-512 manifests,
-and archive-bound CycloneDX 1.6 SBOMs for all eight packages. The evidence job is read-only and does
+and archive-bound CycloneDX 1.6 SBOMs for all public packages. The evidence job is read-only and does
 not publish.
 
-After publication, verify all eight registry versions, public visibility, dist-tags, provenance,
+After publication, verify every package's registry version, public visibility, dist-tags, provenance,
 package exports, and exact-version installation. Create or verify the Git tag and GitHub release only
 for the version that was actually published.

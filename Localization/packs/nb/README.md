@@ -3,7 +3,7 @@
 
 # Norwegian Bokmål for Cratis Components
 
-The Bokmål pack is available from source while npm publication is being configured. From the Components repository root, run `yarn workspace @cratis/components.locale.nb build`, then copy the generated `index.js` into your app as `components-nb.js`. Use the source for the same Components major and minor version as your app. The module exports flat ICU MessageFormat 1 templates as its default export and a named `manifest` with compatibility and coverage information. Importing it does not change the app's language.
+Install `@cratis/components.locale.nb` at the same version as `@cratis/components`. The module exports flat ICU MessageFormat 1 templates as its default export and a named `manifest` with compatibility and coverage information. Importing it does not change the app's language.
 
 With Arc 25.12 or later, register the templates in the catalog registry and supply the translator for the active language:
 
@@ -13,7 +13,7 @@ import { CratisComponentsProvider } from '@cratis/components';
 
 const registry = createCatalogRegistry({
     default: 'en',
-    catalog: [{ nb: () => import('./components-nb.js') }],
+    catalog: [{ nb: () => import('@cratis/components.locale.nb') }],
 });
 const catalog = await registry.load('nb-NO');
 
