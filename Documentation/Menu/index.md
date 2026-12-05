@@ -1,6 +1,6 @@
 ---
 title: Menu for anchored actions and small forms
-description: Menu opens a popover from a trigger, stays inside the viewport, flips above when there is no room below, and closes on Escape or an outside press. Use it for item lists or a small form.
+description: Menu opens a popover from a trigger, stays inside the viewport, flips above when there is no room below, and closes on Escape or an outside press.
 ---
 
 `Menu` in Cratis Components opens a panel anchored to a trigger you render. Use it for row actions, overflow menus, or a small form that belongs next to the control that opens it. The panel portals out of clipping and scrolling parents, stays inside the viewport, and has no PrimeReact dependency.
