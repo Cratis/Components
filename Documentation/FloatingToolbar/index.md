@@ -1,6 +1,6 @@
 ---
 title: FloatingToolbar for contextual actions over a canvas item
-description: FloatingToolbar shows a small toolbar of icon actions, toggles and swatches above a selected item. It portals out of clipping parents, follows canvas pan and zoom at a constant size, flips below when there is no room, and keeps presses away from the canvas.
+description: FloatingToolbar shows icon actions, toggles and swatches above a selected item, escapes clipping parents, follows canvas zoom, and flips when short on room.
 ---
 
 `FloatingToolbar` in Cratis Components shows contextual actions for one item, such as copy, pin, a colour choice and delete for a selected note on a canvas. Render it inside the item it belongs to. It positions itself against that item, not against the viewport.

@@ -1,6 +1,6 @@
 ---
 title: Regional formatting
-description: Format calendar dates, instants, and numbers independently of the Components UI language.
+description: Format calendar dates, instants, and numbers with a formatLocale that is independent of the Components UI language, and override it per field when needed.
 ---
 
 Use `locale` for the UI language and `formatLocale` when dates and numbers should follow a different regional convention. A field can override the provider's formatting locale; if neither sets one, formatting follows the UI locale.
