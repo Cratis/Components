@@ -638,7 +638,7 @@
   },
   "./Localization": {
     "ArcComponentsProvider": "ArcComponentsProvider: (props: ArcComponentsProviderProps) => import(\"react\").JSX.Element",
-    "ArcComponentsProviderProps": "export type ArcComponentsProviderProps = Omit<CratisComponentsProviderProps, 'messagePacks'>;",
+    "ArcComponentsProviderProps": "export type ArcComponentsProviderProps = Omit<CratisComponentsProviderProps, 'messagePacks'> & { catalogRegistry?: ComponentsCatalogRegistry; };",
     "ComponentsCatalog": "export interface ComponentsCatalog { t(id: string, values?: ComponentsMessageArguments): string | undefined; }",
     "ComponentsMessageArguments": "export type ComponentsMessageArguments = Readonly<Record<string, string | number | boolean>>;",
     "LanguageDirection": "export type LanguageDirection = 'ltr' | 'rtl';",
