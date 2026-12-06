@@ -15,16 +15,9 @@ vi.mock('../../Dialogs/Dialog', () => ({
         React.createElement('div', null, props.buttons, props.children),
 }));
 
-
-// The submit button is the only one carrying autoFocus — auto-activate it (when
-// enabled) so the spec can assert whether the command executes.
 vi.mock('../../Common/Button', () => ({
-    Button: (props: { children?: React.ReactNode; onClick?: () => Promise<void> | void; disabled?: boolean; autoFocus?: boolean }) => {
-        if (props.autoFocus && props.onClick && props.disabled !== true) {
-            void props.onClick();
-        }
-        return React.createElement('button', { disabled: props.disabled }, props.children);
-    },
+    Button: (props: { children?: React.ReactNode; disabled?: boolean }) =>
+        React.createElement('button', { disabled: props.disabled }, props.children),
 }));
 
 vi.mock('@cratis/arc.react/dialogs', () => ({
@@ -154,8 +147,8 @@ describe('when StepperCommandDialog has a valid command form on the last step', 
         html = renderToStaticMarkup(element);
     });
 
-    it('should_show_submit_button_and_execute', () => {
+    it('should_show_submit_button_without_executing', () => {
         html.should.include('>Submit<');
-        expect(executeCommand).toHaveBeenCalledOnce();
+        expect(executeCommand).not.toHaveBeenCalled();
     });
 });
