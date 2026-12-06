@@ -45,7 +45,7 @@ Keep a Prime package only when your application still imports it directly. Migra
 
 Applications using Canvas or PivotViewer must install `pixi.js@^8.20.0`, now an optional peer rather than a nested Components dependency. Align any existing direct Pixi dependency to the same compatible resolution so public `PIXI.Container` and pointer-event types come from one package instance. Applications using only non-Pixi subpaths do not need it.
 
-The package declares an Arc peer range of `>=20.3.1 <24`. Each published release of Conformance
+Components 4.82.0 declares `>=20.3.1 <26` for both `@cratis/arc` and `@cratis/arc.react`. Each published release of Conformance
 and the three renderer adapters requires exactly the `@cratis/components` version it is released
 with, so install and upgrade an adapter and `@cratis/components` together, at the same version.
 
@@ -176,7 +176,7 @@ The Button transform preserves the legacy `link` → `text` → `outlined` → `
 
 `secondary` and `contrast` map to `neutral`; `info` and `help` to `accent`; `success` to `positive`; `warn` to `caution`; and `danger` to `critical`. `contrast` adds `variant='solid'` only when no explicit or stronger legacy variant applies.
 
-The callback transform rewrites structurally-proven single forwarding callbacks on the standalone Components-owned Dropdown and CommandForm field `onValueChange` props:
+The callback transform rewrites simple forwarding callbacks on the standalone Components `Dropdown`: in Components 3, `onChange` receives an event; in Components 4, it receives the selected value.
 
 ```tsx
 // Before
@@ -185,7 +185,7 @@ The callback transform rewrites structurally-proven single forwarding callbacks 
 <Dropdown onChange={(value) => setRole(value)} />
 ```
 
-**CommandForm field `onChange` is not a typed prop.** Components 4 CommandForm fields such as `InputTextField`, `CheckboxField`, `DropdownField`, and `MultiSelectField` are Arc `asCommandFormField` wrappers whose public props do not accept `onChange`. Rewriting only the callback leaves an invalid attribute and causes TS2322. The codemod leaves these field handlers unchanged and reports a diagnostic. Move the side effect to the enclosing `CommandForm`'s `onFieldChange(command, fieldName, oldValue, newValue, validationInfo?)` callback. Legacy field `onValueChange` callbacks with a proven event payload are rewritten to semantic values; already-semantic ones are untouched. The standalone `Dropdown` declares `onChange` and can be rewritten.
+**CommandForm field `onChange` is not a typed prop.** Components 4 CommandForm fields such as `InputTextField`, `CheckboxField`, `DropdownField`, and `MultiSelectField` are Arc `asCommandFormField` wrappers whose public props do not accept `onChange`. Rewriting only the callback leaves an invalid attribute and causes TS2322. The codemod leaves these field handlers unchanged and reports a diagnostic. Move the side effect to the enclosing `CommandForm`'s `onFieldChange(command, fieldName, oldValue, newValue, validationInfo?)` callback. Leave existing Components 3 CommandForm field `onValueChange` callbacks in place: they already receive the extracted field value, not the renderer event.
 
 Dynamic Button props, JSX spreads, unknown new/legacy conflicts, duplicate props, multi-use callbacks, and native-event-dependent callbacks are not guessed. They stay semantically unchanged, produce a nonzero exit, and receive one syntax-safe `TODO(cratis-codemod)` annotation:
 
@@ -366,28 +366,13 @@ Every meaningful element also carries `data-cratis-part`. Interactive states use
 
 ### Common part mappings
 
-| Components 3 renderer slot     | Components 4 Cratis part                       |
-| ------------------------------ | ---------------------------------------------- |
-| Dialog `mask` / `backdrop`     | `backdrop`                                     |
-| Dialog `positioner`            | `positioner`                                   |
-| Dialog `root`                  | `root`                                         |
-| Dialog `headerTitle` / `title` | `title`                                        |
-| Dialog `closeButton` / `close` | `close`                                        |
-| DataTable `tableContainer`     | `tableContainer`                               |
-| DataTable `thead`              | `head`                                         |
-| DataTable `tbody`              | `body`                                         |
-| DataTable `bodyRow` / `row`    | `row`                                          |
-| Dropdown `trigger`             | `trigger`                                      |
-| Dropdown `option`              | `option`                                       |
-| DatePicker `input`             | segmented `input`; identity belongs on `group` |
-
-See the published [Stable component parts](https://www.cratis.io/components/styling/pass-through/) reference for the documented foundation surfaces.
+When migrating Components 3.6.1 pass-through maps to Components 4, move Dialog `popup` styling to `root` and DataTable `theadRow` and `theadCell` styling to `headerRow` and `headerCell`. Stepper keeps the same keys. For the full comparison, see the published [part mappings](https://www.cratis.io/components/migration/3-to-4/#common-part-mappings) and [Stable component parts](https://www.cratis.io/components/styling/pass-through/) reference.
 
 ### Migrate a deeply customized product
 
 Keep the product's own tokens, Tailwind utilities, dark/high-contrast selectors, and accessibility preferences. Remove the renderer preset that translated those values into a third-party token system, then map the product values directly onto `--cratis-*`.
 
-For a custom dialog layer, change renderer part types to Cratis types and rename slots:
+For a custom dialog layer and stepper, update the part types and apply the key changes above:
 
 ```ts
 import type { DialogParts } from '@cratis/components/Dialogs';
@@ -414,19 +399,7 @@ export const productStepperParts: StepperParts = {
 };
 ```
 
-For an existing nested Prime stepper preset, map the slots by rendered responsibility:
-
-| Components 3 Prime slot | Components 4 part     |
-| ----------------------- | --------------------- |
-| `nav`                   | `list`                |
-| `panelContainer`        | `panels`              |
-| `stepperpanel.root`     | `step` (`<li>`)       |
-| `stepperpanel.action`   | `header` (`<button>`) |
-| `stepperpanel.number`   | `number`              |
-| `stepperpanel.title`    | `title`               |
-| `stepperpanel.content`  | `panel` (`<section>`) |
-
-The old `stepperpanel.header` wrapper has no one-to-one element. Put list-item layout on `step`, and interactive-header styling on `header`. Replace `data-p-active` selectors with `[data-cratis-part='step'][data-active='true']`.
+Retarget CSS that styles Components widgets through `[data-scope]`, `[data-part]`, or `.p-*` classes. For example, use `[data-cratis-part='step'][data-active='true']` instead of `[data-scope='stepper'][data-part='step'][data-active]`. Leave selectors for retained direct Prime controls in place.
 
 ### Representative migration archetypes
 
@@ -467,7 +440,7 @@ Pass the parts to either query-backed table:
 </DataTableForQuery>
 ```
 
-`DataTableForObservableQuery` uses the same `paginatorPt` prop. Use `:disabled`, `:focus-visible`, and the documented `data-cratis-*` states in CSS instead of renderer callback context. The numbered-page renderer is gone; the paginator reports the current page and provides first/previous/next/last actions.
+`DataTableForObservableQuery` uses the same `paginatorPt` prop. Use `:disabled`, `:focus-visible`, and the documented `data-cratis-*` states in CSS instead of renderer callback context. Set `pageLinks` to show numbered page buttons instead of the default page-count report. Style them through `TablePaginatorParts` keys `pages`, `page`, and `ellipsis`. First, previous, next, and last controls remain available.
 
 `Dropdown.inputId` and `Dropdown.panelClassName` remain migration aliases for `id` and `pt.popover.className`, but new code should use the current names.
 
