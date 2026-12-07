@@ -368,7 +368,6 @@ const StepperCommandDialogWrapper = <TCommand extends object, TResponse = object
                 <Button
                     onClick={() => void handleSubmit()}
                     disabled={isBusy}
-                    autoFocus
                     style={{ width: 'auto' }}
                 >
                     {isBusy && (

@@ -31,6 +31,15 @@ and exact fixture peers in a fresh temporary consumer, imports the adapter's onl
 and checks every resolved renderer upstream version. npm uses strict peer dependency resolution,
 pnpm uses `--strict-peer-dependencies`, and Yarn uses Plug'n'Play rather than `node_modules`.
 
+## Narrow strict-peer corrections
+
+The Designsystemet fixtures install `@radix-ui/react-slot` 1.5.1 directly, as an exact fixture pin
+for a dependency of `@digdir/designsystemet-react`. Release 1.5.2 depends on `@radix-ui/utils`
+0.0.4, whose optional `react-dom` peer makes `npm install --strict-peer-deps` try the latest
+ReactDOM and fail with `ERESOLVE` against the fixture's React version. Remove the pin once both
+boundaries pass without it under strict peer resolution
+([Cratis/Components#687](https://github.com/Cratis/Components/issues/687)).
+
 ## Narrow Yarn PnP corrections
 
 The matrix records only confirmed upstream manifest omissions:
