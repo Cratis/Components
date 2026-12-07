@@ -4,7 +4,17 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import type { ComponentsCatalog } from './ComponentsCatalog';
 
+/**
+ * Loads Components message catalogs by language tag. The application creates and owns the registry;
+ * pass the same instance on every render so loaded catalogs are reused.
+ */
 export interface ComponentsCatalogRegistry {
+    /**
+     * Loads the catalog for a BCP 47 language tag, such as `nb-NO`.
+     * Called when the UI locale changes; a rejected promise keeps the previously loaded catalog in use.
+     * @param tag - The UI language tag to load messages for.
+     * @returns The catalog for the tag.
+     */
     load(tag: string): Promise<ComponentsCatalog>;
 }
 
