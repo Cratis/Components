@@ -65,6 +65,7 @@ function createExample(supported: string[]) {
     );
     return {
         show: (props: Omit<ArcComponentsProviderProps, 'children'>) => act(async () => render(props)),
+        // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- The spec needs the committed DOM before queued loader updates run.
         showNow: (props: Omit<ArcComponentsProviderProps, 'children'>) => flushSync(() => render(props)),
         select: (tag: string) => act(async () => userEvent.selectOptions(controls.getByRole('combobox'), tag)),
         setLocale: (tag: string) => act(async () => locale.setLocale(tag)),
