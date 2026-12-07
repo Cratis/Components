@@ -78,11 +78,13 @@
             "boundaries": {
                 "minimum": {
                     "@digdir/designsystemet-css": "1.24.0",
-                    "@digdir/designsystemet-react": "1.24.0"
+                    "@digdir/designsystemet-react": "1.24.0",
+                    "@radix-ui/react-slot": "1.5.1"
                 },
                 "current": {
                     "@digdir/designsystemet-css": "1.24.0",
-                    "@digdir/designsystemet-react": "1.24.0"
+                    "@digdir/designsystemet-react": "1.24.0",
+                    "@radix-ui/react-slot": "1.5.1"
                 }
             }
         },
