@@ -33,12 +33,12 @@ pnpm uses `--strict-peer-dependencies`, and Yarn uses Plug'n'Play rather than `n
 
 ## Narrow strict-peer corrections
 
-The Designsystemet fixtures pin `@radix-ui/react-slot` 1.5.1, a dependency of
-`@digdir/designsystemet-react`. Release 1.5.2 depends on `@radix-ui/utils` 0.0.4, whose optional
-`react-dom` peer makes `npm install --strict-peer-deps` try the latest ReactDOM and fail with
-`ERESOLVE` against the fixture's React version. Default npm installs are unaffected. Remove the pin
-once a newer `@radix-ui/react-slot` installs cleanly under strict peer resolution
-(https://github.com/Cratis/Components/issues/687).
+The Designsystemet fixtures install `@radix-ui/react-slot` 1.5.1 directly, as an exact fixture pin
+for a dependency of `@digdir/designsystemet-react`. Release 1.5.2 depends on `@radix-ui/utils`
+0.0.4, whose optional `react-dom` peer makes `npm install --strict-peer-deps` try the latest
+ReactDOM and fail with `ERESOLVE` against the fixture's React version. Remove the pin once both
+boundaries pass without it under strict peer resolution
+([Cratis/Components#687](https://github.com/Cratis/Components/issues/687)).
 
 ## Narrow Yarn PnP corrections
 
