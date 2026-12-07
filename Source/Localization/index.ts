@@ -6,3 +6,4 @@ export { LanguageSelector, type LanguageSelectorParts, type LanguageSelectorProp
 export { LanguageProvider, useLanguage, type LanguageProviderProps, type LanguageSource, type LanguageState } from './useLanguage';
 export type { LanguageDirection, LanguageOption, LanguageOptionInput } from './languageOptions';
 export type { ComponentsCatalog, ComponentsMessageArguments } from './ComponentsCatalog';
+export type { ComponentsCatalogRegistry } from './useLoadedComponentsCatalog';
