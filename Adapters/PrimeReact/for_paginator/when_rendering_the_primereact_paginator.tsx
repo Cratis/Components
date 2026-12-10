@@ -83,6 +83,13 @@ describe('when rendering the PrimeReact paginator', () => {
         }
     });
 
+    it('should draw the previous and next controls as glyphs and keep the words as their accessible names', async () => {
+        await render({ page: 1, pageCount: 4 });
+
+        expect(control('Previous page')?.textContent).to.equal('‹');
+        expect(control('Next page')?.textContent).to.equal('›');
+    });
+
     it('should request zero-based pages from each control', async () => {
         const requested: number[] = [];
         await render({ page: 1, pageCount: 4, onPageChange: (page) => requested.push(page) });

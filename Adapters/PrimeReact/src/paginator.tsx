@@ -10,6 +10,7 @@ import {
     type RefObject,
 } from 'react';
 import { Button as PrimeButton } from '@primereact/ui/button';
+import { useCratisIcon } from '@cratis/components';
 import { paginatorPages, type TablePaginatorProps } from '@cratis/components/DataTables';
 import { rangeReport, useLabels, type PaginatorLabels } from './paginatorLabels.js';
 
@@ -236,6 +237,7 @@ export const PrimePaginatorSlot = (props: TablePaginatorProps) => {
     const isFirst = page <= 0;
     const isLast = page >= pageCount - 1;
     const rememberFocus = useFocusKeeper(rootRef, isFirst, isLast);
+    const icon = useCratisIcon();
     const control = { labels, pt, onPageChange };
     return (
         <div
@@ -259,7 +261,7 @@ export const PrimePaginatorSlot = (props: TablePaginatorProps) => {
                 <span aria-hidden='true'>«</span>
             </Control>
             <Control {...control} name='previous' disabled={isFirst} target={page - 1}>
-                {labels.previous}
+                <span aria-hidden='true'>{icon('previous', '‹')}</span>
             </Control>
             {pageLinks ? (
                 <PageList {...props} labels={labels} />
@@ -267,7 +269,7 @@ export const PrimePaginatorSlot = (props: TablePaginatorProps) => {
                 <PageInfo page={page} pageCount={pageCount} pt={pt} />
             )}
             <Control {...control} name='next' disabled={isLast} target={page + 1}>
-                {labels.next}
+                <span aria-hidden='true'>{icon('next', '›')}</span>
             </Control>
             <Control {...control} name='last' disabled={isLast} target={pageCount - 1}>
                 <span aria-hidden='true'>»</span>
