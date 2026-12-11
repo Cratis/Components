@@ -4,6 +4,7 @@
 import type { Json, JsonSchemaProperty } from '../types/JsonSchema';
 import type { ChangeMeta } from '../types/ChangeMeta';
 import { DatePickerInput } from '../Common/DatePickerInput';
+import { parseFormat } from '../Common/nullableFormat';
 import { fieldErrorStyle } from './styles';
 
 interface EditFieldProps {
@@ -52,7 +53,7 @@ function renderNumberInput({ propertyName, value, error, handleChange }: EditFie
 
 function renderDateInput({ propertyName, property, value, error, handleChange }: EditFieldProps) {
     const dateValue = value ? new Date(value as string) : null;
-    const showTime = property.format === 'date-time';
+    const showTime = parseFormat(property.format).baseFormat === 'date-time';
     return (
         <DatePickerInput
             aria-label={propertyName}
@@ -88,7 +89,8 @@ function renderLongTextInput({ propertyName, value, error, handleChange }: EditF
 function renderTextInput(props: EditFieldProps) {
     const { propertyName, property, value, error, handleChange } = props;
     if (property.type === 'string') {
-        if (property.format === 'date-time' || property.format === 'date') {
+        const { baseFormat } = parseFormat(property.format);
+        if (baseFormat === 'date-time' || baseFormat === 'date') {
             return renderDateInput(props);
         }
     }
