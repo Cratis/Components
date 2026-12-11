@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+import { parseFormat } from '../../Common/nullableFormat';
 import { PropertyType } from './PropertyType';
 
 type SchemaNode = Record<string, unknown>;
@@ -15,11 +16,13 @@ export function schemaPropertyType(value: SchemaNode): PropertyType {
     const items = value.items as { type?: string } | undefined;
 
     switch (value.type) {
-        case 'string':
-            if (value.format === 'date') return PropertyType.Date;
-            if (value.format === 'time') return PropertyType.Time;
-            if (value.format === 'uuid' || value.format === 'guid') return PropertyType.UniqueIdentifier;
+        case 'string': {
+            const { baseFormat } = parseFormat(value.format as string | undefined);
+            if (baseFormat === 'date') return PropertyType.Date;
+            if (baseFormat === 'time') return PropertyType.Time;
+            if (baseFormat === 'uuid' || baseFormat === 'guid') return PropertyType.UniqueIdentifier;
             return PropertyType.String;
+        }
         case 'number':
         case 'integer':
             return PropertyType.Number;
