@@ -88,10 +88,12 @@ export interface ComboBoxAction {
 export interface ComboBoxProps {
     /** The options to offer, before filtering. */
     options: ComboBoxOption[];
-    /** The selected option key, or `null` for none. */
+    /** An option key, committed text when `allowFreeText` is enabled, or `null` for none. Keys take precedence over text. */
     value: string | null;
-    /** Receives the selected key, or `null` when the selection is cleared. */
+    /** Receives the selected key, committed free text, or `null` when cleared. */
     onChange: (key: string | null) => void;
+    /** Commits unlisted text on blur or Enter. Defaults to `false`. */
+    allowFreeText?: boolean;
     /** Controlled input text; omit for internal text state. */
     inputValue?: string;
     /** Receives the input text as it is typed. */
@@ -124,7 +126,7 @@ export interface ComboBoxProps {
     required?: boolean;
     /** DOM identity of the input, for an external `<label htmlFor>`. */
     id?: string;
-    /** Native form field name carrying the selected key. */
+    /** Native form field name carrying the committed value. */
     name?: string;
     /** Accessible name when no visible label names the input. */
     'aria-label'?: string;
@@ -142,6 +144,9 @@ export interface ComboBoxProps {
     pt?: ComboBoxParts;
 }
 
+const renderComboBoxFormValue = ({ allowFreeText, name, value, disabled }: ComboBoxProps) =>
+    allowFreeText && name ? <input type='hidden' name={name} value={value ?? ''} disabled={disabled} /> : null;
+
 const comboBoxDescriptor = describeComponent<ComboBoxProps>('ComboBox', [
     { name: 'placeholder', label: 'Placeholder', type: 'string' },
     { name: 'aria-label', label: 'Accessible label', type: 'string' },
@@ -157,19 +162,19 @@ const comboBoxDescriptor = describeComponent<ComboBoxProps>('ComboBox', [
 export const ComboBox = (props: ComboBoxProps) => {
     const [presented, marker] = useComponentPresentation(comboBoxDescriptor, props, props.id ?? props.name);
     const {
-        value, disabled = false, readOnly = false, invalid = false, required = false,
-        loading = false, openOnFocus = false, name, className, pt,
+        disabled = false, readOnly = false, invalid = false, required = false,
+        loading = false, allowFreeText = false, name, className, pt,
         'aria-label': ariaLabel, 'aria-labelledby': ariaLabelledBy,
     } = presented;
     const presentation = useComboBoxPresentation(presented);
     const state = useComboBoxState(presented);
     const { describedBy } = presentation;
-    const { inputValue, setInputValue, select, openChanged, setEditing, items } = state;
+    const { inputValue, setInputValue, select, openChanged, setEditing, items, selectedKey, freeTextEvents, menuTrigger } = state;
 
     return (
         <AriaComboBox
             {...partAttributes(pt?.root)}
-            selectedKey={value}
+            selectedKey={selectedKey}
             onSelectionChange={select}
             inputValue={inputValue}
             onInputChange={setInputValue}
@@ -178,11 +183,13 @@ export const ComboBox = (props: ComboBoxProps) => {
             isReadOnly={readOnly}
             isInvalid={invalid}
             isRequired={required}
-            name={name}
+            name={allowFreeText ? undefined : name}
             onOpenChange={openChanged}
             onFocusChange={setEditing}
-            menuTrigger={openOnFocus ? 'focus' : 'input'}
+            menuTrigger={menuTrigger}
+            allowsCustomValue={allowFreeText}
             allowsEmptyCollection
+            {...freeTextEvents}
             aria-label={ariaLabel}
             aria-labelledby={ariaLabelledBy}
             aria-describedby={describedBy}
@@ -196,6 +203,7 @@ export const ComboBox = (props: ComboBoxProps) => {
         >
             {({ isOpen }) => (
                 <>
+                    {renderComboBoxFormValue(presented)}
                     {renderComboBoxControl(presented, presentation, isOpen)}
                     {renderComboBoxPopover(presented, state, presentation)}
                     {renderComboBoxSupportingText(presented, presentation)}

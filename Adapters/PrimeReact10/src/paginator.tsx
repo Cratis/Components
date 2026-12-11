@@ -253,7 +253,7 @@ export const Prime10PaginatorSlot = (props: TablePaginatorProps) => {
                 <span aria-hidden='true'>«</span>
             </Control>
             <Control {...control} name='previous' disabled={isFirst} target={page - 1}>
-                {labels.previous}
+                <span aria-hidden='true'>‹</span>
             </Control>
             {pageLinks ? (
                 <PageList {...props} labels={labels} />
@@ -261,7 +261,7 @@ export const Prime10PaginatorSlot = (props: TablePaginatorProps) => {
                 <PageInfo page={page} pageCount={pageCount} pt={pt} />
             )}
             <Control {...control} name='next' disabled={isLast} target={page + 1}>
-                {labels.next}
+                <span aria-hidden='true'>›</span>
             </Control>
             <Control {...control} name='last' disabled={isLast} target={pageCount - 1}>
                 <span aria-hidden='true'>»</span>

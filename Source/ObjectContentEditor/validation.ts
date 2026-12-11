@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+import { parseFormat } from '../Common/nullableFormat';
 import type { Json, JsonSchemaProperty } from '../types/JsonSchema';
 
 function isEmpty(value: Json) {
@@ -9,7 +10,7 @@ function isEmpty(value: Json) {
 
 function validateString(value: string, property: JsonSchemaProperty): string | undefined {
     if (!value) return undefined;
-    switch (property.format) {
+    switch (parseFormat(property.format).baseFormat) {
         case 'email':
             return value.match(/^[^\s@]+@[^\s@]+\.[^\s@]+$/) ? undefined : 'Invalid email format';
         case 'uri':
@@ -24,7 +25,7 @@ function validateNumber(value: Json): string | undefined {
 }
 
 export function validatePropertyValue(value: Json, property: JsonSchemaProperty, isRequired: boolean): string | undefined {
-    if (isRequired && isEmpty(value)) {
+    if (isRequired && isEmpty(value) && !parseFormat(property.format).nullable) {
         return 'This field is required';
     }
     if (property.type === 'string' && typeof value === 'string') {

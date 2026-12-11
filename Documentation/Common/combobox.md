@@ -27,6 +27,26 @@ const [customerId, setCustomerId] = useState<string | null>(null);
 
 `value` is the selected option's `key` or `null`. Selecting writes the option's label into the input; clearing the text and leaving the field clears the selection. A `value` set from outside shows its label; options that arrive after mount with a key already chosen show its label too, unless the user is typing at that moment.
 
+## Free-text entry
+
+Use `allowFreeText` when users may enter values that aren't in the list. For example:
+
+```tsx
+const [skill, setSkill] = useState<string | null>(null);
+
+<ComboBox
+    aria-label='Skill'
+    allowFreeText
+    options={[{ key: 'alchemy', label: 'Alchemy' }, { key: 'mining', label: 'Mining' }]}
+    value={skill}
+    onChange={setSkill}
+/>
+```
+
+Typing `Tailoring` and leaving the field or pressing Enter commits the string `'Tailoring'` and leaves it visible. Selecting a highlighted option with Enter still commits its key. Without a highlighted option, an exact, case-sensitive match to an enabled option's label commits that option's key; empty text commits `null`. Escape closes the list and restores the last committed value without committing the draft. Without `allowFreeText`, unlisted text is discarded.
+
+The same `string | null` contract applies in both modes. A `value` matching an option key displays that option's label; otherwise, in free-text mode the `value` itself is displayed. When `name` is provided, the native form submits the committed key or free text, not the draft. If you also control `inputValue`, update it from `onInputChange` and keep it in sync with any external changes to `value`.
+
 ## Filtering and searching
 
 | `filter`     | Behavior                                                                  |
@@ -55,7 +75,8 @@ The input carries `role="combobox"` with `aria-expanded`, `aria-controls` and `a
 | Prop                                             | Type                                      | Default       | Behavior                                                         |
 | ------------------------------------------------ | ----------------------------------------- | ------------- | ---------------------------------------------------------------- |
 | `options`                                        | `ComboBoxOption[]`                        | Required      | `key`, `label`, optional `description` and `disabled`.           |
-| `value` / `onChange`                             | `string \| null`, `(key) => void`         | Required      | Controlled selected key.                                         |
+| `value` / `onChange`                             | `string \| null`, `(value) => void`       | Required      | Controlled option key, or committed text with `allowFreeText`.   |
+| `allowFreeText`                                  | `boolean`                                 | `false`       | Commits typed text on blur or Enter.                            |
 | `inputValue` / `onInputChange`                   | `string`, `(text) => void`                | Internal      | Controlled or observed input text.                               |
 | `filter`                                         | `'contains' \| 'startsWith' \| 'none'`    | `contains`    | How typed text narrows `options`.                                |
 | `openOnFocus`                                    | `boolean`                                 | `false`       | Opens the list on focus.                                         |
@@ -66,7 +87,7 @@ The input carries `role="combobox"` with `aria-expanded`, `aria-controls` and `a
 | `optionLayout`                                   | `'inline' \| 'stacked'`                   | `inline`      | Description beside or under the label.                           |
 | `placeholder`                                    | `string`                                  | —             | Empty edit hint.                                                 |
 | `disabled` / `readOnly` / `invalid` / `required` | `boolean`                                 | `false`       | Semantic and visual state.                                       |
-| `id` / `name`                                    | `string`                                  | Generated / — | Label association and native form field name (the selected key). |
+| `id` / `name`                                    | `string`                                  | Generated / — | Label association and native form field name for the committed value. |
 | `description` / `errorMessage`                   | `ReactNode`                               | —             | Associated help and invalid-state content.                       |
 | `pt`                                             | `ComboBoxParts`                           | —             | Part classes, styles, titles and data attributes.                |
 

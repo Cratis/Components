@@ -5,6 +5,7 @@ import { Dropdown } from '../Dropdown/Dropdown';
 import { TypeFormat } from '../types/TypeFormat';
 import { JsonSchemaProperty } from '../types/JsonSchema';
 import type { SchemaEditorLabels } from './SchemaEditor';
+import { parseFormat, withNullableMarker } from '../Common/nullableFormat';
 import { buildTypeOptions } from './typeOptions';
 import { resolveTypeChange } from './resolveTypeChange';
 import { ReadOnlyContainerType } from './ReadOnlyTypeCell';
@@ -43,14 +44,16 @@ export const TypeCell = ({
     labels,
 }: TypeCellProps) => {
     const allTypeOptions = buildTypeOptions(typeFormats);
-    const currentValue = rowData.format || rowData.type || 'string';
+    const { baseFormat, nullable } = parseFormat(rowData.format);
+    const currentValue = baseFormat || rowData.type || 'string';
+    const displayValue = nullable ? `${currentValue}?` : currentValue;
 
     const handleTypeChange = (value: string, propertyName: string, isArrayItem: boolean = false) => {
         const change = resolveTypeChange(value, typeFormats, isArrayItem);
         if (change.kind === 'arrayItem') {
             onUpdateArrayItemType(propertyName, change.type);
         } else {
-            onUpdateProperty(propertyName, 'type', change.type, { format: change.format });
+            onUpdateProperty(propertyName, 'type', change.type, { format: withNullableMarker(change.format, nullable) });
         }
     };
 
@@ -58,7 +61,7 @@ export const TypeCell = ({
         if (rowData.type === 'array' || rowData.type === 'object') {
             return <ReadOnlyContainerType rowData={rowData} />;
         }
-        return currentValue;
+        return displayValue;
     }
 
     return (
