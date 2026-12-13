@@ -46,8 +46,8 @@ const copyValue = (value: unknown): unknown => {
  */
 export const createCommandDraft = <TCommand extends object>(command: TCommand): TCommand => {
     const prototype = Object.getPrototypeOf(command);
-    // Arc constructs commands without arguments. If construction fails, don't fake a class instance:
-    // private fields can't be detected reliably and its accessors may require them.
+    // Arc commands are constructed without arguments. There is deliberately no Object.create fallback:
+    // the accessors need the command's private fields.
     const draft = (prototype === Object.prototype || prototype === null
         ? Object.assign(Object.create(prototype), command)
         : new (prototype.constructor as new () => TCommand)()) as Record<string, unknown>;
