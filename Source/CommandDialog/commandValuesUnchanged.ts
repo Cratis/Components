@@ -40,12 +40,17 @@ const copyValue = (value: unknown): unknown => {
 };
 
 /**
- * A detached copy of the command values, keeping the command's prototype, so a transform can change
- * its argument freely. Arrays, plain objects and dates are deep-copied; every other value, such as a
- * class instance, is shared because a structural copy would lose its type.
+ * A detached copy of the command values so a transform can change its argument freely.
+ * Arrays, plain objects and dates are deep-copied; every other value, such as a class instance,
+ * is shared because a structural copy would lose its type.
  */
 export const createCommandDraft = <TCommand extends object>(command: TCommand): TCommand => {
-    const draft = Object.assign(Object.create(Object.getPrototypeOf(command)), command) as Record<string, unknown>;
+    const prototype = Object.getPrototypeOf(command);
+    // Arc commands are constructed without arguments. There is deliberately no Object.create fallback:
+    // the accessors need the command's private fields.
+    const draft = (prototype === Object.prototype || prototype === null
+        ? Object.assign(Object.create(prototype), command)
+        : new (prototype.constructor as new () => TCommand)()) as Record<string, unknown>;
     const names = (command as unknown as { propertyDescriptors?: { name: string }[] }).propertyDescriptors ?? [];
     for (const { name } of names) draft[name] = copyValue((command as Record<string, unknown>)[name]);
     return draft as TCommand;

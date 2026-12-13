@@ -38,7 +38,7 @@ describe('when the form values stay the same while an async transform is pending
     });
     afterEach(submission.unmount);
 
-    it('should write the transform result', () => { submission.setCommandValues.mock.calls[0][0].should.equal(transformed); });
+    it('should write only the transformed command values', () => { submission.setCommandValues.mock.calls[0][0].should.deep.equal({ name: 'Transformed' }); });
     it('should execute the command', () => { submission.execute.mock.calls.length.should.equal(1); });
 });
 

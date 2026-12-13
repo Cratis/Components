@@ -18,6 +18,14 @@ const executeCommand = <TResponse>(command: object) =>
         execute: () => Promise<ICommandResult<TResponse>>;
     }).execute();
 
+/** Arc only applies own properties; read transformed values through their accessors before writing. */
+const commandValuesForWrite = <TCommand extends object>(command: TCommand, transformed: TCommand): TCommand => {
+    const { propertyDescriptors } = command as { propertyDescriptors?: { name: string }[] };
+    if (!propertyDescriptors) return transformed;
+    const values = transformed as Record<string, unknown>;
+    return Object.fromEntries(propertyDescriptors.map(({ name }) => [name, values[name]])) as TCommand;
+};
+
 /**
  * Owns one submission from transform through execution, releasing busy before result callbacks.
  *
@@ -55,7 +63,7 @@ export const useCommandExecution = <TCommand extends object, TResponse>(
                 values = applied instanceof Promise ? await applied : applied;
                 // Arc writes a field into the command before it bumps the version, so both are checked.
                 if (latestVersion.current !== revision || !commandValuesUnchanged(commandInstance, valuesAtStart)) return undefined;
-                setCommandValues(values);
+                setCommandValues(commandValuesForWrite(commandInstance, values));
                 // The transform can set custom field errors; the form's check reads them live.
                 const failure = latestValidateRef.current?.() as ICommandResult<TResponse> | undefined;
                 if (failure) {
