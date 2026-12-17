@@ -9,12 +9,12 @@ const clips = (element: Element) => {
 };
 
 /**
- * The area an element can be seen in: the nearest scrolling or clipping ancestor's box, limited to the viewport.
+ * The area an element can be seen in: the intersection of every scrolling or clipping ancestor's box and the viewport.
  * @param element - The element to look from.
- * @returns A rectangle in viewport coordinates; the viewport when nothing clips the element.
+ * @returns A rectangle in viewport coordinates, empty when the clips do not overlap; the viewport when nothing clips the element.
  */
 export const clippingRectOf = (element: HTMLElement): AnchoredRect => {
-    const viewport = {
+    const visible = {
         left: 0,
         top: 0,
         right: document.documentElement.clientWidth || window.innerWidth,
@@ -23,12 +23,10 @@ export const clippingRectOf = (element: HTMLElement): AnchoredRect => {
     for (let ancestor = element.parentElement; ancestor && ancestor !== document.body && ancestor !== document.documentElement; ancestor = ancestor.parentElement) {
         if (!clips(ancestor)) continue;
         const box = ancestor.getBoundingClientRect();
-        return {
-            left: Math.max(viewport.left, box.left),
-            top: Math.max(viewport.top, box.top),
-            right: Math.min(viewport.right, box.right),
-            bottom: Math.min(viewport.bottom, box.bottom),
-        };
+        visible.left = Math.max(visible.left, box.left);
+        visible.top = Math.max(visible.top, box.top);
+        visible.right = Math.min(visible.right, box.right);
+        visible.bottom = Math.min(visible.bottom, box.bottom);
     }
-    return viewport;
+    return visible;
 };
