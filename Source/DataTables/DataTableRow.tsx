@@ -62,6 +62,7 @@ const rowCellContent = <TData,>({
         return (
             <input
                 type='checkbox'
+                data-datatable-row-selection=''
                 aria-label={resolvedSelectionAriaLabel}
                 checked={isRowSelected}
                 onClick={(event) => event.stopPropagation()}
@@ -73,6 +74,7 @@ const rowCellContent = <TData,>({
         return (
             <input
                 type='radio'
+                data-datatable-row-selection=''
                 name={selectionGroupName}
                 readOnly
                 tabIndex={-1}

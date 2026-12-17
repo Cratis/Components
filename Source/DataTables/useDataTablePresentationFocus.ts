@@ -4,7 +4,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 
 const rowSelector = '[data-datatable-row-key]';
-const selectionSelector = 'input[type="checkbox"], input[type="radio"]';
+const selectionSelector = 'input[data-datatable-row-selection]';
 interface PresentationFocus { element: HTMLElement; key?: string; selection: boolean }
 
 const rememberElement = (element: EventTarget | null, root: HTMLElement | null): PresentationFocus | undefined => {
@@ -19,12 +19,14 @@ const replacementTarget = (root: HTMLElement | null, outgoing: PresentationFocus
     const row = Array.from(root?.querySelectorAll<HTMLElement>(rowSelector) ?? [])
         .find(candidate => candidate.getAttribute('data-datatable-row-key') === outgoing.key);
     const selection = outgoing.selection ? row?.querySelector<HTMLElement>(selectionSelector) : undefined;
-    return selection ?? (row?.hasAttribute('tabindex') ? row : undefined) ?? root;
+    return { selection, fallback: (row?.hasAttribute('tabindex') ? row : undefined) ?? root };
 };
 const restoreRemovedFocus = (root: HTMLElement | null, outgoing?: PresentationFocus) => {
     if (!outgoing || outgoing.element.isConnected) return;
     if (document.activeElement !== document.body) return;
-    replacementTarget(root, outgoing)?.focus({ preventScroll: true });
+    const { selection, fallback } = replacementTarget(root, outgoing);
+    selection?.focus({ preventScroll: true });
+    if (document.activeElement === document.body) fallback?.focus({ preventScroll: true });
 };
 
 /** Transfers only focus lost when the outgoing presentation is removed. Never moves external focus. */
