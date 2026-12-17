@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FilterValue, HistogramBucket } from './types';
-import { buildHistogram } from './utils';
+import { buildHistogram, normalizeBucketCount } from './utils';
 import type { RenderedHistogramBucket } from './utils';
 import type { ChangeHandler } from '../types/ChangeHandler';
 import { useCratisComponentsConfig } from '../configuration/CratisComponentsContext';
@@ -261,7 +261,7 @@ export function RangeHistogramFilter(incoming: RangeHistogramFilterProps) {
         histogram: providedHistogram,
         min,
         max,
-        buckets = 20,
+        buckets: requestedBuckets,
         selectedRange,
         onChange,
         formatValue = defaultFormatValue,
@@ -269,6 +269,7 @@ export function RangeHistogramFilter(incoming: RangeHistogramFilterProps) {
         minimumAriaLabel,
         maximumAriaLabel,
     } = presented;
+    const buckets = normalizeBucketCount(requestedBuckets);
     const { messages } = useCratisComponentsConfig();
     const labels = messages?.filter;
     const resolvedItemsLabel = itemsLabel ?? labels?.items ?? 'items';
@@ -315,7 +316,7 @@ export function RangeHistogramFilter(incoming: RangeHistogramFilterProps) {
 
     const rangeSpan = max - min;
     const minimumGap = rangeSpan * 0.01;
-    const keyboardStep = rangeSpan / Math.max(1, buckets);
+    const keyboardStep = rangeSpan / buckets;
 
     const handleHandleKeyDown = (
         event: React.KeyboardEvent<HTMLDivElement>,
