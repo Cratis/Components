@@ -22,13 +22,25 @@ describe('when tabbing', () => {
     });
 
     it('should leave the toolbar forwards to the control after the host', async () => {
-        button('delete').focus();
+        await act(async () => button('delete').focus());
         await press(document.activeElement!, 'Tab');
         (document.activeElement === rendered.after()).should.equal(true);
     });
 
     it('should leave the toolbar backwards to the control before the host', async () => {
-        button('copy').focus();
+        await act(async () => button('copy').focus());
+        await press(document.activeElement!, 'Tab', { shiftKey: true });
+        (document.activeElement === rendered.before()).should.equal(true);
+    });
+
+    it('should leave forwards from a middle action to the control after the host', async () => {
+        await act(async () => button('pin').focus());
+        await press(document.activeElement!, 'Tab');
+        (document.activeElement === rendered.after()).should.equal(true);
+    });
+
+    it('should leave backwards from a middle action to the control before the host', async () => {
+        await act(async () => button('pin').focus());
         await press(document.activeElement!, 'Tab', { shiftKey: true });
         (document.activeElement === rendered.before()).should.equal(true);
     });
