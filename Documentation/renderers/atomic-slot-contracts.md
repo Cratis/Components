@@ -324,38 +324,45 @@ The adapter owns:
 - The header, title, subtitle and close button, rendered from the props and the `host` prop
 
 ```tsx
-import type { HTMLAttributes } from 'react';
+import { useEffect, useRef, type HTMLAttributes } from 'react';
 import type { CratisDialogSlotProps } from '@cratis/components/Dialogs';
 import type { CratisAtomicSlotMap } from '@cratis/components/renderer';
 
-const ExampleDialog = ({ title, pt, host }: CratisDialogSlotProps) => (
-    <dialog
-        {...(pt?.root as HTMLAttributes<HTMLDialogElement> | undefined)}
-        open
-        aria-labelledby={`${host.id}-title`}
-        data-cratis-part='root'
-        data-open
-        onCancel={(event) => {
-            event.preventDefault();
-            host.dismiss('escape');
-        }}
-    >
-        <h2 id={`${host.id}-title`} ref={host.titleRef} data-cratis-part='title'>
-            {title}
-        </h2>
-        <button
-            type='button'
-            aria-label={host.closeAriaLabel}
-            data-cratis-part='close'
-            onClick={() => host.dismiss('closeButton')}
+const ExampleDialog = ({ title, pt, host }: CratisDialogSlotProps) => {
+    const dialog = useRef<HTMLDialogElement>(null);
+    // Opening with `showModal()` makes the dialog modal, so Escape raises `cancel`.
+    useEffect(() => {
+        if (dialog.current && !dialog.current.open) dialog.current.showModal();
+    }, []);
+    return (
+        <dialog
+            ref={dialog}
+            {...(pt?.root as HTMLAttributes<HTMLDialogElement> | undefined)}
+            aria-labelledby={`${host.id}-title`}
+            data-cratis-part='root'
+            data-open
+            onCancel={(event) => {
+                event.preventDefault();
+                host.dismiss('escape');
+            }}
         >
-            {host.closeIcon}
-        </button>
-        {host.content}
-        {host.footer}
-        <div ref={host.registerOverlayContainer} />
-    </dialog>
-);
+            <h2 id={`${host.id}-title`} ref={host.titleRef} data-cratis-part='title'>
+                {title}
+            </h2>
+            <button
+                type='button'
+                aria-label={host.closeAriaLabel}
+                data-cratis-part='close'
+                onClick={() => host.dismiss('closeButton')}
+            >
+                {host.closeIcon}
+            </button>
+            {host.content}
+            {host.footer}
+            <div ref={host.registerOverlayContainer} />
+        </dialog>
+    );
+};
 
 export const atomicSlots = {
     'dialogs.dialog': { mode: 'atomic', fidelity: 'native', render: ExampleDialog },

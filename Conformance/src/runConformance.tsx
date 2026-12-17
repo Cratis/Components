@@ -48,6 +48,7 @@ import {
     rendersDialogRoot,
     stateAssociationsOf,
 } from './internal/nativeRoot.js';
+import { trackModalDialogs } from './internal/modalDialogs.js';
 import { createSlotProfiles } from './internal/slotProfiles.js';
 import type { SlotProfile } from './internal/SlotProfile.js';
 
@@ -1161,29 +1162,34 @@ export const runConformance = async (
     const document = options.document ?? globalThis.document;
     if (document) {
         checkNormalization(checks, document);
-        const evidence = new Map<string, Readonly<Record<string, unknown>>>();
-        const exercised = exercisedLibrary(rendererLibrary);
-        const profiles = createSlotProfiles(evidence).filter((profile) =>
-            exercised.slotIds.includes(profile.slotId),
-        );
-        for (const profile of profiles)
-            await checkSlot(checks, { library: exercised.library, options, document }, profile);
-        await checkLibraryProvider(checks, rendererLibrary, document, options);
-        checkServerRendering(checks, exercised.library, profiles, options.wrapper);
-        await checkHydration(
-            checks,
-            exercised.library,
-            profiles,
-            document,
-            options.wrapper,
-        );
-        await checkEnvironmentalEvidence(
-            checks,
-            document,
-            exercised.library,
-            profiles,
-            options.wrapper,
-        );
+        const restoreShowModal = trackModalDialogs(document);
+        try {
+            const evidence = new Map<string, Readonly<Record<string, unknown>>>();
+            const exercised = exercisedLibrary(rendererLibrary);
+            const profiles = createSlotProfiles(evidence).filter((profile) =>
+                exercised.slotIds.includes(profile.slotId),
+            );
+            for (const profile of profiles)
+                await checkSlot(checks, { library: exercised.library, options, document }, profile);
+            await checkLibraryProvider(checks, rendererLibrary, document, options);
+            checkServerRendering(checks, exercised.library, profiles, options.wrapper);
+            await checkHydration(
+                checks,
+                exercised.library,
+                profiles,
+                document,
+                options.wrapper,
+            );
+            await checkEnvironmentalEvidence(
+                checks,
+                document,
+                exercised.library,
+                profiles,
+                options.wrapper,
+            );
+        } finally {
+            restoreShowModal();
+        }
     } else {
         addCheck(
             checks,
