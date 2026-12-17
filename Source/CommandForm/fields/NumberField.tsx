@@ -54,9 +54,12 @@ const NumberFieldCore = ({
     step,
     invalid,
     pt,
-}: NumericInputProps) => (
+}: NumericInputProps) => {
+    // The field bridge's input marker is only for adapters; Core writes its own below.
+    const { 'data-cratis-part': _partMarker, ...root } = (pt?.root ?? {}) as InputHTMLAttributes<HTMLInputElement> & { 'data-cratis-part'?: string };
+    return (
     <input
-        {...pt?.root}
+        {...root}
         id={id}
         aria-label={ariaLabel}
         aria-describedby={ariaDescribedBy}
@@ -81,7 +84,8 @@ const NumberFieldCore = ({
         data-cratis-part='input'
         className={joinClassNames('cratis-field-input', 'cratis:w-full', pt?.root?.className)}
     />
-);
+    );
+};
 
 /** Frozen Core declaration resolved when no active renderer supplies `common.numberInput`. */
 const coreNumberInputDeclaration = Object.freeze({
@@ -138,7 +142,8 @@ export const NumberField = asCommandFormField<NumberFieldComponentProps>(
                 step={props.step}
                 invalid={props.invalid}
                 aria-invalid={props.invalid || undefined}
-                pt={{ root: props.pt?.input }}
+                // The slot's own part is `root`; the field names its native input `input` so that documented part survives an adapter.
+                pt={{ root: { ...props.pt?.input, 'data-cratis-part': 'input' } as InputHTMLAttributes<HTMLInputElement> }}
             />
             {accessibility.hiddenError}
         </div>
