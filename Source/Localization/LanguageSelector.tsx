@@ -60,12 +60,14 @@ const useSelectName = (
     return { selectRef, accessibleName: label ?? root?.['aria-label'] ?? fallback };
 };
 
+// The radio group's name is computed separately, so `aria-label` is not forwarded as-is.
 const globalAttributes = (root: LanguageSelectorParts['root']) => ({
     id: root?.id,
     style: root?.style,
     title: root?.title,
-    'aria-describedby': root?.['aria-describedby'],
-    'aria-labelledby': root?.['aria-labelledby'],
+    ...Object.fromEntries(
+        Object.entries(root ?? {}).filter(([name]) => name.startsWith('aria-') && name !== 'aria-label'),
+    ),
 });
 
 /** A keyboard-operable language selector. Without a provider or Arc locale state it requires controlled props. */

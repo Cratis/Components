@@ -164,6 +164,15 @@ function scaleProvidedBuckets(provided: HistogramBucket[]): RenderedHistogramBuc
     return provided.map((bucket) => ({ ...bucket, maxCount: providedMax }));
 }
 
+/** The bucket count used when none, or a non-finite one, is given. */
+export const defaultBucketCount = 20;
+
+/** Coerce a requested bucket count to a finite positive integer: fractions round down, anything below one becomes one. */
+export function normalizeBucketCount(requested: number | undefined): number {
+    if (requested === undefined || !Number.isFinite(requested)) return defaultBucketCount;
+    return Math.max(1, Math.floor(requested));
+}
+
 /** Evenly sized histogram buckets laid out from `min`. */
 interface BucketLayout {
     min: number;
@@ -202,8 +211,9 @@ export function buildHistogram(
     const range = max - min;
     if (range <= 0 || values.length === 0) return [];
 
-    const bucketSize = range / bucketCount;
-    const counts = countIntoBuckets(values, { min, bucketSize, bucketCount });
+    const count = normalizeBucketCount(bucketCount);
+    const bucketSize = range / count;
+    const counts = countIntoBuckets(values, { min, bucketSize, bucketCount: count });
 
     const maxCount = Math.max(...counts, 1);
 

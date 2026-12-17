@@ -41,6 +41,18 @@ describe('when placing', () => {
         toolbar()!.style.visibility.should.equal('hidden');
     });
 
+    it('should hide while only an outer clipping ancestor hides the host', async () => {
+        rendered = await renderToolbar({ clipBox: [0, 0, 1000, 1000], outerClipBox: [0, 0, 200, 150] });
+        toolbar()!.style.visibility.should.equal('hidden');
+    });
+
+    it('should show again when the outer clipping ancestor scrolls the host back into view', async () => {
+        rendered = await renderToolbar({ clipBox: [0, 0, 1000, 1000], outerClipBox: [0, 0, 200, 150] });
+        rendered.boxes.outerClip = [250, 150, 300, 200];
+        await act(async () => canvasTransformActivity.notify());
+        toolbar()!.style.visibility.should.equal('');
+    });
+
     it('should follow the host when the canvas pans', async () => {
         rendered = await renderToolbar();
         rendered.boxes.host = [400, 300, 100, 50];

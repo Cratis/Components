@@ -2,8 +2,12 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 import { useCallback, type FocusEvent, type KeyboardEvent, type RefObject } from 'react';
-import { tabbablesOf } from '../Anchoring/tabbables';
+import { tabbablesOf as focusablesOf } from '../Anchoring/tabbables';
 import { focusFirstFocusable } from '../Common/toolbarNavigationCandidates';
+
+/** The elements in sequential Tab order; roving `tabindex="-1"` actions are focusable but not Tab stops. */
+const tabbablesOf = (container: HTMLElement): HTMLElement[] =>
+    focusablesOf(container).filter(element => element.tabIndex >= 0);
 
 /**
  * Bridges Tab order between a portaled toolbar and the place in the page where it is rendered.
