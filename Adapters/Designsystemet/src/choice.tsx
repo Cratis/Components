@@ -229,6 +229,8 @@ const ChoiceLabel = ({
     );
 };
 
+type ComponentMarker = 'data-cratis-component' | 'data-cratis-component-id' | 'data-cratis-component-instance';
+
 const DesignsystemetChoice = ({
     kind,
     props,
@@ -254,8 +256,17 @@ const DesignsystemetChoice = ({
         onClick,
         'aria-invalid': _ariaInvalid,
         id: _id,
+        'data-cratis-component': component,
+        'data-cratis-component-id': componentId,
+        'data-cratis-component-instance': componentInstance,
         ...nativeProps
-    } = props;
+    } = props as ChoiceProps & Partial<Record<ComponentMarker, string>>;
+    // Picker identity belongs on the wrapper that encloses the label, not on the native input.
+    const marker = component === undefined ? {} : {
+        'data-cratis-component': component,
+        'data-cratis-component-id': componentId,
+        'data-cratis-component-instance': componentInstance,
+    };
     const {
         onClick: partOnClick,
         onChange: partOnChange,
@@ -276,6 +287,7 @@ const DesignsystemetChoice = ({
             className={classNames('cratis-designsystemet-choice', parts?.root?.className, className)}
             style={{ ...parts?.root?.style, ...style }}
             data-cratis-part='root'
+            {...marker}
             {...attributes}
         >
             <DsInput
