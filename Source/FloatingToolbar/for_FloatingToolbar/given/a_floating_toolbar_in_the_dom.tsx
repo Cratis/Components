@@ -1,7 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-import { act, useRef } from 'react';
+import { act, useRef, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { canvasTransformActivity } from '../../../Canvas/canvasTransformActivity';
 import { FloatingToolbar, type FloatingToolbarProps } from '../../FloatingToolbar';
@@ -28,6 +28,8 @@ type ToolbarOptions = Partial<FloatingToolbarProps> & {
     hostBox?: Box;
     /** Wraps the host in a clipping ancestor with this rectangle. */
     clipBox?: Box;
+    /** Wraps the clipping ancestor in a further clipping ancestor with this rectangle. Requires `clipBox`. */
+    outerClipBox?: Box;
     /** Renders the toolbar against a separate element placed at this rectangle instead of its host. */
     anchorBox?: Box;
 };
@@ -48,12 +50,17 @@ export const defaultActions = (pressed: string[]): FloatingToolbarAction[] => [
 
 const eventTypes = ['pointerdown', 'mousedown', 'click', 'dblclick', 'keydown'];
 
+const clipStyle = { overflowX: 'hidden', overflowY: 'hidden' } as const;
+const clipped = (inner: ReactNode, outerClipBox: Box | undefined) =>
+    outerClipBox ? <div data-testid='outer-clip' style={clipStyle}>{inner}</div> : inner;
+
 const Host = ({ options, pressed, received, boxes }: { options: ToolbarOptions; pressed: string[]; received: string[]; boxes: Boxes }) => {
-    const { hostBox, clipBox, anchorBox, ...props } = options;
+    const { hostBox, clipBox, outerClipBox, anchorBox, ...props } = options;
     // A host box set by an option wins; otherwise the box a spec moved the host to is kept across renders.
     if (hostBox) boxes.host = hostBox;
     else if (boxes.host[2] === 0) boxes.host = [300, 200, 100, 50];
     boxes.clip = clipBox;
+    boxes.outerClip = outerClipBox;
     boxes.anchor = anchorBox;
     const anchorRef = useRef<HTMLDivElement | null>(null);
     const item = (
@@ -71,14 +78,14 @@ const Host = ({ options, pressed, received, boxes }: { options: ToolbarOptions; 
             onKeyDown={event => received.push(`react:keydown:${event.key}`)}
         >
             <button type='button' data-testid='before'>Before</button>
-            {clipBox ? <div data-testid='clip' style={{ overflowX: 'hidden', overflowY: 'hidden' }}>{item}</div> : item}
+            {clipBox ? clipped(<div data-testid='clip' style={clipStyle}>{item}</div>, outerClipBox) : item}
             {anchorBox && <div ref={anchorRef} data-testid='anchor' />}
             <button type='button' data-testid='after'>After</button>
         </div>
     );
 };
 
-interface Boxes { host: Box; clip?: Box; anchor?: Box }
+interface Boxes { host: Box; clip?: Box; outerClip?: Box; anchor?: Box }
 
 let removeListeners: (() => void) | undefined;
 let restoreLayout: (() => void) | undefined;
@@ -89,6 +96,7 @@ const mockLayout = (boxes: Boxes) => {
         const testId = this.getAttribute('data-testid');
         if (testId === 'host') return rectOf(boxes.host);
         if (testId === 'clip' && boxes.clip) return rectOf(boxes.clip);
+        if (testId === 'outer-clip' && boxes.outerClip) return rectOf(boxes.outerClip);
         if (testId === 'anchor' && boxes.anchor) return rectOf(boxes.anchor);
         if (this.getAttribute('data-cratis-component') === 'FloatingToolbar') return rectOf(toolbarSize);
         return original.call(this);
