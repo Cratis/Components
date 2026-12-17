@@ -36,6 +36,7 @@ const CardSelection = <TData extends object>(props: DataTableRowProps<TData>) =>
     return <input type={multiple ? 'checkbox' : 'radio'} name={multiple ? undefined : selectionGroupName}
         aria-label={resolvedSelectionAriaLabel} checked={multiple ? isRowSelected : isSelected}
         readOnly={!multiple} tabIndex={multiple ? undefined : -1}
+        data-datatable-row-selection=''
         data-cratis-card-selection={multiple ? undefined : 'single'}
         onChange={multiple ? onToggleSelection : undefined} />;
 };

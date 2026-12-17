@@ -76,7 +76,7 @@ export const MuiNumberInputSlot = forwardRef<HTMLInputElement, NumericInputProps
             onChange: createChangeHandler(root, onChange),
             className: joinClassNames('cratis-mui-text-input', root?.className, className),
             style: { ...root?.style, ...style },
-            'data-cratis-part': 'root',
+            'data-cratis-part': (root as DataAttributes | undefined)?.['data-cratis-part'] ?? 'root',
             ...stateAttributes(state),
         };
         return (
