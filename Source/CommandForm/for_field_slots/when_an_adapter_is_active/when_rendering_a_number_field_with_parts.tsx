@@ -57,6 +57,8 @@ describe('when rendering an invalid number field with input parts under an adapt
         props.pt.root.className.should.equal('i'));
     it('should hand the disabled and read-only state through the part', () =>
         [props.pt.root.disabled, props.pt.root.readOnly].should.deep.equal([true, true]));
+    it('should keep the documented input part marker on the slot root part', () =>
+        (props.pt.root as unknown as Record<string, string>)['data-cratis-part'].should.equal('input'));
     it('should flag the slot invalid', () => props.invalid.should.equal(true));
     it('should use the part id', () => props.id.should.equal('num-id'));
     it('should describe the control with the hint and the error', () =>
