@@ -123,7 +123,7 @@ export const DesignsystemetTooltipSlot = ({ content, position = 'top', disabled 
     const trigger = cloneElement(children as ReactElement<TriggerProps>, {
         className: classNames('cratis-tooltip-trigger', triggerProps.className, className),
         'data-cratis-part': triggerProps['data-cratis-part'] ?? 'trigger',
-        'aria-describedby': shown ? popupId : triggerProps['aria-describedby'],
+        'aria-describedby': (shown ? [triggerProps['aria-describedby'], popupId].filter(Boolean).join(' ') : triggerProps['aria-describedby']) || undefined,
         ref: (element: HTMLElement | null) => {
             setTriggerElement(element);
             assignRef(triggerProps.ref, element);
