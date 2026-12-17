@@ -58,6 +58,19 @@ describe('when rendering the Designsystemet tooltip', () => {
         expect(trigger().getAttribute('aria-describedby')).to.equal(popup()?.id);
     });
 
+    it('should keep the trigger\'s existing description while the popup is open and restore it on close', async () => {
+        await render({
+            children: createElement('button', { type: 'button', 'aria-describedby': 'help-one help-two' }, 'Save'),
+        });
+        expect(trigger().getAttribute('aria-describedby')).to.equal('help-one help-two');
+
+        await act(async () => trigger().focus());
+        expect(trigger().getAttribute('aria-describedby')).to.equal(`help-one help-two ${popup()?.id}`);
+
+        await act(async () => trigger().blur());
+        expect(trigger().getAttribute('aria-describedby')).to.equal('help-one help-two');
+    });
+
     it('should open on hover and close on mouse leave, blur and Escape', async () => {
         await render({});
         const mouse = (type: string) => trigger().dispatchEvent(new MouseEvent(type, { bubbles: true }));
