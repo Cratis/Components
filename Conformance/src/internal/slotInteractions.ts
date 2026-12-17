@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+import { isModalDialog } from './modalDialogs.js';
 import type { SlotInteraction, SlotInteractionResult } from './SlotProfile.js';
 
 type Evidence = Map<string, Readonly<Record<string, unknown>>>;
@@ -75,7 +76,8 @@ const dialogInteraction =
         const target = (root?.contains(document.activeElement) ? document.activeElement : root) ?? container;
         press(target, 'Escape');
         await pause(0);
-        if (callbackCount(evidence, 'dialogs.dialog') === 0) {
+        // Escape only raises `cancel` on a modal dialog, so a nonmodal one gets no synthetic `cancel`.
+        if (callbackCount(evidence, 'dialogs.dialog') === 0 && isModalDialog(root)) {
             root?.dispatchEvent(new Event('cancel', { cancelable: true }));
             await pause(0);
         }
