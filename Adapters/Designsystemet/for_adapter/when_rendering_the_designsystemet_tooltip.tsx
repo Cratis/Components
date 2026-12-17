@@ -60,7 +60,7 @@ describe('when rendering the Designsystemet tooltip', () => {
 
     it('should keep the trigger\'s existing description while the popup is open and restore it on close', async () => {
         await render({
-            children: createElement('button', { type: 'button', 'aria-describedby': 'help-one help-two' }, 'Save'),
+            children: createElement('button', { type: 'button', 'aria-describedby': 'help-one help-two' }, 'Save') as TooltipProps['children'],
         });
         expect(trigger().getAttribute('aria-describedby')).to.equal('help-one help-two');
 
