@@ -180,6 +180,24 @@ describe('when choosing a language', () => {
         expect(group.getAttribute('aria-label')).to.equal('Select language');
     });
 
+    for (const variant of variants) {
+        it(`should forward root aria relationships in the ${variant} variant and keep its name`, async () => {
+            await mount(
+                <LanguageSelector
+                    variant={variant}
+                    value='en'
+                    options={['en', 'fr']}
+                    onChange={() => undefined}
+                    pt={{ root: { 'aria-controls': 'results', 'aria-describedby': 'hint', 'aria-label': 'Site language' } }}
+                />,
+            );
+            const control = container.querySelector(variant === 'segmented' ? '[role=radiogroup]' : 'select') as HTMLElement;
+            expect(control.getAttribute('aria-controls')).to.equal('results');
+            expect(control.getAttribute('aria-describedby')).to.equal('hint');
+            expect(control.getAttribute('aria-label')).to.equal('Site language');
+        });
+    }
+
     describe('without platform text direction', () => {
         const original = Object.getOwnPropertyDescriptors(Intl.Locale.prototype);
         beforeEach(() => {
