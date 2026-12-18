@@ -37,6 +37,12 @@ export interface DialogFlight {
      * @returns The reservation, or `undefined` while the opposite kind holds the dialog.
      */
     begin(kind: DialogFlightKind): DialogReservation | undefined;
+
+    /**
+     * Captures the opening that is current now, without reserving anything.
+     * @returns A check that is false once that opening has ended.
+     */
+    snapshot(): () => boolean;
 }
 
 /**
@@ -137,14 +143,21 @@ export const useDialogFlight = (visible: boolean | undefined = true, shared = fa
     const latestContext = useRef(context);
     latestContext.current = context;
 
-    return useMemo<DialogFlight>(() => ({
-        begin: (kind) => {
+    return useMemo<DialogFlight>(() => {
+        const capture = () => {
             const taken = tracker.opening;
             const token = latestContext.current?.opening;
             const current = () => token !== undefined
                 ? (latestContext.current?.opening ?? token).isOpen !== false
                 : tracker.opening === taken;
-            return reserve(taken, kind, current, (result) => latestContext.current?.closeDialog?.(result));
-        },
-    }), [tracker]);
+            return { taken, current };
+        };
+        return {
+            begin: (kind) => {
+                const { taken, current } = capture();
+                return reserve(taken, kind, current, (result) => latestContext.current?.closeDialog?.(result));
+            },
+            snapshot: () => capture().current,
+        };
+    }, [tracker]);
 };
