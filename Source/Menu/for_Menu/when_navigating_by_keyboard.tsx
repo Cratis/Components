@@ -3,7 +3,9 @@
 
 // @vitest-environment jsdom
 
-import { items, openMenu, panel, press, renderMenu, unmount, type MenuInTheDom } from './given/a_menu_in_the_dom';
+import { Menu } from '../Menu';
+import { MenuItem } from '../MenuItem';
+import { click, items, openMenu, panel, press, renderMenu, unmount, type MenuInTheDom } from './given/a_menu_in_the_dom';
 
 // The default menu holds First, a disabled item, Second and Third, so three items are navigable.
 describe('when navigating by keyboard', () => {
@@ -74,5 +76,48 @@ describe('when navigating a menu holding a form', () => {
         const input = panel()!.querySelector('input')!;
         await press(input, 'Tab', { shiftKey: true });
         (document.activeElement === panel()!.querySelector('button')).should.equal(true);
+    });
+});
+
+describe('when navigating a nested menu', () => {
+    let menu: MenuInTheDom;
+    const focusedLabel = () => document.activeElement?.textContent;
+    const panels = () => Array.from(document.body.querySelectorAll('[data-cratis-component="Menu"]'));
+
+    beforeEach(async () => {
+        menu = await renderMenu({
+            children: () => (
+                <>
+                    <MenuItem onSelect={() => undefined}>Parent first</MenuItem>
+                    <Menu
+                        label='Child'
+                        trigger={(props) => <button type='button' {...props}>More</button>}
+                    >
+                        {() => (
+                            <>
+                                <MenuItem onSelect={() => undefined}>Child first</MenuItem>
+                                <MenuItem onSelect={() => undefined}>Child second</MenuItem>
+                            </>
+                        )}
+                    </Menu>
+                </>
+            ),
+        });
+        await openMenu(menu);
+        await click(document.body.querySelector<HTMLButtonElement>('button[aria-haspopup]:not([data-testid])')!);
+    });
+
+    afterEach(async () => unmount(menu));
+
+    it('should open the child with focus on its first item', () => focusedLabel()!.should.equal('Child first'));
+
+    it('should move between child items without focus going to the parent', async () => {
+        await press(document.activeElement!, 'ArrowDown');
+        focusedLabel()!.should.equal('Child second');
+    });
+
+    it('should close only the child on Tab', async () => {
+        await press(document.activeElement!, 'Tab');
+        panels().length.should.equal(1);
     });
 });

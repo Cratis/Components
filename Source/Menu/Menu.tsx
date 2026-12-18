@@ -141,7 +141,8 @@ export const Menu = (incoming: MenuProps) => {
 
     const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
         const panel = panelRef.current;
-        if (!panel) return;
+        // A nested menu's panel is portaled out of this one, but its events still bubble through the React tree.
+        if (!panel || !panel.contains(event.target as Node)) return;
         if (event.key === 'Escape') {
             event.preventDefault();
             event.stopPropagation();
