@@ -20,6 +20,8 @@ The built-in editor offers six types:
 
 The editor does not offer `null`, boolean schemas, or type unions such as `type: ['string', 'null']`.
 
+In the table layout, a `format` ending in `?`, such as `guid?`, marks the property as nullable. The type column and the format dropdown use the base format (`guid?` shows as `guid?` and selects `guid`), and changing the type or format keeps the trailing `?`.
+
 ## Built-in formats
 
 The default `TypeFormat` catalog is exported as `DEFAULT_TYPE_FORMATS` from `@cratis/components/types` and contains:
