@@ -88,6 +88,9 @@ installs, and `pixi.js` `^8.20.0` is an optional peer needed only by `Canvas` an
 The package does not depend on PrimeReact; the optional MUI and PrimeReact renderer adapters are
 separate packages.
 
+The next major version makes `reflect-metadata` an optional peer; until then it stays required.
+See [Prepare for Components 5](Documentation/Migration/4-to-5.md).
+
 Import `reflect-metadata` once at the application entry point, and the semantic tokens and the
 component structure from your CSS entry file. The baseline theme is optional. Mount Components'
 provider inside Arc's `<Arc>` provider, which supplies the command and query runtime the generated
