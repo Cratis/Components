@@ -97,6 +97,8 @@ Authorization takes precedence over failure, and failure takes precedence over l
 
 DataTableForQuery requests 20 rows per page. The page size is fixed; there is no prop to change it. The paginator appears below the rows only when the server reports more than one page, and each page change runs the query again for that page.
 
+When a refreshed or narrowed result no longer reaches the current page, the table requests the last page that has rows and shows a loading row meanwhile, instead of an empty table with no paginator.
+
 ## Sorting
 
 `sortable` on a `Column` sorts the rows of the loaded page in the browser. The first click sorts ascending, the next descending, and so on; there is no way back to the unsorted order. The sort is not sent to the server, so it does not order the complete result set across pages. To sort the complete result, set `serverQuery`; see [Server mode](#server-mode).

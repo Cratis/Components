@@ -110,7 +110,7 @@ also available for the trigger button's accessible name. Configure a product's c
 rather than repeating `filterLabels` on every filterable `Column`; use `filterLabels` for a column that genuinely
 needs different wording than the rest of the application.
 
-For a column whose values come from a known set, such as a status or a kind, pass `filterOptions`. The filter then offers those values in a dropdown instead of asking the user to type one, and offers only the Equals and Not equals match modes. Each option's `value` is written into the filter constraint, so use the stored value, not the displayed text. `filterOptions` takes precedence over `filterElement`.
+For a column whose values come from a known set, such as a status or a kind, pass `filterOptions`. The filter then offers those values in a dropdown instead of asking the user to type one, and offers only the Equals and Not equals match modes, with Equals as the default so a filter does not match values that merely contain the chosen one. Each option's `value` is written into the filter constraint, so use the stored value, not the displayed text. `filterOptions` takes precedence over `filterElement`.
 
 ```tsx
 <Column

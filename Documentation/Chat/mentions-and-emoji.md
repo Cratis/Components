@@ -43,7 +43,7 @@ onSendMessage={(topicId, body, mentions) => {
 }}
 ```
 
-Mentions are extracted from the final text, so a mention that was picked but edited away does not count. Store the reported mentions with the message and return them on `ChatMessage.mentions`. The conversation uses those identities to highlight mentions without looking up candidates again.
+Mentions are extracted from the final text, so a mention that was picked but edited away does not count. A mention picked from the suggestions is reported as the candidate that was picked, even when another candidate has the same name. A name typed by hand that matches several candidates is left out rather than guessed. Store the reported mentions with the message and return them on `ChatMessage.mentions`. The conversation uses those identities to highlight mentions without looking up candidates again.
 
 ## How mentions render
 
@@ -53,7 +53,7 @@ Each known mention in a body renders as its own element, marked with the kind of
 <span class="cratis-chat-message__mention" data-kind="agent">@Review Agent</span>
 ```
 
-Both kinds use the theme's highlight text and background colors; agents also have a dotted underline. Use the class and `data-kind` attribute to adjust their appearance in your CSS.
+Both kinds use the theme's highlight text and background colors; agents also have a dotted underline. A name shared by a person and an agent among the message's mentions renders without `data-kind`, because a saved mention does not record which occurrence it is. Use the class and `data-kind` attribute to adjust their appearance in your CSS.
 
 If your application needs to process mentions outside the conversation, `findMentionRanges`, `extractMentions`, and `mentionSegments` are exported helpers. Each accepts candidates with a `name` property.
 
