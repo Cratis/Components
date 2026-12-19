@@ -7,7 +7,7 @@ description: DataTableForObservableQuery in Cratis Components displays live Arc 
 
 ## Purpose
 
-DataTableForObservableQuery subscribes to an `IObservableQueryFor` query with server-side paging and re-renders the current page whenever the server pushes a new result. Its props are the same as [DataTableForQuery](data-table-for-query.md).
+DataTableForObservableQuery subscribes to an `IObservableQueryFor` query with server-side paging and re-renders the current page whenever the server pushes a new result. Its props are the same as [DataTableForQuery](data-table-for-query.md). When a pushed result no longer reaches the current page, the table moves to the last page that has rows.
 
 ## Key Features
 

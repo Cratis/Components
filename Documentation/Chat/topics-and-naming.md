@@ -36,7 +36,7 @@ The list shows the most recently active topics first, using `lastActivity` or fa
 
 ## Starting a topic
 
-Create the topic in `onStartTopic` and return its id, directly or through a promise, to open the conversation. Return `undefined` to leave selection unchanged. Your application must also include the created topic in `topics`; returning its id does not add it to the array.
+Create the topic in `onStartTopic` and return its id, directly or through a promise, to open the conversation. Return `undefined` to leave selection unchanged. If the promise settles after someone has opened another topic, the new topic is not opened and the selection stays where it is. A draft stays with the topic it was written in. Your application must also include the created topic in `topics`; returning its id does not add it to the array.
 
 ```tsx
 import { Guid } from '@cratis/fundamentals';
