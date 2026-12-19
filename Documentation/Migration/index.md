@@ -10,6 +10,7 @@ Upgrade Cratis Components by choosing the guide for your installed major version
 | Components 3.x → 4.x | [3.x → 4.0](3-to-4.md): subpath imports, provider configuration, styling parts, and migration tooling |
 | Components 2.x → 4.x | [Migrate directly from Components 2](3-to-4.md#migrate-directly-from-components-2): keep direct PrimeReact 10 controls while replacing Components |
 | Components 2.x → 3.x | [2.x → 3.0](2-to-3.md): the historical PrimeReact 11 dependency, styling, and licensing boundary |
+| Components 4.x → 5.x (upcoming, not released) | [4.x → 5.0](4-to-5.md): `reflect-metadata` becomes an optional peer; what to prepare now |
 
 Before changing packages, preserve a working copy of the application's source, package manifest, and lockfile together. Run its existing checks to establish a baseline. Each guide identifies where to stop and verify the next change; return to the preceding checkpoint if you cannot resolve a failure before continuing.
 
