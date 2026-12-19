@@ -201,6 +201,8 @@ Unauthorized takes precedence over failure, which takes precedence over loading.
 - `defaultFilters`: Initial filter state, a `DataTableFilterMeta` (a `{ value, matchMode }` constraint per field)
 - `serverQuery`: Opts the table into server mode, where the server sorts, filters, and searches the complete result before paging. See [Filtering scope](#filtering-scope).
 - `clientFiltering`: Deprecated compatibility prop; accepted but ignored. Without `serverQuery`, filtering is always scoped to the loaded query page
+- `rowClassName`: Returns an extra class name for a row from its data; the card of that row gets the same class in the mobile card layout
+- `mobileLayout` / `mobileBreakpoint`: Show labeled cards below the viewport breakpoint, as on the [query tables](../DataTables/index.md#mobile-cards)
 - `tablePt` / `tableClassName`: Stable table-part attributes and root class
 - `paginatorPt` / `paginatorClassName`: Stable paginator-part attributes and root class
 - `paginatorAriaLabels`: Localized labels for the paginator navigation and controls

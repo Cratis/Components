@@ -120,6 +120,11 @@ export interface DataTableForQueryProps<
     defaultFilters?: DataTableFilterMeta;
 
     /**
+     * Returns an extra CSS class name for a row (or its card in the mobile card layout) from the row's data.
+     */
+    rowClassName?: (rowData: TDataType) => string;
+
+    /**
      * @deprecated Filtering is always applied to the currently loaded page.
      * This compatibility prop no longer toggles behavior and does not change
      * server-reported pagination totals. Retained for source compatibility only.
@@ -290,6 +295,7 @@ export const DataTableForQuery = <
                     globalSearchPlaceholder={props.globalSearchPlaceholder}
                     globalSearchAriaLabel={props.globalSearchAriaLabel}
                     defaultFilters={props.defaultFilters}
+                    rowClassName={props.rowClassName}
                     onGlobalFilterChange={props.onGlobalFilterChange}
                     {...server.tableProps({ setSorting, setPage })}
                     scrollable
