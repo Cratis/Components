@@ -38,7 +38,7 @@ Work through these causes in order:
 
 ## Commands or queries do not reach the backend
 
-Components executes commands and runs queries through the generated proxies, which read their runtime configuration from Arc's `<Arc>` provider (`@cratis/arc.react`). `CratisComponentsProvider` supplies only UI configuration and does not replace it. Check that `<Arc>` wraps the application, that its `origin`, `basePath`, and `apiBasePath` settings match your host, and that the development server forwards the proxy routes (for example `/api` and `/.cratis`) to the backend. Then watch the browser's network panel for the command or query route. See [Getting started](getting-started.mdx#install-and-wire-it-up) and the [Arc frontend guide](/arc/frontend/).
+Components executes commands and runs queries through the generated proxies, which read their runtime configuration from Arc's `<Arc>` provider (`@cratis/arc.react`). `CratisComponentsProvider` supplies only UI configuration and does not replace it. Check that `<Arc>` wraps the application, that its `origin` and `apiBasePath` settings match your host, and that the development server forwards the proxy routes (for example `/api` and `/.cratis`) to the backend. Then watch the browser's network panel for the command or query route. See [Getting started](getting-started.mdx#install-and-wire-it-up) and the [Arc frontend guide](/arc/frontend/).
 
 ## Components render without styles
 

@@ -181,7 +181,7 @@ React Aria is an implementation dependency. Public props, parts, CSS variables, 
 
 ## Localize Components labels
 
-React Aria supplies its own locale data. To translate Components labels, opt into the [English and Norwegian Bokmål packs](/components/localization/) with `messagePacks="builtin"`, or use `ArcComponentsProvider` to follow Arc’s language. You can also supply individual Components labels without enabling a pack:
+React Aria supplies its own locale data. English is built in. To translate Components labels, supply a catalog with `value.catalog`, or use `ArcComponentsProvider` to follow Arc’s language; see [Localization](/components/localization/). The `messagePacks="builtin"` prop is deprecated. You can also supply individual Components labels without a catalog:
 
 ```tsx
 <CratisComponentsProvider
