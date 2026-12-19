@@ -161,7 +161,7 @@ const handleVersionChange = (index: number) => {
 />
 ```
 
-Timeline dates and times are formatted with the locale from the nearest React Aria `I18nProvider`, or the browser default. Event timestamps use `toLocaleString()` without a locale argument, and property names in `Properties` are derived from the keys (`newPrice` becomes "New Price"); neither is covered by `labels`.
+Timeline dates and times use the `formatLocale` (falling back to `locale`) of [CratisComponentsProvider](../Common/cratis-components-provider.md), or else the locale from the nearest React Aria `I18nProvider`. Event timestamps and `Date` values in `Properties` use the provider's `formatLocale` or `locale` when set, or else the browser default. Property names in `Properties` are derived from the keys (`newPrice` becomes "New Price") and are not covered by `labels`.
 
 ## Use Cases
 
