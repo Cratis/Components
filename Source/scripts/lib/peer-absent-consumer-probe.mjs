@@ -11,7 +11,7 @@
  * previews that: reflect-metadata must not be installed anywhere in the consumer's graph, and the
  * same imports and server render must still work.
  */
-import { lstatSync, readdirSync } from 'node:fs';
+import { readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -33,31 +33,38 @@ const resolveModuleIfPresent = (specifier) => {
     }
 };
 
-// Finds an installed reflect-metadata in npm/pnpm node_modules trees, including nested and
-// pnpm-store installs. Yarn Plug'n'Play has no node_modules; resolution covers it instead.
+// Finds an installed reflect-metadata anywhere under the consumer's node_modules, including nested,
+// pnpm-store, linked and aliased installs (`"alias": "npm:reflect-metadata@..."`): every directory is
+// matched by the name in its package.json, not by its folder name. Linked directories are followed
+// once, by real path. Only paths that vanish or are not directories are skipped; any other read
+// error fails the probe rather than passing it. Yarn Plug'n'Play has no node_modules; resolution
+// covers it instead.
+const isMissing = (error) => error?.code === 'ENOENT' || error?.code === 'ENOTDIR';
+const readPackageName = (directory) => {
+    try {
+        return JSON.parse(readFileSync(path.join(directory, 'package.json'), 'utf8')).name;
+    } catch (error) {
+        if (isMissing(error) || error instanceof SyntaxError) return undefined;
+        throw error;
+    }
+};
 const findInstalledReflectMetadata = (directory, seen = new Set()) => {
-    const modules = path.join(directory, 'node_modules');
+    let real;
     let entries;
     try {
-        entries = readdirSync(modules);
-    } catch {
-        return undefined;
+        real = realpathSync(directory);
+        if (seen.has(real)) return undefined;
+        seen.add(real);
+        entries = readdirSync(real, { withFileTypes: true });
+    } catch (error) {
+        if (isMissing(error)) return undefined;
+        throw error;
     }
-    if (seen.has(modules)) return undefined;
-    seen.add(modules);
+    if (readPackageName(real) === 'reflect-metadata') return directory;
     for (const entry of entries) {
-        const location = path.join(modules, entry);
-        if (entry === 'reflect-metadata' || entry.startsWith('reflect-metadata@')) return location;
-        if (lstatSync(location).isSymbolicLink()) continue;
-        const children = entry === '.pnpm' || entry.startsWith('@')
-            ? readdirSync(location).map((child) => path.join(location, child))
-            : [location];
-        for (const child of children) {
-            if (path.basename(child).startsWith('reflect-metadata@')) return child;
-            if (lstatSync(child).isSymbolicLink()) continue;
-            const found = findInstalledReflectMetadata(child, seen);
-            if (found) return found;
-        }
+        if (!entry.isDirectory() && !entry.isSymbolicLink()) continue;
+        const found = findInstalledReflectMetadata(path.join(directory, entry.name), seen);
+        if (found) return found;
     }
     return undefined;
 };
@@ -81,7 +88,7 @@ if (expectReflectMetadata === 'present') {
             throw new Error(`reflect-metadata must not be installed, but it resolves from ${owner}.`);
         }
     }
-    const installed = findInstalledReflectMetadata(consumer);
+    const installed = findInstalledReflectMetadata(path.join(consumer, 'node_modules'));
     if (installed) throw new Error(`reflect-metadata must not be installed, but it is at ${installed}.`);
     console.log('reflect-metadata is not installed anywhere in the consumer graph');
 } else {

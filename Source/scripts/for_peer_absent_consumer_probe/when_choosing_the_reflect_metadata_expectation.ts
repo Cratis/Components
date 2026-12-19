@@ -2,7 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, it } from 'vitest';
@@ -64,6 +64,26 @@ describe('when choosing the reflect-metadata expectation', () => {
         run(installed, 'absent').stderr.should.contain('reflect-metadata must not be installed, but it resolves from the consumer');
         run(nested, 'absent').stderr.should.contain('reflect-metadata must not be installed, but it is at');
         run(pnpmStore, 'absent').stderr.should.contain('reflect-metadata must not be installed, but it is at');
+    });
+
+    it('should refuse an aliased or linked reflect-metadata when it is expected to be absent', () => {
+        const aliased = consumer('aliased', (modules) =>
+            installReflectMetadata(path.join(modules, '@cratis', 'arc', 'node_modules', 'metadata-alias')));
+        const linkedTarget = path.join(root, 'linked-target');
+        installReflectMetadata(path.join(linkedTarget, 'node_modules', 'reflect-metadata'));
+        const linked = consumer('linked', (modules) => symlinkSync(linkedTarget, path.join(modules, 'linked-package'), 'dir'));
+        run(aliased, 'absent').stderr.should.contain(`${path.join('node_modules', '@cratis', 'arc', 'node_modules', 'metadata-alias')}.`);
+        run(linked, 'absent').stderr.should.contain('reflect-metadata must not be installed, but it is at');
+    });
+
+    it('should finish on a symlink cycle without reflect-metadata when it is expected to be absent', () => {
+        const cycle = consumer('cycle', (modules) => {
+            mkdirSync(path.join(modules, 'package-a', 'node_modules'), { recursive: true });
+            symlinkSync(modules, path.join(modules, 'package-a', 'node_modules', 'back-to-root'), 'dir');
+        });
+        const result = run(cycle, 'absent');
+        result.stdout.should.contain('reflect-metadata is not installed anywhere in the consumer graph');
+        passedTheReflectMetadataCheck(result).should.be.true;
     });
 
     it('should refuse an unknown expectation', () => {

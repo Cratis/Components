@@ -820,7 +820,9 @@ jobs:
         needs: [changes]
         if: needs.changes.outputs.relevant == 'true'
         runs-on: ubuntu-latest
-        timeout-minutes: 20
+        # 20 minutes for the required legs plus the 8-minute cap of the informational next-major preview,
+        # so a slow preview cannot use up the budget of the required steps.
+        timeout-minutes: 28
         strategy:
             fail-fast: false
             matrix:
@@ -901,10 +903,12 @@ jobs:
             # that today, so every peer the consumer needs is listed explicitly except
             # reflect-metadata. Real dependencies still install, so a package that brings
             # reflect-metadata itself makes the probe fail. Informational until the major: it
-            # does not gate the current release.
+            # does not gate the current release, and its own timeout (counted into the job's) keeps a
+            # slow install from failing the required check.
             - name: Preview npm consumer without reflect-metadata (next major)
               if: matrix.manager == 'npm' && matrix.pixi == 'absent'
               continue-on-error: true
+              timeout-minutes: 8
               run: |
                   mkdir /tmp/components-consumer-no-reflect-metadata
                   cd /tmp/components-consumer-no-reflect-metadata
