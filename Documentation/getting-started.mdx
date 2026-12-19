@@ -42,6 +42,8 @@ Keep the Arc backend running and retain the Arc tutorial's development-server ro
 
     Use Arc 22.16.0 or newer if you plan to use `AutoCommandForm`'s explicit field binding.
 
+    The next major version makes `reflect-metadata` an optional peer. Until then it stays required. See [Prepare for Components 5](Migration/4-to-5.md) before you upgrade.
+
     `pixi.js@^8.20.0` is another **optional** peer, needed only if you use `Canvas` or `PivotViewer`. Every other component needs nothing beyond the required peers above; install Pixi later, when you reach a spatial workspace or card-grid screen. See [Choosing a component](/components/choosing-a-component/#spatial-workspaces).
 
 2. **Create the CSS entry file**, keeping the package imports in this order:
