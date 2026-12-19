@@ -76,10 +76,12 @@ describe('when choosing the reflect-metadata expectation', () => {
         run(linked, 'absent').stderr.should.contain('reflect-metadata must not be installed, but it is at');
     });
 
-    it('should finish on a symlink cycle without reflect-metadata when it is expected to be absent', () => {
+    it('should finish on a symlink cycle and an empty manifest without reflect-metadata when it is expected to be absent', () => {
         const cycle = consumer('cycle', (modules) => {
             mkdirSync(path.join(modules, 'package-a', 'node_modules'), { recursive: true });
             symlinkSync(modules, path.join(modules, 'package-a', 'node_modules', 'back-to-root'), 'dir');
+            mkdirSync(path.join(modules, 'package-b'), { recursive: true });
+            writeFileSync(path.join(modules, 'package-b', 'package.json'), 'null');
         });
         const result = run(cycle, 'absent');
         result.stdout.should.contain('reflect-metadata is not installed anywhere in the consumer graph');

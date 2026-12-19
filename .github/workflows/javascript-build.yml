@@ -820,9 +820,9 @@ jobs:
         needs: [changes]
         if: needs.changes.outputs.relevant == 'true'
         runs-on: ubuntu-latest
-        # 20 minutes for the required legs plus the 8-minute cap of the informational next-major preview,
-        # so a slow preview cannot use up the budget of the required steps.
-        timeout-minutes: 28
+        # 20 minutes for the required legs, plus the 8-minute cap of the informational next-major preview
+        # and shutdown headroom, so a slow preview cannot use up the budget of the required steps.
+        timeout-minutes: 30
         strategy:
             fail-fast: false
             matrix:

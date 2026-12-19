@@ -42,7 +42,7 @@ const resolveModuleIfPresent = (specifier) => {
 const isMissing = (error) => error?.code === 'ENOENT' || error?.code === 'ENOTDIR';
 const readPackageName = (directory) => {
     try {
-        return JSON.parse(readFileSync(path.join(directory, 'package.json'), 'utf8')).name;
+        return JSON.parse(readFileSync(path.join(directory, 'package.json'), 'utf8'))?.name;
     } catch (error) {
         if (isMissing(error) || error instanceof SyntaxError) return undefined;
         throw error;
