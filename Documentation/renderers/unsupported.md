@@ -11,7 +11,7 @@ Renderer adaptation is a bounded React contract. The following claims are not pa
 ## No transparent full-catalog replacement
 
 Selecting a renderer library does not transform every Components export into an equivalent vendor
-component. The current MUI, PrimeReact 11, and PrimeReact 10 adapters implement the nine
+component. The current MUI, PrimeReact 11, PrimeReact 10, and Designsystemet adapters implement the nine
 `stable-presentation/v1` slots and only the atomic slots listed below.
 
 A stable presentation adapter may also implement the stable atomic slots listed in
