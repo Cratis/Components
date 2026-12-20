@@ -1,7 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-import React, { useId } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import { useCratisComponentsConfig } from '../Common/CratisComponentsProvider';
 import { describeComponent } from '../configuration/identity/describeComponent';
 import { useComponentPresentation } from '../configuration/identity/useComponentPresentation';
@@ -127,6 +127,30 @@ export const CommandStepperContent = (incoming: CommandStepperContentProps) => {
     });
     const isStepperBusy = isBusy || isSubmitting;
 
+    // The enclosing Arc CommandForm owns the <form> and executes the command on any native submit
+    // (Enter in a lone text input), without knowing about steps. A submit is dispatched on the form
+    // itself, so no descendant React handler sees it; a native listener there runs before React's
+    // root listener and stops the event so Arc's handler never fires. Before the last step it is
+    // ignored; on the last step it takes the Submit button's path and guards.
+    const contentRef = useRef<HTMLDivElement>(null);
+    const nativeSubmit = useRef<() => void>(() => undefined);
+    nativeSubmit.current = () => {
+        if (!isLastStep || isBusy || isSubmitting || isSubmitDisabled || hasAnyStepErrors) return;
+        void onSubmit?.();
+    };
+    const interceptsSubmit = onSubmit !== undefined;
+    useEffect(() => {
+        const form = contentRef.current?.closest('form');
+        if (!interceptsSubmit || !form) return;
+        const intercept = (event: Event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            nativeSubmit.current();
+        };
+        form.addEventListener('submit', intercept);
+        return () => form.removeEventListener('submit', intercept);
+    }, [interceptsSubmit]);
+
     const view = {
         panels,
         currentStep,
@@ -156,6 +180,7 @@ export const CommandStepperContent = (incoming: CommandStepperContentProps) => {
 
     return (
         <div
+            ref={contentRef}
             className={`cratis-command-stepper cratis-command-stepper--${orientation}`}
             data-orientation={orientation}
         >
