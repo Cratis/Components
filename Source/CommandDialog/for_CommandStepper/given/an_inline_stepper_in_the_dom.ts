@@ -39,7 +39,7 @@ NameField.displayName = 'CommandFormField';
 
 vi.mock('../../../Common/Button', () => ({
     Button: (props: { children?: React.ReactNode; disabled?: boolean; onClick?: () => void }) =>
-        React.createElement('button', { disabled: props.disabled, onClick: props.onClick }, props.children),
+        React.createElement('button', { type: 'button', disabled: props.disabled, onClick: props.onClick }, props.children),
 }));
 
 vi.mock('@cratis/arc.react/commands', () => {
@@ -58,8 +58,15 @@ vi.mock('@cratis/arc.react/commands', () => {
     };
 
     return {
+        // Like Arc's CommandForm: a native submit executes the command, whatever the step.
         CommandForm: (props: { children?: React.ReactNode }) =>
-            React.createElement('div', null, props.children),
+            React.createElement('form', {
+                onSubmit: (event: React.FormEvent) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    execution.calls += 1;
+                },
+            }, props.children),
         useCommandFormContext: () => commandFormContext,
         useCommandInstance: () => commandInstance,
         CommandFormFieldWrapper: (props: { field?: React.ReactNode }) =>
@@ -120,6 +127,13 @@ export const submitButton = (stepper: InlineStepperInTheDom): HTMLButtonElement 
 export const submit = async (stepper: InlineStepperInTheDom) => {
     await act(async () => {
         submitButton(stepper).click();
+    });
+};
+
+/** Native form submission, as when Enter is pressed in a lone text input. */
+export const submitNatively = async (stepper: InlineStepperInTheDom) => {
+    await act(async () => {
+        stepper.container.querySelector('form')?.requestSubmit();
     });
 };
 
