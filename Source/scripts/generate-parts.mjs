@@ -1613,6 +1613,11 @@ export const dynamicTestSelectors = [
         expression: '[data-cratis-part="${panelPart}"]',
         parts: ['toolbar-folder-panel', 'fanout-panel'],
     },
+    {
+        file: 'DataPage/for_DataPage/when_a_row_class_name_is_given.tsx',
+        expression: '[data-cratis-part="${layout.part}"]',
+        parts: ['row', 'card'],
+    },
 ];
 
 const sourceRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');

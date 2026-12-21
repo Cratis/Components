@@ -8,7 +8,7 @@ import { ActionMenubar, type ActionMenuItem } from '../Common/ActionMenubar';
 import type { ButtonParts } from '../Common/Button';
 import { type IObservableQueryFor, type IQueryFor, QueryFor } from '@cratis/arc/queries';
 import { DataTableForObservableQuery } from '../DataTables/DataTableForObservableQuery';
-import type { DataTableParts } from '../DataTables/DataTableCore';
+import type { DataTableMobileLayoutProps, DataTableParts } from '../DataTables/DataTableCore';
 import { DataTableForQuery } from '../DataTables/DataTableForQuery';
 import type {
     TablePaginatorParts,
@@ -256,7 +256,7 @@ export interface DataPageProps<
         | IObservableQueryFor<TDataType[], TArguments>,
     TDataType extends object,
     TArguments extends object,
-> {
+> extends DataTableMobileLayoutProps {
     /**
      * The title of the page
      */
@@ -357,6 +357,11 @@ export interface DataPageProps<
      * Default filters to use
      */
     defaultFilters?: DataTableFilterMeta;
+
+    /**
+     * Returns an extra CSS class name for a row (or its card in the mobile card layout) from the row's data.
+     */
+    rowClassName?: (rowData: TDataType) => string;
 
     /**
      * @deprecated Filtering is always applied to the currently loaded page.

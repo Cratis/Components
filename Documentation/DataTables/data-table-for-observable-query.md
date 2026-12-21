@@ -51,6 +51,7 @@ Same as DataTableForQuery, but the query must derive from `ObservableQueryFor`.
 ### Optional Props
 
 - `children`: `Column` elements
+- `rowClassName`: Returns an extra class name for a row from its data; the card of that row gets the same class in the mobile card layout
 - `mobileLayout`: Set to `'cards'` to show labeled cards below the viewport breakpoint; omitted by default, preserving tables at every width
 - `mobileBreakpoint`: Exclusive viewport threshold in CSS pixels (default 640); only effective with `mobileLayout='cards'`. Nonfinite/nonpositive values use 640. See [Mobile cards](index.md#mobile-cards) for controls, selection, focus and card-specific parts. Live-result updates, selection reconciliation and paging keep their existing behavior.
 - `queryArguments`: Arguments for the query. The table resubscribes when any argument changes.
