@@ -143,6 +143,7 @@ const CommandDialogWrapper = <TCommand extends object, TResponse = object>({
     // The one submission every path runs: the confirm button through the dialog, and `formRef.execute()`.
     const submit = async (): Promise<{ result?: ICommandResult<TResponse>; close: boolean }> => {
         refusedValidation.current = [];
+        const openingIsCurrent = flight.snapshot();
         const result = await submission.run();
         if (!result) return { close: false };
 
@@ -167,6 +168,8 @@ const CommandDialogWrapper = <TCommand extends object, TResponse = object>({
         }
 
         await onSuccess?.(result.response as TResponse);
+        // A submission from an earlier opening must not run the close decisions of the current one.
+        if (!openingIsCurrent()) return { result, close: false };
         if (onConfirm) {
             const closeResult = await onConfirm();
             return { result, close: closeResult === true };
