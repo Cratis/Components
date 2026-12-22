@@ -26,7 +26,7 @@ export const Note: React.FC<NoteProps> = (props) => {
     const { note, selected, onSelect } = props;
     const editing = useNoteEditing(props);
     const noteRef = useRef<HTMLDivElement>(null);
-    const { measurerRef, fontSize, textareaTopPadding, isOverflowing, fullTextHeight } = useNoteTextLayout(note, editing.displayText);
+    const { measurerRef, fontSize, textareaTopPadding, isOverflowing, fullTextHeight } = useNoteTextLayout(note, editing.displayText, noteRef);
     const { isExpanded, handleExpand, handlePointerLeave } = useNoteExpansion(props, isOverflowing, editing.isEditing);
     const readEffectiveZoom = useCallback((): number => {
         if (!noteRef.current) return 1;
