@@ -9,8 +9,9 @@ import {
     type TextareaHTMLAttributes,
 } from 'react';
 import MuiInputBase from '@mui/material/InputBase';
+import type { SxProps, Theme } from '@mui/material/styles';
 import type { TextAreaProps, TextInputProps } from '@cratis/components/Common';
-import { classNames, type DataAttributes } from './shared.js';
+import { classNames, textFieldSx, type DataAttributes } from './shared.js';
 
 type AriaInvalid = InputHTMLAttributes<HTMLInputElement>['aria-invalid'];
 
@@ -114,11 +115,12 @@ export const MuiTextInputSlot = forwardRef<HTMLInputElement, TextInputProps>(
             style,
         };
         const state = resolveTextFieldState(options);
-        const inputProps: InputHTMLAttributes<HTMLInputElement> & DataAttributes = {
+        const inputProps: InputHTMLAttributes<HTMLInputElement> & DataAttributes & { sx: SxProps<Theme> } = {
             ...pt?.root,
             ...nativeProps,
             type,
             ...textFieldAttributes(options, state),
+            sx: textFieldSx,
         };
         return (
             <MuiInputBase
@@ -160,10 +162,11 @@ export const MuiTextAreaSlot = forwardRef<HTMLTextAreaElement, TextAreaProps>(
             style,
         };
         const state = resolveTextFieldState(options);
-        const inputProps: TextareaHTMLAttributes<HTMLTextAreaElement> & DataAttributes = {
+        const inputProps: TextareaHTMLAttributes<HTMLTextAreaElement> & DataAttributes & { sx: SxProps<Theme> } = {
             ...pt?.root,
             ...nativeProps,
             ...textFieldAttributes(options, state),
+            sx: textFieldSx,
         };
         return (
             <MuiInputBase
