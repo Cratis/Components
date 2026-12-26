@@ -5,6 +5,7 @@ import { forwardRef, type ChangeEvent, type InputHTMLAttributes, type ReactEleme
 import MuiCheckbox from '@mui/material/Checkbox';
 import MuiRadio from '@mui/material/Radio';
 import MuiSwitch from '@mui/material/Switch';
+import { styled, type SxProps, type Theme } from '@mui/material/styles';
 import type {
     CheckboxParts,
     CheckboxProps,
@@ -52,13 +53,42 @@ const partProps = (
     ...attributes,
 });
 
+const ChoiceIndicator = styled('span')({});
+
+const indicatorBase = {
+    boxSizing: 'border-box',
+    display: 'inline-grid',
+    placeItems: 'center',
+    flexShrink: 0,
+    width: 18,
+    height: 18,
+    border: '2px solid currentColor',
+    fontSize: 14,
+    lineHeight: 1,
+    // The MUI control supplies the normal, selected and disabled colours through `currentColor`.
+    '&:where([data-invalid]:not([data-disabled]))': { color: 'error.main' },
+} as const;
+
+const indicatorSx: Readonly<Record<'checkbox' | 'radio', SxProps<Theme>>> = {
+    checkbox: { ...indicatorBase, borderRadius: '2px' },
+    radio: {
+        ...indicatorBase,
+        borderRadius: '50%',
+        // Follows the observed state, which also tracks a deselection by another radio in the group.
+        '&:where([data-selected])': {
+            backgroundImage: 'radial-gradient(circle, currentColor 0 4px, transparent 4.5px)',
+        },
+    },
+};
+
 const choiceIndicator = (
     kind: 'checkbox' | 'radio',
     parts: CheckboxParts | RadioParts | undefined,
     attributes: ChoiceStateAttributes,
     selected: boolean,
 ) => (
-    <span
+    <ChoiceIndicator
+        sx={indicatorSx[kind]}
         {...parts?.indicator}
         className={classNames(
             `cratis-mui-${kind}__indicator`,
@@ -69,7 +99,7 @@ const choiceIndicator = (
         {...attributes}
     >
         {kind === 'checkbox' && selected ? '✓' : undefined}
-    </span>
+    </ChoiceIndicator>
 );
 
 const uncontrolledDefault = ({ checked, defaultChecked }: ChoiceControlProps) =>

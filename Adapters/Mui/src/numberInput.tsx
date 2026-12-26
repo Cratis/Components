@@ -3,7 +3,9 @@
 
 import { forwardRef, type ChangeEvent, type InputHTMLAttributes } from 'react';
 import MuiInputBase from '@mui/material/InputBase';
+import type { SxProps, Theme } from '@mui/material/styles';
 import type { NumericInputProps } from '@cratis/components/Common';
+import { textFieldSx } from './shared.js';
 
 type Root = NonNullable<NumericInputProps['pt']>['root'];
 type AriaInvalid = NumericInputProps['aria-invalid'];
@@ -65,7 +67,7 @@ export const MuiNumberInputSlot = forwardRef<HTMLInputElement, NumericInputProps
         } = props;
         const root = pt?.root;
         const state = resolveState(props, root);
-        const inputProps: InputHTMLAttributes<HTMLInputElement> & DataAttributes = {
+        const inputProps: InputHTMLAttributes<HTMLInputElement> & DataAttributes & { sx: SxProps<Theme> } = {
             ...root,
             ...nativeProps,
             type: 'number',
@@ -78,6 +80,7 @@ export const MuiNumberInputSlot = forwardRef<HTMLInputElement, NumericInputProps
             style: { ...root?.style, ...style },
             'data-cratis-part': (root as DataAttributes | undefined)?.['data-cratis-part'] ?? 'root',
             ...stateAttributes(state),
+            sx: textFieldSx,
         };
         return (
             <MuiInputBase

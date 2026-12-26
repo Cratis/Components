@@ -46,6 +46,11 @@ excludes MUI X and the dropdown and date picker atomic slots, which use the buil
 
 ## Theme integration
 
+Checkboxes, radios and the text, multi-line and number inputs are visible without application CSS; the
+adapter ships no stylesheet. Their colors come from the MUI theme's `text.secondary`, `primary`, `error`
+and `action.disabled` palette entries. Restyle them through the theme, `pt`, or the `cratis-mui-*`
+classes. CSS added only to make these controls visible can be removed.
+
 The manifest provider mounts the MUI `ThemeProvider`. An outer CSS-variable MUI theme is reused.
 An outer non-variable theme is converted to an equivalent CSS-variable theme so its palette and
 other values remain in force. Without an outer provider, MUI's default theme becomes a sane
