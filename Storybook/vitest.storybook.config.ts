@@ -17,6 +17,7 @@ const rendererDependenciesById: Readonly<Record<string, readonly string[]>> = {
     'cratis-mui': [
         '@mui/material/Button',
         '@mui/material/Checkbox',
+        '@mui/material/CircularProgress',
         '@mui/material/Dialog',
         '@mui/material/IconButton',
         '@mui/material/InputBase',
