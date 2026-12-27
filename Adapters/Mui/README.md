@@ -50,6 +50,7 @@ Checkboxes, radios and the text, multi-line and number inputs are visible withou
 adapter ships no stylesheet. Their colors come from the MUI theme's `text.secondary`, `primary`, `error`
 and `action.disabled` palette entries. Restyle them through the theme, `pt`, or the `cratis-mui-*`
 classes. CSS added only to make these controls visible can be removed.
+A loading `Button` or `IconButton` shows MUI's `CircularProgress` as its `spinner` part.
 
 The manifest provider mounts the MUI `ThemeProvider`. An outer CSS-variable MUI theme is reused.
 An outer non-variable theme is converted to an equivalent CSS-variable theme so its palette and
