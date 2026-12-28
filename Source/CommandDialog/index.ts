@@ -3,6 +3,7 @@
 
 export * from './applyBeforeExecute';
 export type { ConfirmBeforeExecute } from './confirmBeforeExecute';
+export * from './BranchedCommandDialog';
 export * from './CommandDialog';
 export * from './CommandStepper';
 export * from './StepperCommandDialog';
