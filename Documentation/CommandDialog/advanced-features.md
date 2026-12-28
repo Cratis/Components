@@ -341,3 +341,31 @@ const transformBeforeExecute = (values: CreateUser): CreateUser => {
 ```
 
 The returned values are copied onto the command by property name, and only properties the command declares are sent. Adding a key the command does not have, such as a `timestamp` or a derived total, has no effect; add it to the backend command if the server needs it. Do not set a required property to `undefined` to "remove" a UI-only field: the command's own validation runs again before the request and rejects it.
+
+## One dialog, two commands
+
+When there are two ways to do something and each is its own fact on the backend, bind each to its own command instead of one command with a field that is sometimes ignored. `BranchedCommandDialog` takes the selected branch and a command for each. The control that picks the branch lives in the dialog body and is not a command value, so nothing about the choice is sent.
+
+```tsx
+const [source, setSource] = useState(CredentialSource.ApiKey);
+
+<BranchedCommandDialog<CredentialSource, AddProviderValues>
+    branch={source}
+    branches={{
+        [CredentialSource.ApiKey]: { command: AddAnthropicProvider },
+        [CredentialSource.SignIn]: { command: AddClaudeSubscriptionProvider },
+    }}
+    carry={['name', 'maxConcurrentJobs']}
+    title='Add provider'>
+    {(branch) => (
+        <>
+            <Dropdown value={source} options={sourceOptions} onChange={setSource} />
+            <InputTextField<AddProviderValues> value={(instance) => instance.name} title='Name' />
+            {branch === CredentialSource.ApiKey &&
+                <InputTextField<AddProviderValues> value={(instance) => instance.apiKey} title='API key' type='password' />}
+        </>
+    )}
+</BranchedCommandDialog>
+```
+
+A command is bound when its form is created, so changing the branch rebuilds the form on the new command. The properties named in `carry` are copied across first, so what the person already typed stays; everything else starts over. Render fields from the `branch` the body function receives to show or hide them with the choice.
