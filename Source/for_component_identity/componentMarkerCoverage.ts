@@ -24,6 +24,7 @@ export const componentMarkerCoverage: Readonly<Record<string, ComponentMarkerCov
     AutoCommandForm: { exempt: 'Renders fields and a footer inside the Arc CommandForm root; owns no DOM root to mark.' },
     Avatar: { marked: ['Display/Avatar.tsx'] },
     Badge: { marked: ['Display/Badge.tsx'] },
+    BranchedCommandDialog: { delegatesTo: 'Dialog' },
     Breadcrumbs: { marked: ['Common/Breadcrumbs.tsx'] },
     BusyIndicatorDialog: { delegatesTo: 'Dialog' },
     Button: { marked: ['Common/buttonDescriptor.ts'] },
