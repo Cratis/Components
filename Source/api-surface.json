@@ -164,6 +164,9 @@
   },
   "./CommandDialog": {
     "BeforeExecuteCallback": "export type BeforeExecuteCallback<TCommand> = (values: TCommand) => TCommand | Promise<TCommand>;",
+    "BranchedCommandDialog": "BranchedCommandDialog: <TBranch extends string | number, TCommand extends object, TResponse = object>(props: BranchedCommandDialogProps<TBranch, TCommand, TResponse>) => React.JSX.Element",
+    "BranchedCommandDialogProps": "export interface BranchedCommandDialogProps<TBranch extends string | number, TCommand extends object, TResponse = object> extends Omit<CommandDialogProps<TCommand, TResponse>, 'command' | 'initialValues' | 'children'> { branch: TBranch; branches: Record<TBranch, CommandBranch<TCommand>>; carry?: ReadonlyArray<keyof TCommand>; children?: React.ReactNode | ((branch: TBranch) => React.ReactNode); }",
+    "CommandBranch": "export interface CommandBranch<TCommand extends object> { command: new () => TCommand; initialValues?: Partial<TCommand>; }",
     "CommandDialog": "CommandDialog: typeof CommandDialogComponent",
     "CommandDialogProps": "export interface CommandDialogProps<TCommand extends object, TResponse = object> extends Omit<CommandFormProps<TCommand, TResponse>, 'children' | 'onBeforeExecute'>, Omit<DialogProps, 'children' | 'isBusy' | 'isCommandDialog' | 'refusalFeedback'> { onBeforeExecute?: BeforeExecuteCallback<TCommand>; confirmBeforeExecute?: ConfirmBeforeExecute<TCommand>; validationAnnouncement?: ValidationAnnouncement; children?: React.ReactNode; }",
     "CommandStepper": "CommandStepper: <TCommand extends object = object, TResponse = object>(props: CommandStepperProps<TCommand, TResponse>) => React.JSX.Element",
