@@ -18,11 +18,11 @@ import { useLayoutEffect, useRef } from 'react';
  * mode therefore holds its distance from the *bottom*, which is where its content is anchored;
  * every other mode holds the centre.
  *
- * Only a change of zoom level moves the scroll offset. The spacer also resizes when the first
- * layout arrives or the data grows, and the offset has to stay where the user left it then. The
- * spacer is still what is measured, after the commit, so the extent has been laid out; if it has
- * not resized in the render that changed the zoom, the anchoring waits for the resize that follows
- * for the same content.
+ * Only a change of zoom level or of the viewport's width moves the scroll offset. The spacer also
+ * resizes when the first layout arrives or the data grows, and the offset has to stay where the
+ * user left it then. The spacer is still what is measured, after the commit, so the extent has been
+ * laid out; if it has not resized yet, the anchoring waits for the resize that follows for the same
+ * content, whether that comes with a render or is applied to the element directly.
  *
  * The wheel handler keeps its own cursor-anchored adjustment for the gesture in progress; this
  * covers the zoom paths that have no anchor of their own, such as the toolbar's buttons, slider and
@@ -49,17 +49,23 @@ export function useZoomScrollAnchor(
             return;
         }
 
-        const last = previous.current;
-        const current = measure(spacer, { viewMode, zoomLevel, content });
-        previous.current = current;
-        if (last?.spacer !== spacer || !isZoom(last, current)) return;
+        const update = () => {
+            const last = previous.current;
+            const current = measure(container, spacer, { viewMode, zoomLevel, content });
+            previous.current = current;
+            if (last?.spacer === spacer) reanchor(container, last, current);
+        };
 
-        if (last.width === current.width && last.height === current.height) {
-            current.awaitingResize = true;
-            return;
-        }
+        update();
+        if (!previous.current?.awaitingResize) return;
 
-        anchor(container, last, current);
+        // The spacer can also be resized without a render. Whichever sees the resize first consumes
+        // the pending anchor; a size that has not changed leaves it pending.
+        const observer = new ResizeObserver(() => {
+            if (previous.current?.awaitingResize) update();
+        });
+        observer.observe(spacer);
+        return () => observer.disconnect();
     });
 }
 
@@ -77,23 +83,42 @@ interface Extent {
 
 interface Measurement extends Extent, LaidOut {
     spacer: HTMLDivElement;
+    viewportWidth: number;
     awaitingResize: boolean;
 }
 
-function measure(spacer: HTMLDivElement, laidOut: LaidOut): Measurement {
+function measure(container: HTMLDivElement, spacer: HTMLDivElement, laidOut: LaidOut): Measurement {
     return {
         ...laidOut,
         spacer,
+        viewportWidth: container.clientWidth,
         width: spacer.offsetWidth,
         height: spacer.offsetHeight,
         awaitingResize: false,
     };
 }
 
-/** Whether a resize between the two measurements is the result of zooming. */
-function isZoom(last: Measurement, current: Measurement) {
+function hasSameSize(last: Extent, current: Extent) {
+    return last.width === current.width && last.height === current.height;
+}
+
+/** Whether a resize between the two measurements comes from zooming or the viewport's width. */
+function isReflow(last: Measurement, current: Measurement) {
     if (last.zoomLevel !== current.zoomLevel) return true;
-    return last.awaitingResize && last.content === current.content && last.viewMode === current.viewMode;
+    if (last.content !== current.content || last.viewMode !== current.viewMode) return false;
+    return last.awaitingResize || last.viewportWidth !== current.viewportWidth;
+}
+
+/** Anchors after a reflow, or marks it as pending while the spacer still has its old size. */
+function reanchor(container: HTMLDivElement, last: Measurement, current: Measurement) {
+    if (!isReflow(last, current)) return;
+
+    if (hasSameSize(last, current)) {
+        current.awaitingResize = true;
+        return;
+    }
+
+    anchor(container, last, current);
 }
 
 function anchor(container: HTMLDivElement, previous: Extent, current: Measurement) {
