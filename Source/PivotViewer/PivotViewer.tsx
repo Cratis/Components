@@ -91,7 +91,6 @@ export function PivotViewer<TItem extends object>(props: PivotViewerProps<TItem>
     const pan = usePanning(containerRef, undefined, view.setScrollPosition);
 
     useWheelZoom(containerRef, zoomLevel, setZoomLevel);
-    useZoomScrollAnchor(containerRef, spacerRef, viewMode);
 
     // Track container dimensions for responsive layout
     const containerDimensions = useContainerDimensions(containerRef, isLoading);
@@ -113,6 +112,8 @@ export function PivotViewer<TItem extends object>(props: PivotViewerProps<TItem>
     });
 
     const layout = useViewerLayout(grouping, viewMode, zoomLevel, containerDimensions);
+
+    useZoomScrollAnchor(containerRef, spacerRef, { viewMode, zoomLevel, content: grouping });
 
     const { resolveId, handleCardClick, closeDetail } = usePivotViewerInteractions({
         data,
