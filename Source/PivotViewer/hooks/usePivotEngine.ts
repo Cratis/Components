@@ -63,96 +63,85 @@ export function usePivotEngine<TItem extends object>({
             return;
         }
 
-        const workerUrl = new URL('../engine/pivot.worker.js', import.meta.url);
-        let disposed = false;
-
         const enableFallback = () => {
             fallbackRef.current = true;
             workerRef.current = null;
             setWorkerAvailable(false);
         };
 
-        const setupWorker = async () => {
+        const createWorker = () => {
             try {
-                if (typeof fetch === 'function') {
-                    const response = await fetch(workerUrl, { method: 'HEAD' });
-                    const contentType = response.headers.get('content-type') ?? '';
-
-                    if (!response.ok || !contentType.includes('javascript')) {
-                        enableFallback();
-                        return;
-                    }
-                }
+                // Bundlers only include the worker when `new URL(..., import.meta.url)` stands
+                // directly inside `new Worker(...)`, so the address must not be hoisted out.
+                return new Worker(new URL('../engine/pivot.worker.js', import.meta.url), {
+                    type: 'module',
+                });
             } catch {
-                enableFallback();
-                return;
+                return null;
             }
-
-            if (disposed) {
-                return;
-            }
-
-            const worker = new Worker(workerUrl, { type: 'module' });
-
-            workerRef.current = worker;
-            setWorkerAvailable(true);
-
-            worker.onmessage = (e: MessageEvent<WorkerOutMessage>) => {
-                const message = e.data;
-
-                switch (message.type) {
-                    case 'indexesReady':
-                        setReady(true);
-                        break;
-
-                    case 'filterResult': {
-                        filterCorrelatorRef.current.resolve(
-                            message.requestId,
-                            message.result,
-                        );
-                        break;
-                    }
-
-                    case 'groupingResult': {
-                        groupingCorrelatorRef.current.resolve(
-                            message.requestId,
-                            message.result,
-                        );
-                        break;
-                    }
-
-                    case 'sortResult': {
-                        sortCorrelatorRef.current.resolve(
-                            message.requestId,
-                            message.result,
-                        );
-                        break;
-                    }
-                }
-            };
-
-            worker.onerror = (error) => {
-                console.error('[PivotEngine] Worker error:', error);
-                enableFallback();
-                if (storeRef.current) {
-                    try {
-                        indexesRef.current = buildIndexes(storeRef.current, indexFields);
-                    } catch (e) {
-                        console.error(
-                            '[PivotEngine] Failed to build indexes in fallback:',
-                            e,
-                        );
-                        indexesRef.current = null;
-                    }
-                    setReady(true);
-                }
-            };
         };
 
-        void setupWorker();
+        const worker = createWorker();
+        if (!worker) {
+            enableFallback();
+            return;
+        }
+
+        workerRef.current = worker;
+        setWorkerAvailable(true);
+
+        worker.onmessage = (e: MessageEvent<WorkerOutMessage>) => {
+            const message = e.data;
+
+            switch (message.type) {
+                case 'indexesReady':
+                    setReady(true);
+                    break;
+
+                case 'filterResult': {
+                    filterCorrelatorRef.current.resolve(
+                        message.requestId,
+                        message.result,
+                    );
+                    break;
+                }
+
+                case 'groupingResult': {
+                    groupingCorrelatorRef.current.resolve(
+                        message.requestId,
+                        message.result,
+                    );
+                    break;
+                }
+
+                case 'sortResult': {
+                    sortCorrelatorRef.current.resolve(
+                        message.requestId,
+                        message.result,
+                    );
+                    break;
+                }
+            }
+        };
+
+        worker.onerror = (error) => {
+            console.error('[PivotEngine] Worker error:', error);
+            enableFallback();
+            if (storeRef.current) {
+                try {
+                    indexesRef.current = buildIndexes(storeRef.current, indexFields);
+                } catch (e) {
+                    console.error(
+                        '[PivotEngine] Failed to build indexes in fallback:',
+                        e,
+                    );
+                    indexesRef.current = null;
+                }
+                setReady(true);
+            }
+        };
 
         return () => {
-            disposed = true;
             workerRef.current?.terminate();
             workerRef.current = null;
         };
